@@ -1,3 +1,4 @@
+import { abilityById } from "./ability";
 import type { ActionPart, CustomAction, GameAction } from "./actions";
 
 /** Gary's Moxie pool. Matches the five pips on the sheet. */
@@ -72,27 +73,29 @@ export function spendChip(label: string) {
 export function usageChip(action: CostInput, sheet: UsageSheet): CostChip | null {
   const apply = "apply" in action ? action.apply : undefined;
   const id = action.id;
+  const rest = abilityById(id ?? "")?.uses?.rest;
   if (apply === "dig-deep-exhaustion" || id === "dig-deep-again") {
     return sheet.digDeep
       ? { label: "1/1 long", tone: "ready" }
       : { label: "0/1 long", tone: "spent" };
   }
   if (apply === "dig-deep" || id === "dig-deep") {
+    const period = rest ?? "long";
     if (sheet.digDeepActive && sheet.digDeep) return { label: "On · 1 left", tone: "on" };
     if (sheet.digDeepActive) return { label: "On", tone: "on" };
-    return sheet.digDeep
-      ? { label: "1/1 long", tone: "ready" }
-      : { label: "0/1 long", tone: "spent" };
+    return flagChip(sheet.digDeep, period);
   }
   if (apply === "bloodied-unbowed" || id === "bloodied") {
-    return flagChip(sheet.bloodiedUnbowed, "short");
+    return flagChip(sheet.bloodiedUnbowed, rest ?? "short");
   }
-  if (apply === "swagger" || id === "swagger") return flagChip(sheet.swagger, "short");
+  if (apply === "swagger" || id === "swagger") {
+    return flagChip(sheet.swagger, rest ?? "short");
+  }
   if (apply === "guarded-mind" || id === "guarded-mind") {
-    return flagChip(sheet.guardedMind, "short");
+    return flagChip(sheet.guardedMind, rest ?? "short");
   }
   if (apply === "down-but-not-out" || id === "down-but-not-out") {
-    return flagChip(sheet.downButNotOut, "long");
+    return flagChip(sheet.downButNotOut, rest ?? "long");
   }
   if (action.moxie > 0) {
     const left = Math.max(0, Math.min(MOXIE_MAX, sheet.moxie));

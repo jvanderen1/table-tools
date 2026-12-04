@@ -152,6 +152,8 @@ import {
   PART_LABEL,
   actionAvailable,
   actionCue,
+  cueHeading,
+  cueHint,
   ruleBits,
   type CustomAction,
   type GameAction,
@@ -250,8 +252,8 @@ type PlanChoice = {
   dice?: ("attack" | "damage" | "brace" | "swagger")[];
   /** Rolled and applied in the same tap, instead of a separate dice button. */
   auto?: "brace" | "swagger";
-  /** on-hit waits for a hit. open can be chosen with nothing having happened. */
-  cue?: "open" | "on-hit";
+  /** open: nothing has hit. on-hit: wait for a hit. prompted: the table started it. */
+  cue?: "open" | "on-hit" | "prompted";
 };
 
 type Plan = {
@@ -3888,9 +3890,11 @@ function planSections(plan: Plan) {
     heading: PlanPart;
     text: string;
     dice: LineDie[];
-    cue?: "open" | "on-hit";
+    cue?: "open" | "on-hit" | "prompted";
   }[] = [];
-  if (free.some((choice) => choice.cue !== "on-hit")) {
+  const hasCue = (cue: "open" | "on-hit" | "prompted") =>
+    free.some((choice) => (choice.cue ?? "open") === cue);
+  if (hasCue("open")) {
     sections.push({ heading: "No action", text: "", dice: [], cue: "open" });
   }
   sections.push(
@@ -3904,8 +3908,11 @@ function planSections(plan: Plan) {
       dice: lineDice(plan.reaction ?? ""),
     });
   }
-  if (free.some((choice) => choice.cue === "on-hit")) {
+  if (hasCue("on-hit")) {
     sections.push({ heading: "No action", text: "", dice: [], cue: "on-hit" });
+  }
+  if (hasCue("prompted")) {
+    sections.push({ heading: "No action", text: "", dice: [], cue: "prompted" });
   }
   return sections;
 }
@@ -4312,7 +4319,7 @@ function planChoiceFrom(action: GameAction | CustomAction): PlanChoice {
     cost: action.moxie,
     apply: "apply" in action ? action.apply : "moxie",
     group: "group" in action ? action.group : undefined,
-    dice: "dice" in action ? action.dice : undefined,
+    dice: "dice" in action && action.dice ? [...action.dice] : undefined,
     auto: "auto" in action ? action.auto : undefined,
     cue: actionCue(action.id),
   };
@@ -4763,7 +4770,7 @@ export function GaryCombatTool() {
           part: PART_LABEL[builtin.part],
           cost: builtin.moxie,
           apply: builtin.apply,
-          dice: builtin.dice,
+          dice: builtin.dice ? [...builtin.dice] : undefined,
           auto: builtin.auto,
           group: builtin.group,
           cue: actionCue(builtin.id),
@@ -5843,9 +5850,7 @@ export function GaryCombatTool() {
                             const choices = (plan.choices ?? []).filter((choice) => {
                               if (choice.part !== section.heading) return false;
                               if (section.heading !== "No action") return true;
-                              return section.cue === "on-hit"
-                                ? choice.cue === "on-hit"
-                                : choice.cue !== "on-hit";
+                              return (choice.cue ?? "open") === section.cue;
                             });
                             const sectionUsed = choices.some((choice) =>
                               usedIds.includes(choice.id),
@@ -5865,22 +5870,12 @@ export function GaryCombatTool() {
                                 {index > 0 ? <Divider /> : null}
                                 <h3 className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
                                   <Icon className="size-3.5 text-gold" aria-hidden />
-                                  {section.cue === "on-hit"
-                                    ? "When you hit"
-                                    : section.heading === "No action"
-                                      ? "Before you swing"
-                                      : section.heading}
+                                  {section.heading === "No action" && section.cue
+                                    ? cueHeading(section.cue)
+                                    : section.heading}
                                 </h3>
-                                {section.cue === "on-hit" ? (
-                                  <Text tone="tertiary">
-                                    These wait for a hit. They are not declared first.
-                                  </Text>
-                                ) : section.heading === "No action" ? (
-                                  <Text tone="tertiary">
-                                    Nothing has to hit first. Haymaker is called as you
-                                    attack, before you know the result, and the Moxie
-                                    stays spent on a miss.
-                                  </Text>
+                                {section.heading === "No action" && section.cue ? (
+                                  <Text tone="tertiary">{cueHint(section.cue)}</Text>
                                 ) : null}
                                 {section.text ? <Text>{section.text}</Text> : null}
                                 {section.dice.length > 0 ? (

@@ -1,5 +1,7 @@
 /** A situation on the Play tab. It only names action ids from the catalog. */
 
+import type { AbilityId } from "./ability";
+
 export type PlaybookWhen = "turn" | "reaction" | "check";
 
 export type PlaybookDef = {
@@ -9,7 +11,7 @@ export type PlaybookDef = {
   gym: string;
   when: PlaybookWhen;
   tag: string;
-  actionIds: string[];
+  actionIds: AbilityId[];
 };
 
 export type CustomPlaybook = {

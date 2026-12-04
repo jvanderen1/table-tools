@@ -4,6 +4,7 @@
  */
 
 import { createContext, useContext } from "react";
+import { abilityById } from "./ability";
 
 export type Economy = "action" | "bonus" | "reaction";
 
@@ -57,8 +58,7 @@ export type Swing = {
 
 /** Attack and One-Two are two swings. Everything else is one. */
 export function swingMax(choiceId: string) {
-  if (choiceId === "attack" || choiceId === "one-two") return 2;
-  return 1;
+  return abilityById(choiceId)?.swings ?? 1;
 }
 
 export function normalizeSwings(raw: unknown): Swing[] {

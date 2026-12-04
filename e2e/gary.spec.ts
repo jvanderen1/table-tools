@@ -123,15 +123,23 @@ test("dice can be turned off from Settings without losing the log", async ({ pag
   await expect(page.locator("[data-dice-show]")).toHaveCount(0);
 });
 
-test("tapping the dice clears them", async ({ page }) => {
+test("clicks pass through the dice", async ({ page }) => {
   await page.getByRole("button", { name: "Dice", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Dice" });
   await tray.getByRole("button", { name: "Roll 1d20" }).click();
   const show = page.locator("[data-dice-show]");
   await expect(show).toBeVisible();
-  await page
-    .getByRole("button", { name: "Dismiss Dice tray" })
-    .click({ position: { x: 48, y: 420 } });
-  await expect(show).toHaveCount(0);
+  await page.getByRole("tab", { name: "Hit" }).click();
+  await expect(page.getByRole("button", { name: "Take damage" })).toBeVisible();
+  await expect(show).toBeVisible();
   await expect(tray.getByText("1d20").first()).toBeVisible();
+});
+
+test("the dashboard initiative tile rolls into the dice tray", async ({ page }) => {
+  await page.getByRole("button", { name: /Roll initiative/ }).click();
+  await expect(page.locator("[data-dice-show]")).toBeVisible();
+  await page.getByRole("button", { name: /^Dice/ }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Dice" }).getByText("Initiative"),
+  ).toBeVisible();
 });

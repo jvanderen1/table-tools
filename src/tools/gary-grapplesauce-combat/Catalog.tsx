@@ -13,6 +13,7 @@ import { CostChips } from "./CostChips";
 import { actionChips, type UsageSheet } from "./cost";
 import { blockReason, toSpendTarget, type SpendFields } from "./spend";
 import { useRollLog } from "./rollLog";
+import { economyKey, economyLabel, useTurn } from "./turn";
 import { Button, Card, CardBody, CardHeader, Drawer, Stack, Text } from "../../ui";
 
 const FIELD =
@@ -28,6 +29,17 @@ const WHEN: { id: PlaybookWhen; label: string }[] = [
   { id: "reaction", label: "Reaction" },
   { id: "check", label: "Failed roll" },
 ];
+
+export function RulesNote({ text }: { text: string }) {
+  return (
+    <div className="max-h-28 overflow-y-auto rounded-md border border-line bg-well/50 px-2.5 py-1.5 text-[0.8rem] leading-snug text-ink">
+      <span className="mb-0.5 block text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-faint">
+        As on the sheet
+      </span>
+      {text}
+    </div>
+  );
+}
 
 const BROWSER_PARTS: { id: ActionPart; label: string }[] = [
   { id: "action", label: "Action" },
@@ -79,13 +91,18 @@ export function ActionBrowser({
   const pendingSame =
     (follow === "haymaker" && current?.id === "haymaker") ||
     (follow === "swagger" && current?.id === "swagger");
+  const { turn } = useTurn();
+  const economy = current ? economyKey(current.part) : null;
+  const economyBlock =
+    economy && turn[economy] ? `${economyLabel(economy)} already used this turn.` : null;
   const blocked =
     current && sheet
       ? pendingSame
         ? follow === "haymaker"
           ? "Say whether it hit."
           : "Say whether the check still failed."
-        : blockReason(toSpendTarget(current), readyFlags(sheet), { cantAct, bloodied })
+        : (economyBlock ??
+          blockReason(toSpendTarget(current), readyFlags(sheet), { cantAct, bloodied }))
       : null;
   const { pendingId } = useRollLog();
   const shown =
@@ -148,7 +165,10 @@ export function ActionBrowser({
               );
             })}
           </ul>
-          <div className="flex min-h-16 items-center rounded-lg border border-dashed border-line px-3 py-2 text-sm leading-snug text-muted">
+          <div className="h-28 overflow-y-auto rounded-lg border border-line bg-well/40 px-3 py-2 text-sm leading-snug text-ink">
+            <span className="mb-0.5 block text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-faint">
+              As on the sheet
+            </span>
             {current ? current.summary || "No details yet." : "Tap a move to read it."}
           </div>
           <div

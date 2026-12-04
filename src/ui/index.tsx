@@ -141,14 +141,18 @@ export function Stat({
   label,
   icon: Icon,
   tone = "normal",
+  onClick,
+  ariaLabel,
 }: {
   value: ReactNode;
   label: string;
   icon?: LucideIcon;
   tone?: "normal" | "bad" | "good";
+  onClick?: () => void;
+  ariaLabel?: string;
 }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-line bg-well/70 px-3 py-2">
+  const body = (
+    <>
       <div className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint">
         {Icon ? <Icon className="size-3.5 text-gold/80" aria-hidden /> : null}
         {label}
@@ -163,7 +167,17 @@ export function Stat({
       >
         {value}
       </div>
-    </div>
+    </>
+  );
+  const className = cx(
+    "min-w-0 rounded-lg border border-line bg-well/70 px-3 py-2 text-left",
+    onClick && "w-full cursor-pointer hover:border-gold/50",
+  );
+  if (!onClick) return <div className={className}>{body}</div>;
+  return (
+    <button type="button" className={className} aria-label={ariaLabel} onClick={onClick}>
+      {body}
+    </button>
   );
 }
 

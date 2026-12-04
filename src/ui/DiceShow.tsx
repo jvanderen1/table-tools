@@ -68,6 +68,8 @@ export type DiceThrow = {
  * Physics dice from `@3d-dice/dice-box-threejs`. That build can be told which
  * face to land on. `@3d-dice/dice-box` cannot, so the pictured number would
  * drift from the log. The floor is hidden so the dice cross the sheet.
+ * The overlay never takes clicks: they pass through to the sheet. Escape,
+ * the hold timer, or the next roll clears them.
  */
 export function DiceShow({
   roll,
@@ -216,14 +218,6 @@ export function DiceShow({
         id="dice-box-stage"
         className="pointer-events-none absolute inset-0 [&_canvas]:pointer-events-none [&_canvas]:h-full [&_canvas]:w-full"
       />
-      {showing && roll ? (
-        <button
-          type="button"
-          className="pointer-events-auto absolute inset-0 cursor-pointer"
-          aria-label={`Dismiss ${roll.label}`}
-          onClick={dismiss}
-        />
-      ) : null}
     </div>,
     document.body,
   );

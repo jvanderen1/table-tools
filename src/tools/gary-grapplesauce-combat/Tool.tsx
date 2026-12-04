@@ -85,7 +85,6 @@ import { playDiceSound } from "../../ui/diceSound";
 import { useDicePrefs } from "../../lib/dicePrefs";
 import { UndoBar } from "../../ui/History";
 import {
-  Accordion,
   Button,
   Callout,
   Card,
@@ -3162,10 +3161,9 @@ function RollPanel({
 }) {
   const gary = useGary();
   const [result, setResult] = useState<ShownRoll | null>(null);
-  const { record, crit, setCrit, edgeFor, setEdge } = useRollLog();
+  const { record, edgeFor, setEdge } = useRollLog();
   const effects = effectsFor(sheet, gary);
   const penalty = effects.d20Penalty;
-  const cantAct = effects.cantAct.length > 0;
 
   const saves: D20Spec[] = ABILITIES.map(({ id, label }) => ({
     id: `save-${id}`,
@@ -3211,19 +3209,6 @@ function RollPanel({
     },
   ];
 
-  const attack: D20Spec = {
-    id: "attack",
-    label: "Unarmed",
-    bonus: gary.attack - penalty,
-    effect: effects.attack,
-    autoFail: [],
-    swagger: false,
-    attack: true,
-    kind: "attack",
-  };
-
-  const [attackCall, setAttackCall] = useState<"hit" | "miss" | null>(null);
-
   function rollD20(spec: D20Spec) {
     const built = resolveD20({
       label: spec.attack ? "Unarmed to hit" : spec.label,
@@ -3240,12 +3225,6 @@ function RollPanel({
     if (edgeFor(spec.id) !== "normal") setEdge(spec.id, "normal");
     if (built.nextBuffs !== sheet.buffs) {
       setSheet((current) => ({ ...current, buffs: built.nextBuffs }));
-    }
-    if (spec.attack) {
-      setCrit(built.kept === 20);
-      setAttackCall(built.kept === 20 ? "hit" : built.kept === 1 ? "miss" : null);
-    } else {
-      setAttackCall(null);
     }
     setResult({
       kind: "d20",
@@ -3308,23 +3287,6 @@ function RollPanel({
     setResult({ ...result, swaggerCall: kind });
   }
 
-  function rollDamage() {
-    const rolled = rollUnarmedDice(crit ? 2 : 1, gary.fisticuffsDie);
-    const bonus = gary.fisticuffsBonus;
-    const entry = damageLogEntry(rolled.dice, crit, gary, rolled.rerolls);
-    const rollId = record(entry);
-    setCrit(false);
-    setResult({
-      kind: "damage",
-      rollId,
-      hold: entry.expression,
-      dice: rolled.dice,
-      bonus,
-      total: rolled.dice.reduce((sum, n) => sum + n, 0) + bonus,
-      crit,
-    });
-  }
-
   if (effects.dead) {
     return (
       <Text tone="secondary">
@@ -3334,8 +3296,6 @@ function RollPanel({
       </Text>
     );
   }
-
-  const attackNote = cantAct ? `Can’t attack: ${reasonText(effects.cantAct)}.` : null;
 
   return (
     <Stack gap={16}>
@@ -3349,7 +3309,7 @@ function RollPanel({
       ) : (
         <div className={cx(ROLL_SLOT, ROLL_EMPTY)}>
           <Dices className="size-6 text-faint" aria-hidden />
-          Tap a save, check, or attack. The result lands here.
+          Tap a save or a check. The result lands here.
         </div>
       )}
 
@@ -3367,63 +3327,6 @@ function RollPanel({
             trust a roll that needed sight or hearing.
           </Text>
         ) : null}
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <FieldLabel icon={Swords}>Attack</FieldLabel>
-        <div className="grid grid-cols-3 gap-1.5">
-          <div
-            className={cx(
-              "col-span-3 flex min-h-11 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1 pl-2",
-              edgeFrame(edgeFor(attack.id)),
-            )}
-          >
-            <button
-              type="button"
-              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 text-[0.85rem] text-inherit disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={cantAct}
-              onClick={() => rollD20(attack)}
-            >
-              <Swords className="size-3.5 shrink-0" aria-hidden />
-              Unarmed
-              <span className="font-semibold tabular-nums">{rollCaption(attack)}</span>
-            </button>
-            <EdgeSwitch id={attack.id} label="Unarmed" />
-          </div>
-          <button
-            type="button"
-            className={ROLL_TILE}
-            disabled={cantAct}
-            onClick={rollDamage}
-          >
-            <span className="inline-flex items-center gap-1.5 text-[0.85rem]">
-              <Sword className="size-3.5 text-gold/80" aria-hidden />
-              Damage
-            </span>
-            <span
-              className={cx(
-                "text-base font-semibold tabular-nums",
-                crit ? "text-gold-soft" : "text-ink",
-              )}
-            >
-              {crit ? 2 : 1}d{gary.fisticuffsDie}+{gary.fisticuffsBonus}
-            </span>
-          </button>
-          <CritToggle tile />
-        </div>
-        {attackNote ? <Text tone="tertiary">{attackNote}</Text> : null}
-        <WiredHitFollowup
-          rolled={result?.kind === "d20" && result.attack}
-          rollId={result?.kind === "d20" && result.attack ? result.rollId : null}
-          call={result?.kind === "d20" && result.attack ? attackCall : null}
-          onCall={setAttackCall}
-          setSheet={setSheet}
-          grappling={sheet.holdingGrapple}
-        />
-        <Text tone="tertiary">
-          A natural 20 turns Crit on; the next damage roll doubles its dice and turns it
-          off. Tap Crit to set it yourself. Every roll lands in the Dice log.
-        </Text>
       </div>
     </Stack>
   );
@@ -5295,15 +5198,8 @@ export function GaryCombatTool() {
       ? "Already used this short rest"
       : null;
   const penalty = effects.d20Penalty;
-  const attackMode = ROLL_SHORT[effects.attack.roll];
 
   const [reference, setReference] = useState<"cheat" | "glossary" | null>(null);
-  const attackTone =
-    cantAct || penalty > 0 || effects.attack.roll === "disadvantage"
-      ? "bad"
-      : effects.attack.roll === "advantage"
-        ? "good"
-        : "normal";
 
   return (
     <GaryContext.Provider value={gary}>
@@ -5422,54 +5318,6 @@ export function GaryCombatTool() {
                         }
                       />
                     </div>
-                    <Accordion title="Attack" icon={Swords}>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <Stat
-                          icon={Swords}
-                          label="Attack"
-                          tone={attackTone}
-                          value={
-                            <span
-                              key={
-                                cantAct
-                                  ? "cant"
-                                  : `${gary.attack}-${penalty}-${attackMode}`
-                              }
-                              className="inline-block animate-pop-in"
-                            >
-                              {cantAct
-                                ? "Can’t act"
-                                : `${signed(gary.attack - penalty)}${attackMode ? ` ${attackMode}` : ""}`}
-                            </span>
-                          }
-                        />
-                        <Stat
-                          icon={Sword}
-                          label="Damage"
-                          value={
-                            <span
-                              key={gary.damage}
-                              className="inline-block animate-pop-in"
-                            >
-                              {gary.damage.split(" ")[0]}
-                            </span>
-                          }
-                        />
-                        <Stat
-                          icon={BicepsFlexed}
-                          label="Athletics"
-                          tone={penalty > 0 ? "bad" : "normal"}
-                          value={
-                            <span
-                              key={`${gary.athletics}-${penalty}`}
-                              className="inline-block animate-pop-in"
-                            >
-                              {signed(gary.athletics - penalty)}
-                            </span>
-                          }
-                        />
-                      </div>
-                    </Accordion>
                   </div>
                 </div>
               </header>

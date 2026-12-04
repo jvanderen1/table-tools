@@ -4,12 +4,28 @@ import { RefreshCw, X } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { Button } from "./ui";
 
-const CHECK_EVERY_MS = 30 * 60 * 1000;
+async function lookForUpdate(swUrl: string, registration: ServiceWorkerRegistration) {
+  if (!navigator.onLine || registration.installing) return;
+  try {
+    const response = await fetch(swUrl, {
+      cache: "no-store",
+      headers: { "cache-control": "no-cache" },
+    });
+    if (response.ok) await registration.update();
+  } catch {
+    // Offline or a blocked fetch. The next check tries again.
+  }
+}
+
+/** How often an open tab asks the network if a deploy is waiting. */
+const CHECK_EVERY_MS = 15_000;
 
 /**
- * Keeps the installed app current. Looks for a new version on launch, every
- * 30 minutes, and whenever the app comes back to the foreground. If nothing
- * has been tapped yet it reloads straight away; otherwise it asks first.
+ * Keeps the installed app current. Checks as soon as the worker is registered,
+ * every few seconds while the tab is open, and again when the tab comes back.
+ * The script is fetched with no cache, so a cached service worker cannot hide
+ * a deploy. If nothing has been tapped yet it reloads straight away; otherwise
+ * it asks first.
  */
 export function UpdatePrompt() {
   const touched = useRef(false);
@@ -17,15 +33,20 @@ export function UpdatePrompt() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
   } = useRegisterSW({
-    onRegisteredSW(_url, registration) {
+    onRegisteredSW(swUrl, registration) {
       if (!registration) return;
       const check = () => {
-        if (navigator.onLine) registration.update().catch(() => {});
+        void lookForUpdate(swUrl, registration);
       };
-      window.setInterval(check, CHECK_EVERY_MS);
+      check();
+      window.setInterval(() => {
+        if (document.visibilityState === "visible") check();
+      }, CHECK_EVERY_MS);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") check();
       });
+      window.addEventListener("focus", check);
+      window.addEventListener("pageshow", check);
     },
     onNeedRefresh() {
       if (!touched.current) void applyUpdate();

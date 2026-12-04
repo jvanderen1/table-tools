@@ -18,7 +18,7 @@ Open [the site](https://jvanderen1.github.io/table-tools/) on a phone. Each tool
 
 ### Offline and data safety
 
-- A service worker (`vite-plugin-pwa`, `vite.config.ts`) precaches the app, icons, and fonts, so once opened it loads with no connection. `src/UpdatePrompt.tsx` checks for a new version on launch, every 30 minutes, and whenever the app returns to the foreground. If you haven’t tapped anything yet it reloads straight into the new version; otherwise a “New version ready · Reload” banner waits for you, so a reload never lands mid-fight. Saved data survives either way.
+- A service worker (`vite-plugin-pwa`, `vite.config.ts`) precaches the app, icons, and fonts, so once opened it loads with no connection. `src/UpdatePrompt.tsx` checks for a new version as soon as the app loads, every 15 seconds while the tab is open, and again when the tab comes back. The check bypasses a cached service worker. If you haven’t tapped anything yet it reloads straight into the new version; otherwise a “New version ready · Reload” banner waits for you, so a reload never lands mid-fight. Saved data survives either way.
 - Fonts are self-hosted (`@fontsource-variable/*`), no Google Fonts call.
 - Tool state lives in IndexedDB under `table-tools:*`. The first open copies anything still in `localStorage` and leaves those old keys in place. The app asks the browser to keep the origin (`navigator.storage.persist()`). If a write fails, a banner stays up until you reload. The **Backup** button in the header saves and restores everything as a JSON file or text. Add the site to the Home Screen on iOS so Safari doesn’t clear it after a week unused.
 

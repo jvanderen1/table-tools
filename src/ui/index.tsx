@@ -144,6 +144,7 @@ export function Stat({
   onClick,
   ariaLabel,
   plain = false,
+  className: extraClass,
 }: {
   value: ReactNode;
   label: string;
@@ -153,6 +154,7 @@ export function Stat({
   ariaLabel?: string;
   /** Drop the tile chrome so a parent frame can own the border. */
   plain?: boolean;
+  className?: string;
 }) {
   const body = (
     <>
@@ -175,8 +177,10 @@ export function Stat({
   const className = cx(
     "min-w-0 px-3 py-2 text-left",
     !plain && "rounded-lg border border-line bg-well/70",
-    onClick && "w-full cursor-pointer",
+    onClick && !extraClass && "w-full cursor-pointer",
+    onClick && extraClass && "cursor-pointer",
     !plain && onClick && "hover:border-gold/50",
+    extraClass,
   );
   if (!onClick) return <div className={className}>{body}</div>;
   return (

@@ -2933,14 +2933,25 @@ function edgeFrame(edge: RollEdge) {
 }
 
 /** Three-way switch for one d20. Each control keeps its own setting. */
-function EdgeSwitch({ id, label }: { id: string; label: string }) {
+function EdgeSwitch({
+  id,
+  label,
+  compact = false,
+}: {
+  id: string;
+  label: string;
+  compact?: boolean;
+}) {
   const { edgeFor, setEdge } = useRollLog();
   const edge = edgeFor(id);
   return (
     <div
       role="group"
       aria-label={label}
-      className="inline-flex h-7 shrink-0 rounded-md bg-void/45"
+      className={cx(
+        "inline-flex shrink-0 rounded-md bg-void/45",
+        compact ? "h-6" : "h-7",
+      )}
     >
       {EDGE_OPTIONS.map((option, index) => {
         const selected = edge === option.id;
@@ -2953,7 +2964,8 @@ function EdgeSwitch({ id, label }: { id: string; label: string }) {
             aria-label={option.label}
             title={option.label}
             className={cx(
-              "group relative grid w-7 place-items-center",
+              "group relative grid place-items-center",
+              compact ? "w-6" : "w-7",
               index === 0 && "rounded-l-md",
               index === EDGE_OPTIONS.length - 1 && "rounded-r-md",
               selected && option.id === "advantage" && "bg-verdant/30 text-verdant",
@@ -2965,7 +2977,7 @@ function EdgeSwitch({ id, label }: { id: string; label: string }) {
             )}
             onClick={() => setEdge(id, option.id)}
           >
-            <Icon className="size-3.5" aria-hidden />
+            <Icon className={compact ? "size-3" : "size-3.5"} aria-hidden />
             <span className="pointer-events-none absolute bottom-[calc(100%+4px)] left-1/2 z-20 hidden -translate-x-1/2 rounded bg-surface px-1.5 py-0.5 text-[0.65rem] font-medium whitespace-nowrap text-ink shadow group-hover:block group-focus-visible:block">
               {option.label}
             </span>
@@ -3025,23 +3037,23 @@ function RollButtons({
       <div
         key={spec.id}
         className={cx(
-          "flex flex-col items-center justify-center gap-1 rounded-lg border-2 bg-well/70 px-1 py-1.5",
+          "flex min-h-14 items-center gap-1 rounded-lg border-2 bg-well/70 py-1 pr-1 pl-1.5",
           edgeFrame(edgeFor(spec.id)),
         )}
       >
         <button
           type="button"
-          className="flex w-full flex-col items-center gap-0.5 leading-tight text-inherit disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex min-w-0 flex-1 flex-col items-start gap-0.5 leading-tight text-inherit disabled:cursor-not-allowed disabled:opacity-40"
           disabled={disabled}
           onClick={() => onRoll(spec)}
         >
-          <span className="inline-flex items-center gap-1.5 text-[0.85rem]">
-            <Icon className="size-3.5" aria-hidden />
-            {spec.label}
+          <span className="inline-flex w-full min-w-0 items-center gap-1 text-[0.75rem]">
+            <Icon className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{spec.label}</span>
           </span>
           <span
             className={cx(
-              "text-base font-semibold tabular-nums",
+              "text-sm font-semibold tabular-nums",
               tone === "bad" && "text-crimson-soft",
               tone === "good" && "text-verdant",
               !tone && "text-ink",
@@ -3050,7 +3062,7 @@ function RollButtons({
             {caption}
           </span>
         </button>
-        <EdgeSwitch id={spec.id} label={spec.label} />
+        <EdgeSwitch id={spec.id} label={spec.label} compact />
       </div>
     );
   });
@@ -3362,23 +3374,19 @@ function RollPanel({
         <div className="grid grid-cols-3 gap-1.5">
           <div
             className={cx(
-              "flex flex-col items-center justify-center gap-1 rounded-lg border-2 bg-well/70 px-1 py-1.5",
+              "col-span-3 flex min-h-11 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1 pl-2",
               edgeFrame(edgeFor(attack.id)),
             )}
           >
             <button
               type="button"
-              className="flex w-full flex-col items-center gap-0.5 leading-tight text-inherit disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 text-[0.85rem] text-inherit disabled:cursor-not-allowed disabled:opacity-40"
               disabled={cantAct}
               onClick={() => rollD20(attack)}
             >
-              <span className="inline-flex items-center gap-1.5 text-[0.85rem]">
-                <Swords className="size-3.5" aria-hidden />
-                Unarmed
-              </span>
-              <span className="text-base font-semibold tabular-nums">
-                {rollCaption(attack)}
-              </span>
+              <Swords className="size-3.5 shrink-0" aria-hidden />
+              Unarmed
+              <span className="font-semibold tabular-nums">{rollCaption(attack)}</span>
             </button>
             <EdgeSwitch id={attack.id} label="Unarmed" />
           </div>
@@ -5359,52 +5367,47 @@ export function GaryCombatTool() {
                           </span>
                         }
                       />
-                      <div
-                        className={cx(
-                          "flex min-w-0 flex-col justify-between rounded-lg border-2 bg-well/70",
-                          edgeFrame(edgeFor("initiative")),
-                        )}
-                      >
-                        <Stat
-                          plain
-                          icon={Zap}
-                          label="Init"
-                          tone={penalty > 0 ? "bad" : "normal"}
-                          ariaLabel={`Roll initiative ${signed(gary.initiative - penalty)}`}
-                          onClick={() => {
-                            const built = resolveD20({
-                              label: "Initiative",
-                              bonus: gary.initiative - penalty,
-                              effect: withEdge(effects.initiative, edgeFor("initiative")),
-                              kind: "initiative",
-                              ability: "dex",
-                              buffs: sheet.buffs,
-                              roll: rollDie,
-                            });
-                            rollApi.record(built.entry);
-                            if (edgeFor("initiative") !== "normal") {
-                              setEdge("initiative", "normal");
-                            }
-                            if (built.nextBuffs !== sheet.buffs) {
-                              setSheet((current) => ({
-                                ...current,
-                                buffs: built.nextBuffs,
-                              }));
-                            }
-                          }}
-                          value={
-                            <span
-                              key={`${gary.initiative}-${penalty}`}
-                              className="inline-block animate-pop-in"
-                            >
-                              {signed(gary.initiative - penalty)}
-                            </span>
+                      <Stat
+                        icon={Zap}
+                        label="Init"
+                        tone={
+                          edgeFor("initiative") === "advantage"
+                            ? "good"
+                            : edgeFor("initiative") === "disadvantage" || penalty > 0
+                              ? "bad"
+                              : "normal"
+                        }
+                        ariaLabel={`Roll initiative ${signed(gary.initiative - penalty)}`}
+                        onClick={() => {
+                          const built = resolveD20({
+                            label: "Initiative",
+                            bonus: gary.initiative - penalty,
+                            effect: withEdge(effects.initiative, edgeFor("initiative")),
+                            kind: "initiative",
+                            ability: "dex",
+                            buffs: sheet.buffs,
+                            roll: rollDie,
+                          });
+                          rollApi.record(built.entry);
+                          if (edgeFor("initiative") !== "normal") {
+                            setEdge("initiative", "normal");
                           }
-                        />
-                        <div className="flex justify-center pb-1.5">
-                          <EdgeSwitch id="initiative" label="Initiative" />
-                        </div>
-                      </div>
+                          if (built.nextBuffs !== sheet.buffs) {
+                            setSheet((current) => ({
+                              ...current,
+                              buffs: built.nextBuffs,
+                            }));
+                          }
+                        }}
+                        value={
+                          <span
+                            key={`${gary.initiative}-${penalty}-${edgeFor("initiative")}`}
+                            className="inline-block animate-pop-in"
+                          >
+                            {signed(gary.initiative - penalty)}
+                          </span>
+                        }
+                      />
                       <Stat
                         icon={Footprints}
                         label="Speed"

@@ -22,6 +22,26 @@ export type CustomPlaybook = {
 
 export const PLAYBOOKS: PlaybookDef[] = [
   {
+    id: "before-swing",
+    title: "Before you swing",
+    blurb:
+      "Say these before the attack. Haymaker spends the Moxie even if the swing misses.",
+    gym: "Call it, then throw.",
+    when: "turn",
+    tag: "First",
+    actionIds: ["haymaker", "hard-knocks", "push", "stop-and-drop"],
+  },
+  {
+    id: "while-grappling",
+    title: "While you have them",
+    blurb:
+      "Compression Lock can tick at the start of your turn. Inescapable taxes the escape.",
+    gym: "Still Hugging.",
+    when: "turn",
+    tag: "Grapple",
+    actionIds: ["compression-lock", "inescapable", "stop-and-drop"],
+  },
+  {
     id: "shut-down-caster",
     title: "Shut down the caster",
     blurb: "Get on them and stay there. The reaction strike is free.",

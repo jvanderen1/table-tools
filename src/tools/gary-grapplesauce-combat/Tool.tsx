@@ -2932,7 +2932,11 @@ function EdgeToggle({ tile = false }: { tile?: boolean }) {
       aria-label={`This roll: ${label}. Tap to change.`}
       className={cx(
         tile ? ROLL_TILE : LINE_ROLL_BTN,
-        on && "border-gold/70 text-gold-soft",
+        "border-2",
+        edge === "advantage" &&
+          "border-verdant bg-verdant/15 text-verdant shadow-[0_0_18px_-6px_var(--color-verdant)]",
+        edge === "disadvantage" &&
+          "border-crimson bg-crimson/20 text-crimson-soft shadow-[0_0_18px_-6px_var(--color-crimson)]",
       )}
       onClick={() => setEdge(next)}
     >
@@ -3761,7 +3765,14 @@ function ActionRolls({
         {dice.includes("attack") ? (
           <button
             type="button"
-            className={LINE_ROLL_BTN}
+            className={cx(
+              LINE_ROLL_BTN,
+              "border-2",
+              edge === "advantage" &&
+                "border-verdant bg-verdant/15 text-verdant shadow-[0_0_18px_-6px_var(--color-verdant)]",
+              edge === "disadvantage" &&
+                "border-crimson bg-crimson/20 text-crimson-soft shadow-[0_0_18px_-6px_var(--color-crimson)]",
+            )}
             disabled={cantAct || locked || capped}
             onClick={rollAttack}
           >
@@ -3881,7 +3892,7 @@ function planSections(plan: Plan) {
     });
   }
   if (plan.choices?.some((choice) => choice.part === "No action")) {
-    sections.push({ heading: "No action", text: "", dice: [] });
+    sections.unshift({ heading: "No action", text: "", dice: [] });
   }
   return sections;
 }
@@ -5517,6 +5528,30 @@ export function GaryCombatTool() {
                     </Card>
                   )}
 
+                  {!effects.dead && sheet.holdingGrapple && phase === "timing" ? (
+                    <Card>
+                      <CardHeader icon={Grab}>You're holding someone</CardHeader>
+                      <CardBody>
+                        <Stack gap={8}>
+                          <Text>
+                            Compression Lock can deal 1d10+5 at the start of this turn.
+                            Inescapable makes the escape harder.
+                          </Text>
+                          <Button
+                            variant="primary"
+                            icon={Grab}
+                            onClick={() => {
+                              pickTiming("turn");
+                              pickPlaybook("while-grappling");
+                            }}
+                          >
+                            While you have them
+                          </Button>
+                        </Stack>
+                      </CardBody>
+                    </Card>
+                  ) : null}
+
                   {!effects.dead && phase === "timing" ? (
                     <ActionBrowser
                       customActions={customActions}
@@ -5662,27 +5697,109 @@ export function GaryCombatTool() {
 
                   {!effects.dead && phase === "goal" && (
                     <Card>
-                      <CardHeader icon={Target}>This turn</CardHeader>
+                      <CardHeader icon={Target}>What are you trying to do?</CardHeader>
                       <CardBody>
-                        <Stack gap={12}>
-                          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-                            {[
-                              ...customPlaybooks.filter((book) => book.when === "turn"),
-                              ...PLAYBOOKS.filter((book) => book.when === "turn"),
-                            ].map((book) => (
+                        <Stack gap={14}>
+                          {sheet.holdingGrapple ? (
+                            <div className="flex flex-col gap-2 rounded-lg border border-gold/50 bg-gold/10 p-3">
+                              <Text>
+                                You're holding someone. Compression Lock and Inescapable
+                                live here, not in a side menu.
+                              </Text>
                               <PlayPick
-                                key={book.id}
-                                title={book.title}
-                                detail={book.blurb}
-                                moves={moveLine(book.actionIds, customActions)}
-                                variant={
-                                  book.id === "deal-damage" ? "primary" : "secondary"
-                                }
-                                icon={Target}
-                                onClick={() => pickPlaybook(book.id)}
+                                title="While you have them"
+                                detail="Compression Lock at the start of the turn. Inescapable when they try to get out."
+                                moves={moveLine(
+                                  ["compression-lock", "inescapable", "stop-and-drop"],
+                                  customActions,
+                                )}
+                                variant="primary"
+                                icon={Grab}
+                                onClick={() => pickPlaybook("while-grappling")}
                               />
-                            ))}
-                          </div>
+                            </div>
+                          ) : null}
+                          <PlayPick
+                            title="Before you swing"
+                            detail="Haymaker, Hard Knocks, and the push. Say them before the dice."
+                            moves={moveLine(
+                              ["haymaker", "hard-knocks", "push", "stop-and-drop"],
+                              customActions,
+                            )}
+                            variant="primary"
+                            icon={Sparkles}
+                            onClick={() => pickPlaybook("before-swing")}
+                          />
+                          {(
+                            [
+                              {
+                                title: "Hurt them",
+                                prompt: "The swing, plus a bonus punch if you have one.",
+                                ids: ["deal-damage", "shut-down-caster"],
+                              },
+                              {
+                                title: "Hold them",
+                                prompt: "Get the grapple, then keep it.",
+                                ids: ["lock-down", "meat-shield"],
+                              },
+                              {
+                                title: "Move or stay up",
+                                prompt: "Close in, or spend the turn not going down.",
+                                ids: [
+                                  "close-gap",
+                                  "stay-standing",
+                                  "comeback",
+                                  "default-loop",
+                                ],
+                              },
+                            ] as const
+                          ).map((group) => (
+                            <Stack key={group.title} gap={6}>
+                              <div>
+                                <h3 className="text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
+                                  {group.title}
+                                </h3>
+                                <Text tone="tertiary">{group.prompt}</Text>
+                              </div>
+                              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+                                {group.ids.map((id) => {
+                                  const book = PLAYBOOKS.find((entry) => entry.id === id);
+                                  if (!book) return null;
+                                  return (
+                                    <PlayPick
+                                      key={book.id}
+                                      title={book.title}
+                                      detail={book.blurb}
+                                      moves={moveLine(book.actionIds, customActions)}
+                                      variant={
+                                        book.id === "deal-damage"
+                                          ? "primary"
+                                          : "secondary"
+                                      }
+                                      icon={Target}
+                                      onClick={() => pickPlaybook(book.id)}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            </Stack>
+                          ))}
+                          {customPlaybooks.some((book) => book.when === "turn") ? (
+                            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+                              {customPlaybooks
+                                .filter((book) => book.when === "turn")
+                                .map((book) => (
+                                  <PlayPick
+                                    key={book.id}
+                                    title={book.title}
+                                    detail={book.blurb}
+                                    moves={moveLine(book.actionIds, customActions)}
+                                    icon={Target}
+                                    onClick={() => pickPlaybook(book.id)}
+                                  />
+                                ))}
+                            </div>
+                          ) : null}
                           <Button
                             variant="ghost"
                             icon={BookOpen}
@@ -5726,8 +5843,16 @@ export function GaryCombatTool() {
                                 {index > 0 ? <Divider /> : null}
                                 <h3 className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
                                   <Icon className="size-3.5 text-gold" aria-hidden />
-                                  {section.heading}
+                                  {section.heading === "No action"
+                                    ? "Before you swing"
+                                    : section.heading}
                                 </h3>
+                                {section.heading === "No action" ? (
+                                  <Text tone="tertiary">
+                                    Say these before the attack. Haymaker spends the Moxie
+                                    even if you miss.
+                                  </Text>
+                                ) : null}
                                 {section.text ? <Text>{section.text}</Text> : null}
                                 {section.dice.length > 0 ? (
                                   <ActionRolls

@@ -36,7 +36,7 @@ const BROWSER_PARTS: { id: ActionPart; label: string }[] = [
   { id: "action", label: "Action" },
   { id: "bonus", label: "Bonus" },
   { id: "reaction", label: "Reaction" },
-  { id: "free", label: "Other" },
+  { id: "free", label: "Anytime" },
 ];
 
 /** Grouped list of everything Gary can do, on the Play tab. */

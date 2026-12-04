@@ -35,7 +35,7 @@ That scaffolds:
 
 Then implement `Tool.tsx`. Prefer:
 
-- shared UI from `src/ui`
+- shared UI from `src/ui` (the design system is `src/ui/README.md`)
 - `usePersistentState` for trackers (Moxie, spell slots, etc.); `useUndoableState` + `UndoBar` (`src/ui/History.tsx`) when mistakes should be one tap to undo
 - short labels, big tap targets, no login
 - a tool-local `README.md` with character/rules context so later agents can pick up cold (see `gary-grapplesauce-combat/README.md`)

@@ -94,8 +94,11 @@ import {
   Drawer,
   Row,
   Stack,
+  Eyebrow,
+  Segmented,
   Stat,
   Text,
+  fieldClass,
 } from "../../ui";
 import { cx } from "../../lib/cx";
 import {
@@ -190,22 +193,14 @@ import {
   type RollLogEntry,
 } from "./rollLog";
 
-const FIELD_INPUT =
-  "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2.5 text-ink outline-none transition-colors focus:border-gold/70";
-
-function FieldLabel({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-muted">
-      <Icon className="size-3.5 text-gold/80" aria-hidden />
-      {children}
-    </span>
-  );
+function FieldLabel({ icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return <Eyebrow icon={icon}>{children}</Eyebrow>;
 }
 
 function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <div className="relative">
-      <select className={cx(FIELD_INPUT, "pr-9", className)} {...props} />
+      <select className={cx(fieldClass, "pr-9", className)} {...props} />
       <ChevronDown
         className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-faint"
         aria-hidden
@@ -1350,42 +1345,16 @@ function DamageAdjuster({
 
   return (
     <Stack gap={14}>
-      <div
-        className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-well/80 p-1"
-        role="tablist"
-        aria-label="Hit points"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={intent === "hit"}
-          className={cx(
-            "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-sm font-semibold",
-            intent === "hit"
-              ? "bg-surface text-gold-soft shadow-[inset_0_-2px_0_0_var(--color-gold)]"
-              : "text-muted hover:text-ink",
-          )}
-          onClick={() => setIntent("hit")}
-        >
-          <HeartCrack className="size-4" aria-hidden />
-          Damage
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={intent === "heal"}
-          className={cx(
-            "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-sm font-semibold",
-            intent === "heal"
-              ? "bg-surface text-gold-soft shadow-[inset_0_-2px_0_0_var(--color-gold)]"
-              : "text-muted hover:text-ink",
-          )}
-          onClick={() => setIntent("heal")}
-        >
-          <HeartPulse className="size-4" aria-hidden />
-          Heal
-        </button>
-      </div>
+      <Segmented
+        label="Hit points"
+        columns={2}
+        value={intent}
+        onChange={setIntent}
+        options={[
+          { id: "hit", label: "Damage", icon: HeartCrack },
+          { id: "heal", label: "Heal", icon: HeartPulse },
+        ]}
+      />
 
       <Text tone="secondary">
         {intent === "hit"
@@ -1397,7 +1366,7 @@ function DamageAdjuster({
         <label className="flex flex-col gap-1.5">
           <FieldLabel icon={Hash}>Amount</FieldLabel>
           <input
-            className={cx(FIELD_INPUT, "text-2xl font-semibold tabular-nums")}
+            className={cx(fieldClass, "py-2.5 text-2xl font-semibold tabular-nums")}
             inputMode="numeric"
             pattern="[0-9]*"
             value={ui.amount}
@@ -1803,9 +1772,6 @@ function ReadyTile({
   );
 }
 
-const STATUS_LABEL =
-  "inline-flex items-center gap-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint";
-
 /** Equal-width chip slot; fixed height so a grid of them never reflows. */
 const SLOT_CHIP =
   "flex h-6 min-w-0 animate-pop-in items-center rounded-full border px-2 text-[0.75rem] leading-none";
@@ -1829,10 +1795,9 @@ function StatusSection({
   return (
     <section className="flex flex-col gap-1" aria-label={label}>
       <div className="flex h-5 items-center justify-between gap-2">
-        <span className={STATUS_LABEL}>
-          <Icon className="size-3 text-gold/70" aria-hidden />
+        <Eyebrow icon={Icon} tone="faint">
           {label}
-        </span>
+        </Eyebrow>
         {trailing}
       </div>
       {children}
@@ -5416,33 +5381,17 @@ export function GaryCombatTool() {
             </Stack>
 
             <Stack gap={14} className="min-w-0">
-              <div
-                className="grid grid-cols-7 gap-1 rounded-xl border border-line bg-well/80 p-1"
-                role="tablist"
-                aria-label="Main mode"
-              >
-                {MAIN_TABS.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === id}
-                    className={cx(
-                      "flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg text-[0.78rem] font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-sm",
-                      tab === id
-                        ? "bg-surface text-gold-soft shadow-[inset_0_-2px_0_0_var(--color-gold)]"
-                        : "text-muted hover:bg-surface/60 hover:text-ink",
-                    )}
-                    onClick={() => {
-                      if (id === "play" && tab === "play") resetDecision();
-                      else setTab(id);
-                    }}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="Main mode"
+                columns={7}
+                icons
+                value={tab}
+                onChange={(id) => {
+                  if (id === "play" && tab === "play") resetDecision();
+                  else setTab(id);
+                }}
+                options={MAIN_TABS}
+              />
 
               {(effects.dead && tab !== "conds" && tab !== "gear" && tab !== "bio") ||
               (tab === "play" && cantAct) ? (

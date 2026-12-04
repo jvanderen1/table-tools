@@ -15,12 +15,21 @@ import { actionChips, type UsageSheet } from "./cost";
 import { blockReason, toSpendTarget, type SpendFields } from "./spend";
 import { useRollLog } from "./rollLog";
 import { economyKey, economyLabel, useTurn } from "./turn";
-import { Button, Card, CardBody, CardHeader, Drawer, Stack, Text } from "../../ui";
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Choice,
+  Drawer,
+  Eyebrow,
+  Reserved,
+  Segmented,
+  Stack,
+  Text,
+  fieldClass,
+} from "../../ui";
 import { Explain, RuleChips } from "./Tip";
-
-const FIELD =
-  "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
-const LABEL = "text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint";
 
 function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -110,49 +119,31 @@ export function ActionBrowser({
       <CardHeader icon={BookOpen}>What you can do</CardHeader>
       <CardBody>
         <Stack gap={10}>
-          <div
-            className="grid grid-cols-4 gap-1 rounded-lg border border-line bg-well/70 p-1"
-            role="tablist"
-          >
-            {BROWSER_PARTS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={part === item.id}
-                className={
-                  part === item.id
-                    ? "min-h-10 cursor-pointer rounded-md bg-surface text-sm font-semibold text-gold-soft"
-                    : "min-h-10 cursor-pointer rounded-md text-sm font-semibold text-muted hover:text-ink"
-                }
-                onClick={() => {
-                  setPart(item.id);
-                  setPicked(null);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Action type"
+            columns={4}
+            value={part}
+            onChange={(id) => {
+              setPart(id);
+              setPicked(null);
+            }}
+            options={BROWSER_PARTS}
+          />
           <ul className="m-0 flex h-52 list-none flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-well/30 p-1">
             {items.map((action) => {
               const on = current?.id === action.id;
               const bits = ruleBits(action);
               return (
                 <li key={action.id} className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    className={
-                      on
-                        ? "flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md bg-gold/10 px-2 text-left text-sm text-gold-soft"
-                        : "flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-ink hover:bg-raised/60"
-                    }
-                    aria-pressed={on}
+                  <Choice
+                    quiet
+                    selected={on}
+                    className="min-w-0 flex-1 px-2"
                     onClick={() => setPicked(action.id)}
                   >
                     <span className="min-w-0 flex-1 truncate">{action.name}</span>
                     <CostChips labels={actionChips(action, sheet)} />
-                  </button>
+                  </Choice>
                   <Explain
                     label={action.name}
                     text={bits.map((bit) => `${bit.label}. ${bit.text}`).join("\n")}
@@ -171,14 +162,10 @@ export function ActionBrowser({
               </span>
             )}
           </div>
-          <div
-            className={
-              (follow && note) || holding
-                ? "flex min-h-11 items-center rounded-lg border border-gold/30 bg-gold/[0.06] px-3 py-2 text-sm leading-snug text-gold-soft"
-                : "flex min-h-11 items-center rounded-lg border border-dashed border-line px-3 py-2 text-sm leading-snug text-muted"
-            }
-            aria-live="polite"
-            aria-busy={holding}
+          <Reserved
+            active={(follow != null && note != null) || holding}
+            live
+            busy={holding}
           >
             {holding && rollHold ? (
               <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -191,7 +178,7 @@ export function ActionBrowser({
             ) : (
               shown
             )}
-          </div>
+          </Reserved>
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="primary"
@@ -357,9 +344,9 @@ export function ActionCatalog({
         </Text>
 
         <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>Add an action</span>
+          <Eyebrow tone="faint">Add an action</Eyebrow>
           <input
-            className={FIELD}
+            className={fieldClass}
             placeholder="Name"
             aria-label="New action name"
             value={name}
@@ -367,7 +354,7 @@ export function ActionCatalog({
           />
           <div className="grid grid-cols-[1fr_5rem] gap-1.5">
             <select
-              className={FIELD}
+              className={fieldClass}
               aria-label="When it is used"
               value={part}
               onChange={(e) => setPart(e.target.value as ActionPart)}
@@ -379,7 +366,7 @@ export function ActionCatalog({
               ))}
             </select>
             <input
-              className={`${FIELD} text-center tabular-nums`}
+              className={`${fieldClass} text-center tabular-nums`}
               inputMode="numeric"
               aria-label="Moxie cost"
               value={moxie}
@@ -387,7 +374,7 @@ export function ActionCatalog({
             />
           </div>
           <textarea
-            className={`${FIELD} min-h-16 resize-none`}
+            className={`${fieldClass} min-h-16 resize-none`}
             placeholder="What it does"
             aria-label="Action summary"
             value={summary}
@@ -444,23 +431,23 @@ export function ActionCatalog({
         </ul>
 
         <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>Add a playbook</span>
+          <Eyebrow tone="faint">Add a playbook</Eyebrow>
           <input
-            className={FIELD}
+            className={fieldClass}
             placeholder="Name, e.g. Hold the door"
             aria-label="New playbook name"
             value={bookTitle}
             onChange={(e) => setBookTitle(e.target.value)}
           />
           <input
-            className={FIELD}
+            className={fieldClass}
             placeholder="One line on when to use it"
             aria-label="Playbook summary"
             value={bookBlurb}
             onChange={(e) => setBookBlurb(e.target.value)}
           />
           <select
-            className={FIELD}
+            className={fieldClass}
             aria-label="Playbook shows up when"
             value={bookWhen}
             onChange={(e) => setBookWhen(e.target.value as PlaybookWhen)}

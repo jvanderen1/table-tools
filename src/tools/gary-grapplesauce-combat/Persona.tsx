@@ -34,7 +34,16 @@ import {
 } from "../../lib/ai";
 import { cx } from "../../lib/cx";
 import { usePersistentState } from "../../lib/usePersistentState";
-import { Button, Card, CardBody, CardHeader, Drawer, Stack, Text } from "../../ui";
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Drawer,
+  Stack,
+  Text,
+  fieldClass,
+} from "../../ui";
 
 type Bio = {
   concept: string;
@@ -132,8 +141,7 @@ type VoiceLine = { id: string; label: string; text: string };
 
 const VOICE_LOG_MAX = 20;
 
-const FIELD =
-  "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
+const FIELD = fieldClass;
 const LABEL = "text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint";
 
 function lineId() {

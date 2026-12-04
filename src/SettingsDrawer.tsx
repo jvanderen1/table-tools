@@ -7,8 +7,7 @@ import {
   readDicePrefs,
   useDicePrefs,
 } from "./lib/dicePrefs";
-import { cx } from "./lib/cx";
-import { Drawer, Stack, Text } from "./ui";
+import { Drawer, Eyebrow, IconButton, Stack, Text, ToggleButton } from "./ui";
 
 export function SettingsDrawer({
   open,
@@ -27,12 +26,6 @@ export function SettingsDrawer({
 function DiceSettings() {
   const [prefs, update] = useDicePrefs();
   const [draft, setDraft] = useState<string | null>(null);
-  const toggle =
-    "flex h-14 cursor-pointer flex-col items-center justify-center rounded-lg border text-sm font-medium leading-tight";
-  const on = "border-gold/80 bg-gold/15 text-gold-soft";
-  const off = "border-line bg-well/70 text-ink hover:border-gold/50";
-  const step =
-    "grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-well/70 text-ink hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-40";
   const seconds = typedSeconds(draft, prefs.hold.seconds);
 
   function commit(raw: string) {
@@ -59,41 +52,35 @@ function DiceSettings() {
         Dice thrown for every roll. The tray itself only builds the pool.
       </Text>
       <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          className={cx(toggle, prefs.motion ? on : off)}
-          aria-pressed={prefs.motion}
+        <ToggleButton
+          pressed={prefs.motion}
+          className="flex h-14 flex-col items-center justify-center text-sm leading-tight"
           aria-label={prefs.motion ? "Show dice on" : "Show dice off"}
           onClick={() => update({ motion: !prefs.motion })}
         >
           Show dice
           <span className="text-xs font-semibold">{prefs.motion ? "On" : "Off"}</span>
-        </button>
-        <button
-          type="button"
-          className={cx(toggle, prefs.sound ? on : off)}
-          aria-pressed={prefs.sound}
+        </ToggleButton>
+        <ToggleButton
+          pressed={prefs.sound}
+          className="flex h-14 flex-col items-center justify-center text-sm leading-tight"
           aria-label={prefs.sound ? "Dice sound on" : "Dice sound off"}
           onClick={() => update({ sound: !prefs.sound })}
         >
           Sound
           <span className="text-xs font-semibold">{prefs.sound ? "On" : "Off"}</span>
-        </button>
+        </ToggleButton>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[0.72rem] font-semibold tracking-[0.12em] text-muted uppercase">
-          How long they stay
-        </span>
+        <Eyebrow>How long they stay</Eyebrow>
         <div className="flex h-11 items-center gap-2">
-          <button
-            type="button"
-            className={step}
-            aria-label="One second shorter"
+          <IconButton
+            label="One second shorter"
             disabled={seconds <= DICE_HOLD_MIN}
             onClick={() => nudge(-1)}
           >
             <Minus className="size-4" aria-hidden />
-          </button>
+          </IconButton>
           <label className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-line bg-well/70 px-2">
             <input
               className="w-14 bg-transparent text-center text-sm font-medium tabular-nums outline-none"
@@ -117,22 +104,16 @@ function DiceSettings() {
             />
             <span className="text-sm text-muted">s</span>
           </label>
-          <button
-            type="button"
-            className={step}
-            aria-label="One second longer"
+          <IconButton
+            label="One second longer"
             disabled={seconds >= DICE_HOLD_MAX}
             onClick={() => nudge(1)}
           >
             <Plus className="size-4" aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={cx(
-              "h-11 w-16 shrink-0 cursor-pointer rounded-lg border text-sm font-medium",
-              prefs.hold.stay ? on : off,
-            )}
-            aria-pressed={prefs.hold.stay}
+          </IconButton>
+          <ToggleButton
+            pressed={prefs.hold.stay}
+            className="h-11 w-16 shrink-0 text-sm"
             aria-label={
               prefs.hold.stay ? "Dice stay until dismissed" : "Keep dice until dismissed"
             }
@@ -152,7 +133,7 @@ function DiceSettings() {
             }}
           >
             Stay
-          </button>
+          </ToggleButton>
         </div>
       </div>
       <Text tone="tertiary">

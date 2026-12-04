@@ -28,10 +28,18 @@ import {
 } from "./inventoryData";
 import { ABILITIES } from "./conditions";
 import { BARE_GARY, diceText, useGary, type GaryStats, type StatKey } from "./stats";
-import { Button, Card, CardBody, CardHeader, Pill, Stack, Text } from "../../ui";
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Pill,
+  Stack,
+  Text,
+  fieldClass,
+} from "../../ui";
 
-const FIELD =
-  "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
+const FIELD = fieldClass;
 const STEP =
   "grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-well/70 text-ink hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-40";
 const LABEL = "text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint";

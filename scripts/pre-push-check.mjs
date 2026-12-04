@@ -5,5 +5,5 @@ function run(command, args) {
   if ((result.status ?? 1) !== 0) process.exit(result.status ?? 1);
 }
 
-if (process.argv.includes("--fix")) run("npm", ["run", "format"]);
-run("npm", ["run", "check"]);
+if (process.argv.includes("--fix")) run("bun", ["run", "format"]);
+run("bun", ["run", "check"]);

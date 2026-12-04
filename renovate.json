@@ -4,7 +4,7 @@
   "labels": ["dependencies"],
   "packageRules": [
     {
-      "description": "Ship GitHub Actions updates together so the Node runtime stays current.",
+      "description": "Ship GitHub Actions updates together so the Bun runtime stays current.",
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "automerge": true,

@@ -15,7 +15,7 @@ writeFileSync(
   `#!/bin/sh
 set -e
 cd "$(git rev-parse --show-toplevel)"
-npm run check
+bun run check
 `,
 );
 chmodSync(`${hooksDir}/pre-push`, 0o755);

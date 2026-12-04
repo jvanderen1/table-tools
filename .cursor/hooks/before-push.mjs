@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { spawnSync } from "node:child_process";
 
 const chunks = [];
@@ -26,7 +26,7 @@ if (!pushing) {
   process.exit(0);
 }
 
-const check = spawnSync("node", ["scripts/pre-push-check.mjs", "--fix"], {
+const check = spawnSync("bun", ["scripts/pre-push-check.mjs", "--fix"], {
   encoding: "utf8",
 });
 if (check.stdout) process.stderr.write(check.stdout);
@@ -36,7 +36,7 @@ if ((check.status ?? 1) !== 0) {
     permission: "deny",
     user_message: "Push blocked until lint, format, types, and unit tests pass.",
     agent_message:
-      "npm run check failed. Fix the errors above. If Prettier rewrote files, include those edits and push again.",
+      "bun run check failed. Fix the errors above. If Prettier rewrote files, include those edits and push again.",
   });
   process.exit(0);
 }

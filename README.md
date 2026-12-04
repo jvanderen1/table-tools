@@ -25,24 +25,24 @@ Open [the site](https://jvanderen1.github.io/table-tools/) on a phone. Each tool
 ## Develop
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Checks run on every push and pull request (`.github/workflows/ci.yml`):
 
 ```bash
-npm run lint          # oxlint
-npm run format:check  # prettier
-npx tsc -b            # strict TypeScript
-npm test              # vitest unit tests
-npm run test:e2e      # playwright use-case tests
-npm run check         # lint, format, types, and unit tests
+bun run lint          # oxlint
+bun run format:check  # prettier
+bun --bun tsc -b      # strict TypeScript
+bun run test          # vitest unit tests
+bun run test:e2e      # playwright use-case tests
+bun run check         # lint, format, types, and unit tests
 ```
 
-The first end-to-end run needs `npx playwright install chromium`.
+The first end-to-end run needs `bun --bun playwright install chromium`.
 
-This repo is **colocated Jujutsu + Git**. Prefer `jj` for day-to-day changes (`jj describe`, `jj new`). Push with `npm run push -- --bookmark main`. See [AGENTS.md](./AGENTS.md).
+This repo is **colocated Jujutsu + Git**. Prefer `jj` for day-to-day changes (`jj describe`, `jj new`). Push with `bun run push -- --bookmark main`. See [AGENTS.md](./AGENTS.md).
 
 ```bash
 # first clone only — if you already have the git repo:
@@ -52,7 +52,7 @@ jj git init --colocate
 ## Add another Cursor-generated tool
 
 ```bash
-npm run new-tool -- <kebab-case-id>
+bun run new-tool -- <kebab-case-id>
 ```
 
 Then edit `src/tools/<id>/Tool.tsx` and `meta.ts`. Full notes in [AGENTS.md](./AGENTS.md).
@@ -62,7 +62,7 @@ Then edit `src/tools/<id>/Tool.tsx` and `meta.ts`. Full notes in [AGENTS.md](./A
 Pages is already on for this repo. A push to `main` runs [Check](https://github.com/jvanderen1/table-tools/actions/workflows/ci.yml), then [Deploy GitHub Pages](https://github.com/jvanderen1/table-tools/actions/workflows/pages.yml), which publishes [the site](https://jvanderen1.github.io/table-tools/).
 
 ```bash
-npm run push -- --bookmark main
+bun run push -- --bookmark main
 ```
 
 That formats, runs the same lint, format, typecheck, and unit tests as Check, then pushes. A raw `jj git push` or `git push` is blocked locally when that check fails.
@@ -75,10 +75,10 @@ Optional second host, deployed from the same `main` pushes as a Worker with stat
 
 1. **Workers & Pages → Create → Import a repository**, pick this repo.
 2. Project name `table-tools` (must match `name` in `wrangler.jsonc`).
-3. Build command `BASE_PATH=/ npm run build` (the site lives at the domain root there), deploy command `npx wrangler deploy`, preview command left as the default. Node comes from `.node-version`. Leave this command as-is: locally it runs Vite under Bun, and on GitHub Actions and Cloudflare (no Bun installed) it runs Vite under Node.
+3. Build command `BASE_PATH=/ bun run build` (the site lives at the domain root there), deploy command `bun --bun wrangler deploy`, preview command left as the default. The lockfile is `bun.lock`, so the build image should use Bun 1.4.5.
 
 Each browser keeps its own copy, so use **Backup → Save backup file** on one and **Restore from file** on the other to move state.
 
 ## Stack
 
-Vite · React · TypeScript · Tailwind · lucide-react · HashRouter (GitHub Pages friendly) · PWA (Workbox)
+Bun · Vite · React (with the React Compiler) · TypeScript · Tailwind · lucide-react · HashRouter (GitHub Pages friendly) · PWA (Workbox)

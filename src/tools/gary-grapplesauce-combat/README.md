@@ -193,6 +193,6 @@ Gary-specific math (e.g. Brace Up `1d10+12`, Bloodied temp HP 36) is annotated i
 - Styling: Tailwind v4 utilities in markup; palette and fonts are `@theme` tokens in `src/styles.css` (`void` #0B0C10, `surface` #1F2833, `gold` #C5A059, `crimson`; Cinzel headings, Inter body). Icons are `lucide-react`.
 - Long reference text (cheat sheet, Pugilist glossary, condition reference) lives in slide-out drawers, not inline
 - Register only via `src/tools/registry.ts` (already registered)
-- After changes in this repo: `jj describe`, move `main` to `@`, then `npm run push -- --bookmark main`
+- After changes in this repo: `jj describe`, move `main` to `@`, then `bun run push -- --bookmark main`
 
 Do not rely on Cursor `.canvas.tsx` copies — this React tool is the source of truth for the hosted UI.

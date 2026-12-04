@@ -13,18 +13,18 @@ This checkout is **colocated** `jj` + `git` (`.jj` next to `.git`). Prefer **`jj
 | See state               | `jj status` / `jj log`          |
 | Describe current change | `jj describe -m "..."`          |
 | Start new work on top   | `jj new`                        |
-| Fetch / push            | `jj git fetch` / `npm run push` |
+| Fetch / push            | `jj git fetch` / `bun run push` |
 | Bookmark (branch)       | `main` tracks `main@origin`     |
 
-After finishing a meaningful change, **describe, move `main` to `@`, and `npm run push -- --bookmark main`** without waiting to be asked. That command formats, then runs the same lint, format, typecheck, and unit tests as GitHub Check, and pushes only if they pass. A Cursor hook blocks a raw `jj git push` or `git push` when that check fails. `jj git push` does not run Git hooks. Avoid mutating `git` commands that detach HEAD (`git commit`, `git checkout`, `git rebase`) — they fight colocated jj. Read-only `git` / `gh` is fine.
+After finishing a meaningful change, **describe, move `main` to `@`, and `bun run push -- --bookmark main`** without waiting to be asked. That command formats, then runs the same lint, format, typecheck, and unit tests as GitHub Check, and pushes only if they pass. A Cursor hook blocks a raw `jj git push` or `git push` when that check fails. `jj git push` does not run Git hooks. Avoid mutating `git` commands that detach HEAD (`git commit`, `git checkout`, `git rebase`) — they fight colocated jj. Read-only `git` / `gh` is fine.
 
 On this Mac, `jj` is `/opt/homebrew/bin/jj`.
 
 ## Add a new tool (fast path)
 
 ```bash
-npm run new-tool -- my-character-combat
-npm run dev
+bun run new-tool -- my-character-combat
+bun run dev
 ```
 
 That scaffolds:
@@ -70,4 +70,4 @@ Opening a disclosure (accordion, tab switch, drawer) is fine; that’s navigatio
 ## Deploy
 
 Push to `main`. GitHub Actions builds and publishes Pages.
-Local check: `npm run build && npm run preview`
+Local check: `bun run build && bun run preview`

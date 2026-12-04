@@ -10,7 +10,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: "npm run dev -- --port 5179 --strictPort --host 127.0.0.1",
+    command: "bun run dev -- --port 5179 --strictPort --host 127.0.0.1",
     url: "http://127.0.0.1:5179/table-tools/",
     reuseExistingServer: !process.env.CI,
   },

@@ -8,7 +8,8 @@ const base = process.env.BASE_PATH ?? "/table-tools/";
 
 export default defineConfig({
   plugins: [
-    react(),
+    // React Compiler, via the Oxc port. A fatal diagnostic fails the build.
+    react({ compiler: true }),
     tailwindcss(),
     VitePWA({
       // public/site.webmanifest stays the manifest so the installed app keeps its identity

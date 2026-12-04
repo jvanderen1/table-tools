@@ -4,7 +4,7 @@ import { GaryCombatTool } from "./gary-grapplesauce-combat/Tool";
 
 /**
  * Register every table tool here.
- * Cursor tip: after scaffolding with `npm run new-tool`, add one import + one entry.
+ * Cursor tip: after scaffolding with `bun run new-tool`, add one import + one entry.
  */
 export const tools: ToolModule[] = [
   {

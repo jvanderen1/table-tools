@@ -7,8 +7,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const id = process.argv[2];
 
 if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
-  console.error("Usage: npm run new-tool -- <kebab-case-id>");
-  console.error("Example: npm run new-tool -- aria-spell-picker");
+  console.error("Usage: bun run new-tool -- <kebab-case-id>");
+  console.error("Example: bun run new-tool -- aria-spell-picker");
   process.exit(1);
 }
 
@@ -83,4 +83,4 @@ writeFileSync(registryPath, registry);
 
 console.log(`Created src/tools/${id}`);
 console.log(`Registered ${componentName} in src/tools/registry.ts`);
-console.log("Next: edit meta.ts + Tool.tsx, then npm run dev");
+console.log("Next: edit meta.ts + Tool.tsx, then bun run dev");

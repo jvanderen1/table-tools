@@ -1034,13 +1034,23 @@ function DeathSaves({
   hpMax: number;
   onNote: (outcome: DamageOutcome) => void;
 }) {
-  const { record } = useRollLog();
+  const { record, edgeFor, setEdge } = useRollLog();
   const dead = sheet.deathFailures >= 3;
   const canRoll = sheet.hp <= 0 && !dead && !sheet.stable;
 
   function roll() {
     if (!canRoll) return;
-    const face = rollDie(20);
+    const edge = edgeFor("death");
+    const first = rollDie(20);
+    const second = edge === "normal" ? null : rollDie(20);
+    const face =
+      second == null
+        ? first
+        : edge === "advantage"
+          ? Math.max(first, second)
+          : Math.min(first, second);
+    if (edge !== "normal") setEdge("death", "normal");
+    const rolled = second == null ? [first] : [first, second];
     // A natural 1 or 20 decides the save on its own, so Bless and the one-shots stay put.
     const special = face === 1 || face === 20;
     const taken = special
@@ -1050,16 +1060,19 @@ function DeathSaves({
     const total = face + extra;
     const bonusNote = taken.dice.map((die) => `${die.label} ${die.face}`).join(", ");
     const faces = [
-      ...dieFaces(20, [face]),
+      ...dieFaces(20, rolled, rolled.length > 1 ? face : undefined),
       ...taken.dice.map((die) => ({ sides: die.sides, value: die.face })),
     ];
-    const expression = ["1d20", ...taken.dice.map((die) => `1d${die.sides}`)].join(" + ");
+    const expression = [
+      rolled.length > 1 ? "2d20" : "1d20",
+      ...taken.dice.map((die) => `1d${die.sides}`),
+    ].join(" + ");
     if (face === 20) {
       setSheet((s) => wake({ ...s, buffs: taken.next }, Math.max(s.hp, 1)));
       const rollId = record({
         label: "Death save",
         expression,
-        breakdown: "d20 (20)",
+        breakdown: rolled.length > 1 ? `d20 (${rolled.join(" & ")} → 20)` : "d20 (20)",
         total: 20,
         result: "Wake",
         flag: "crit",
@@ -1092,7 +1105,7 @@ function DeathSaves({
       label: "Death save",
       expression,
       breakdown: [
-        `d20 (${face})`,
+        rolled.length > 1 ? `d20 (${rolled.join(" & ")} → ${face})` : `d20 (${face})`,
         ...taken.dice.map((die) => `${die.label} d${die.sides} (${die.face})`),
       ].join(" + "),
       total,
@@ -1149,9 +1162,23 @@ function DeathSaves({
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="danger" icon={Skull} disabled={!canRoll} onClick={roll}>
-          Roll save
-        </Button>
+        <div
+          className={cx(
+            "flex min-w-0 items-center gap-1 rounded-lg border-2 pr-1",
+            edgeFrame(edgeFor("death")),
+          )}
+        >
+          <Button
+            variant="danger"
+            icon={Skull}
+            className="min-w-0 flex-1"
+            disabled={!canRoll}
+            onClick={roll}
+          >
+            Roll save
+          </Button>
+          <EdgeSwitch id="death" label="Death save" />
+        </div>
         <Button variant="secondary" disabled={!dead} onClick={bringBack}>
           Brought back
         </Button>
@@ -2905,16 +2932,17 @@ function edgeFrame(edge: RollEdge) {
   return "border-line text-ink";
 }
 
-/** Three-way switch for the next d20. Sits on the to-hit control, not beside it. */
-function EdgeSwitch() {
-  const { edge, setEdge } = useRollLog();
+/** Three-way switch for one d20. Each control keeps its own setting. */
+function EdgeSwitch({ id, label }: { id: string; label: string }) {
+  const { edgeFor, setEdge } = useRollLog();
+  const edge = edgeFor(id);
   return (
     <div
       role="group"
-      aria-label="This to-hit roll"
-      className="inline-flex h-7 shrink-0 overflow-hidden rounded-md bg-void/45"
+      aria-label={label}
+      className="inline-flex h-7 shrink-0 rounded-md bg-void/45"
     >
-      {EDGE_OPTIONS.map((option) => {
+      {EDGE_OPTIONS.map((option, index) => {
         const selected = edge === option.id;
         const Icon = option.icon;
         return (
@@ -2923,8 +2951,11 @@ function EdgeSwitch() {
             type="button"
             aria-pressed={selected}
             aria-label={option.label}
+            title={option.label}
             className={cx(
-              "grid w-7 place-items-center",
+              "group relative grid w-7 place-items-center",
+              index === 0 && "rounded-l-md",
+              index === EDGE_OPTIONS.length - 1 && "rounded-r-md",
               selected && option.id === "advantage" && "bg-verdant/30 text-verdant",
               selected &&
                 option.id === "disadvantage" &&
@@ -2932,9 +2963,12 @@ function EdgeSwitch() {
               selected && option.id === "normal" && "bg-surface text-ink",
               !selected && "text-faint hover:text-ink",
             )}
-            onClick={() => setEdge(option.id)}
+            onClick={() => setEdge(id, option.id)}
           >
             <Icon className="size-3.5" aria-hidden />
+            <span className="pointer-events-none absolute bottom-[calc(100%+4px)] left-1/2 z-20 hidden -translate-x-1/2 rounded bg-surface px-1.5 py-0.5 text-[0.65rem] font-medium whitespace-nowrap text-ink shadow group-hover:block group-focus-visible:block">
+              {option.label}
+            </span>
           </button>
         );
       })}
@@ -2971,14 +3005,13 @@ function rollCaption(spec: D20Spec) {
 function RollButtons({
   specs,
   disabled,
-  bare = false,
   onRoll,
 }: {
   specs: D20Spec[];
   disabled?: boolean;
-  bare?: boolean;
   onRoll: (spec: D20Spec) => void;
 }) {
+  const { edgeFor } = useRollLog();
   const buttons = specs.map((spec) => {
     const caption = rollCaption(spec);
     const tone =
@@ -2989,31 +3022,38 @@ function RollButtons({
           : "";
     const Icon = specIcon(spec);
     return (
-      <button
+      <div
         key={spec.id}
-        type="button"
-        className={ROLL_TILE}
-        disabled={disabled}
-        onClick={() => onRoll(spec)}
+        className={cx(
+          "flex flex-col items-center justify-center gap-1 rounded-lg border-2 bg-well/70 px-1 py-1.5",
+          edgeFrame(edgeFor(spec.id)),
+        )}
       >
-        <span className="inline-flex items-center gap-1.5 text-[0.85rem]">
-          <Icon className="size-3.5 text-gold/80" aria-hidden />
-          {spec.label}
-        </span>
-        <span
-          className={cx(
-            "text-base font-semibold tabular-nums",
-            tone === "bad" && "text-crimson-soft",
-            tone === "good" && "text-verdant",
-            !tone && "text-ink",
-          )}
+        <button
+          type="button"
+          className="flex w-full flex-col items-center gap-0.5 leading-tight text-inherit disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={disabled}
+          onClick={() => onRoll(spec)}
         >
-          {caption}
-        </span>
-      </button>
+          <span className="inline-flex items-center gap-1.5 text-[0.85rem]">
+            <Icon className="size-3.5" aria-hidden />
+            {spec.label}
+          </span>
+          <span
+            className={cx(
+              "text-base font-semibold tabular-nums",
+              tone === "bad" && "text-crimson-soft",
+              tone === "good" && "text-verdant",
+              !tone && "text-ink",
+            )}
+          >
+            {caption}
+          </span>
+        </button>
+        <EdgeSwitch id={spec.id} label={spec.label} />
+      </div>
     );
   });
-  if (bare) return <>{buttons}</>;
   return <div className={ROLL_GRID}>{buttons}</div>;
 }
 
@@ -3110,7 +3150,7 @@ function RollPanel({
 }) {
   const gary = useGary();
   const [result, setResult] = useState<ShownRoll | null>(null);
-  const { record, crit, setCrit, edge, setEdge } = useRollLog();
+  const { record, crit, setCrit, edgeFor, setEdge } = useRollLog();
   const effects = effectsFor(sheet, gary);
   const penalty = effects.d20Penalty;
   const cantAct = effects.cantAct.length > 0;
@@ -3176,7 +3216,7 @@ function RollPanel({
     const built = resolveD20({
       label: spec.attack ? "Unarmed to hit" : spec.label,
       bonus: spec.bonus,
-      effect: withEdge(spec.effect, edge),
+      effect: withEdge(spec.effect, edgeFor(spec.id)),
       autoFail: spec.autoFail,
       attack: spec.attack,
       kind: spec.kind,
@@ -3185,7 +3225,7 @@ function RollPanel({
       roll: rollDie,
     });
     const rollId = record(built.entry);
-    if (edge !== "normal") setEdge("normal");
+    if (edgeFor(spec.id) !== "normal") setEdge(spec.id, "normal");
     if (built.nextBuffs !== sheet.buffs) {
       setSheet((current) => ({ ...current, buffs: built.nextBuffs }));
     }
@@ -3323,7 +3363,7 @@ function RollPanel({
           <div
             className={cx(
               "flex flex-col items-center justify-center gap-1 rounded-lg border-2 bg-well/70 px-1 py-1.5",
-              edgeFrame(edge),
+              edgeFrame(edgeFor(attack.id)),
             )}
           >
             <button
@@ -3340,7 +3380,7 @@ function RollPanel({
                 {rollCaption(attack)}
               </span>
             </button>
-            <EdgeSwitch />
+            <EdgeSwitch id={attack.id} label="Unarmed" />
           </div>
           <button
             type="button"
@@ -3600,7 +3640,7 @@ function ActionRolls({
   >(null);
   const [attackCall, setAttackCall] = useState<"hit" | "miss" | null>(null);
   const [attackRollId, setAttackRollId] = useState<string | null>(null);
-  const { record, crit, setCrit, pendingId, edge, setEdge } = useRollLog();
+  const { record, crit, setCrit, pendingId, edgeFor, setEdge } = useRollLog();
   const { mark } = useTurn();
   const made = (sheet.swings ?? []).filter((swing) => swing.choiceId === choiceId).length;
   const swingCap = choiceId ? swingMax(choiceId) : 1;
@@ -3625,13 +3665,14 @@ function ActionRolls({
     const built = resolveD20({
       label: "Unarmed to hit",
       bonus: attackBonus,
-      effect: withEdge(effects.attack, edge),
+      effect: withEdge(effects.attack, edgeFor(choiceId || "attack")),
       attack: true,
       kind: "attack",
       buffs: sheet.buffs,
       roll: rollDie,
     });
-    if (edge !== "normal") setEdge("normal");
+    const attackEdge = choiceId || "attack";
+    if (edgeFor(attackEdge) !== "normal") setEdge(attackEdge, "normal");
     const isCrit = built.kept === 20;
     const isMiss = built.kept === 1;
     setCrit(isCrit);
@@ -3768,7 +3809,7 @@ function ActionRolls({
           <div
             className={cx(
               "col-span-2 flex min-h-10 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1",
-              edgeFrame(edge),
+              edgeFrame(edgeFor(choiceId || "attack")),
             )}
           >
             <button
@@ -3782,7 +3823,7 @@ function ActionRolls({
               {attackMode ? ` ${attackMode}` : ""}
               {choiceId ? ` ${Math.min(made, swingCap)}/${swingCap}` : ""}
             </button>
-            <EdgeSwitch />
+            <EdgeSwitch id={choiceId || "attack"} label="To hit" />
           </div>
         ) : null}
         {dice.includes("damage") ? (
@@ -4638,7 +4679,20 @@ export function GaryCombatTool() {
     [],
   );
   const [crit, setCrit] = usePersistentState("gary-grapplesauce-combat:crit", false);
-  const [edge, setEdge] = useState<RollEdge>("normal");
+  const [edges, setEdges] = useState<Record<string, RollEdge>>({});
+  const edgeFor = useCallback((id: string) => edges[id] ?? "normal", [edges]);
+  const setEdge = useCallback((id: string, next: RollEdge) => {
+    setEdges((current) => {
+      if ((current[id] ?? "normal") === next) return current;
+      if (next === "normal") {
+        if (!(id in current)) return current;
+        const rest = { ...current };
+        delete rest[id];
+        return rest;
+      }
+      return { ...current, [id]: next };
+    });
+  }, []);
   const [dicePrefs] = useDicePrefs();
   const [premiere, setPremiere] = useState<RollLogEntry | null>(null);
   const [settledRollId, setSettledRollId] = useState<string | null>(null);
@@ -4672,7 +4726,7 @@ export function GaryCombatTool() {
       clear: () => setRollLog([]),
       crit,
       setCrit,
-      edge,
+      edgeFor,
       setEdge,
     }),
     [
@@ -4680,7 +4734,8 @@ export function GaryCombatTool() {
       setRollLog,
       crit,
       setCrit,
-      edge,
+      edgeFor,
+      setEdge,
       dicePrefs.motion,
       dicePrefs.sound,
       pendingId,
@@ -5304,39 +5359,52 @@ export function GaryCombatTool() {
                           </span>
                         }
                       />
-                      <Stat
-                        icon={Zap}
-                        label="Init"
-                        tone={penalty > 0 ? "bad" : "normal"}
-                        ariaLabel={`Roll initiative ${signed(gary.initiative - penalty)}`}
-                        onClick={() => {
-                          const built = resolveD20({
-                            label: "Initiative",
-                            bonus: gary.initiative - penalty,
-                            effect: withEdge(effects.initiative, edge),
-                            kind: "initiative",
-                            ability: "dex",
-                            buffs: sheet.buffs,
-                            roll: rollDie,
-                          });
-                          rollApi.record(built.entry);
-                          if (edge !== "normal") setEdge("normal");
-                          if (built.nextBuffs !== sheet.buffs) {
-                            setSheet((current) => ({
-                              ...current,
-                              buffs: built.nextBuffs,
-                            }));
+                      <div
+                        className={cx(
+                          "flex min-w-0 flex-col justify-between rounded-lg border-2 bg-well/70",
+                          edgeFrame(edgeFor("initiative")),
+                        )}
+                      >
+                        <Stat
+                          plain
+                          icon={Zap}
+                          label="Init"
+                          tone={penalty > 0 ? "bad" : "normal"}
+                          ariaLabel={`Roll initiative ${signed(gary.initiative - penalty)}`}
+                          onClick={() => {
+                            const built = resolveD20({
+                              label: "Initiative",
+                              bonus: gary.initiative - penalty,
+                              effect: withEdge(effects.initiative, edgeFor("initiative")),
+                              kind: "initiative",
+                              ability: "dex",
+                              buffs: sheet.buffs,
+                              roll: rollDie,
+                            });
+                            rollApi.record(built.entry);
+                            if (edgeFor("initiative") !== "normal") {
+                              setEdge("initiative", "normal");
+                            }
+                            if (built.nextBuffs !== sheet.buffs) {
+                              setSheet((current) => ({
+                                ...current,
+                                buffs: built.nextBuffs,
+                              }));
+                            }
+                          }}
+                          value={
+                            <span
+                              key={`${gary.initiative}-${penalty}`}
+                              className="inline-block animate-pop-in"
+                            >
+                              {signed(gary.initiative - penalty)}
+                            </span>
                           }
-                        }}
-                        value={
-                          <span
-                            key={`${gary.initiative}-${penalty}`}
-                            className="inline-block animate-pop-in"
-                          >
-                            {signed(gary.initiative - penalty)}
-                          </span>
-                        }
-                      />
+                        />
+                        <div className="flex justify-center pb-1.5">
+                          <EdgeSwitch id="initiative" label="Initiative" />
+                        </div>
+                      </div>
                       <Stat
                         icon={Footprints}
                         label="Speed"

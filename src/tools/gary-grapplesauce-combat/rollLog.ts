@@ -45,9 +45,9 @@ export type RollLogApi = {
   /** Next damage roll doubles its dice. Set by natural 20s, cleared by damage. */
   crit: boolean;
   setCrit: (next: boolean) => void;
-  /** Extra advantage or disadvantage for the next d20. Clears after that roll. */
-  edge: RollEdge;
-  setEdge: (next: RollEdge) => void;
+  /** Advantage or disadvantage armed on one d20 control. Clears after that roll. */
+  edgeFor: (id: string) => RollEdge;
+  setEdge: (id: string, next: RollEdge) => void;
 };
 
 export const RollLogContext = createContext<RollLogApi | null>(null);

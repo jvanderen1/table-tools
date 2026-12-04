@@ -2889,44 +2889,56 @@ function CritToggle({ tile = false }: { tile?: boolean }) {
   );
 }
 
-function EdgeToggle({ tile = false }: { tile?: boolean }) {
+const EDGE_OPTIONS = [
+  { id: "disadvantage", label: "Disadvantage", icon: ChevronsDown },
+  { id: "normal", label: "Straight", icon: Minus },
+  { id: "advantage", label: "Advantage", icon: ChevronsUp },
+] as const;
+
+function edgeFrame(edge: RollEdge) {
+  if (edge === "advantage") {
+    return "border-verdant bg-verdant/15 text-verdant shadow-[0_0_18px_-6px_var(--color-verdant)]";
+  }
+  if (edge === "disadvantage") {
+    return "border-crimson bg-crimson/20 text-crimson-soft shadow-[0_0_18px_-6px_var(--color-crimson)]";
+  }
+  return "border-line text-ink";
+}
+
+/** Three-way switch for the next d20. Sits on the to-hit control, not beside it. */
+function EdgeSwitch() {
   const { edge, setEdge } = useRollLog();
-  const next: RollEdge =
-    edge === "normal" ? "advantage" : edge === "advantage" ? "disadvantage" : "normal";
-  const label =
-    edge === "advantage" ? "Adv" : edge === "disadvantage" ? "Dis" : "Straight";
-  const on = edge !== "normal";
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      aria-label={`This roll: ${label}. Tap to change.`}
-      className={cx(
-        tile ? ROLL_TILE : LINE_ROLL_BTN,
-        "border-2",
-        edge === "advantage" &&
-          "border-verdant bg-verdant/15 text-verdant shadow-[0_0_18px_-6px_var(--color-verdant)]",
-        edge === "disadvantage" &&
-          "border-crimson bg-crimson/20 text-crimson-soft shadow-[0_0_18px_-6px_var(--color-crimson)]",
-      )}
-      onClick={() => setEdge(next)}
+    <div
+      role="group"
+      aria-label="This to-hit roll"
+      className="inline-flex h-7 shrink-0 overflow-hidden rounded-md bg-void/45"
     >
-      {tile ? (
-        <>
-          <span className="text-[0.85rem]">This roll</span>
-          <span
+      {EDGE_OPTIONS.map((option) => {
+        const selected = edge === option.id;
+        const Icon = option.icon;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={selected}
+            aria-label={option.label}
             className={cx(
-              "text-base font-semibold",
-              on ? "text-gold-soft" : "text-faint",
+              "grid w-7 place-items-center",
+              selected && option.id === "advantage" && "bg-verdant/30 text-verdant",
+              selected &&
+                option.id === "disadvantage" &&
+                "bg-crimson/40 text-crimson-soft",
+              selected && option.id === "normal" && "bg-surface text-ink",
+              !selected && "text-faint hover:text-ink",
             )}
+            onClick={() => setEdge(option.id)}
           >
-            {label}
-          </span>
-        </>
-      ) : (
-        <>{label}</>
-      )}
-    </button>
+            <Icon className="size-3.5" aria-hidden />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -3308,7 +3320,28 @@ function RollPanel({
       <div className="flex flex-col gap-1.5">
         <FieldLabel icon={Swords}>Attack</FieldLabel>
         <div className="grid grid-cols-3 gap-1.5">
-          <RollButtons bare specs={[attack]} disabled={cantAct} onRoll={rollD20} />
+          <div
+            className={cx(
+              "flex flex-col items-center justify-center gap-1 rounded-lg border-2 bg-well/70 px-1 py-1.5",
+              edgeFrame(edge),
+            )}
+          >
+            <button
+              type="button"
+              className="flex w-full flex-col items-center gap-0.5 leading-tight text-inherit disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={cantAct}
+              onClick={() => rollD20(attack)}
+            >
+              <span className="inline-flex items-center gap-1.5 text-[0.85rem]">
+                <Swords className="size-3.5" aria-hidden />
+                Unarmed
+              </span>
+              <span className="text-base font-semibold tabular-nums">
+                {rollCaption(attack)}
+              </span>
+            </button>
+            <EdgeSwitch />
+          </div>
           <button
             type="button"
             className={ROLL_TILE}
@@ -3328,7 +3361,6 @@ function RollPanel({
               {crit ? 2 : 1}d{gary.fisticuffsDie}+{gary.fisticuffsBonus}
             </span>
           </button>
-          <EdgeToggle tile />
           <CritToggle tile />
         </div>
         {attackNote ? <Text tone="tertiary">{attackNote}</Text> : null}
@@ -3732,26 +3764,26 @@ function ActionRolls({
   return (
     <Stack gap={6}>
       <div className="grid grid-cols-2 gap-1.5">
-        {dice.includes("attack") ? <EdgeToggle /> : null}
         {dice.includes("attack") ? (
-          <button
-            type="button"
+          <div
             className={cx(
-              LINE_ROLL_BTN,
-              "border-2",
-              edge === "advantage" &&
-                "border-verdant bg-verdant/15 text-verdant shadow-[0_0_18px_-6px_var(--color-verdant)]",
-              edge === "disadvantage" &&
-                "border-crimson bg-crimson/20 text-crimson-soft shadow-[0_0_18px_-6px_var(--color-crimson)]",
+              "col-span-2 flex min-h-10 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1",
+              edgeFrame(edge),
             )}
-            disabled={cantAct || locked || capped}
-            onClick={rollAttack}
           >
-            <Target aria-hidden />
-            To hit {signed(attackBonus)}
-            {attackMode ? ` ${attackMode}` : ""}
-            {choiceId ? ` ${Math.min(made, swingCap)}/${swingCap}` : ""}
-          </button>
+            <button
+              type="button"
+              className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[0.82rem] font-medium tabular-nums text-inherit disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:size-4"
+              disabled={cantAct || locked || capped}
+              onClick={rollAttack}
+            >
+              <Target aria-hidden />
+              To hit {signed(attackBonus)}
+              {attackMode ? ` ${attackMode}` : ""}
+              {choiceId ? ` ${Math.min(made, swingCap)}/${swingCap}` : ""}
+            </button>
+            <EdgeSwitch />
+          </div>
         ) : null}
         {dice.includes("damage") ? (
           <button

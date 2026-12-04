@@ -131,13 +131,17 @@ import {
   type BuffKind,
   type RollKind,
 } from "./buffs";
-import { resolveD20, rollDie } from "./d20";
+import { resolveD20, rollDie, withEdge } from "./d20";
 import { HitFollowup } from "./Outcome";
 import {
   FRESH_TURN,
   TurnContext,
   economyKey,
+  normalizeSwings,
   normalizeTurn,
+  swingMax,
+  swingSpends,
+  type Swing,
   useTurn,
   type Economy,
   type TurnApi,
@@ -178,6 +182,7 @@ import {
   rollId,
   useRollLog,
   type NewRoll,
+  type RollEdge,
   type RollLogApi,
   type RollLogEntry,
 } from "./rollLog";
@@ -287,6 +292,8 @@ type Sheet = {
   stable: boolean;
   /** Spells and buffs other creatures have put on Gary. */
   buffs: ActiveBuff[];
+  /** To-hit rolls this turn. The first one spends Action, Bonus, or Reaction. */
+  swings: Swing[];
 };
 
 const MOXIE_MAX = 5;
@@ -317,6 +324,7 @@ const DEFAULT_SHEET: Sheet = {
   deathFailures: 0,
   stable: false,
   buffs: [],
+  swings: [],
 };
 
 function clamp(n: number, min: number, max: number) {
@@ -337,6 +345,7 @@ function normalizeSheet(raw: Sheet): Sheet {
     deathFailures: clamp(raw.deathFailures ?? 0, 0, 3),
     stable: raw.stable ?? false,
     buffs: normalizeBuffs(raw.buffs),
+    swings: normalizeSwings(raw.swings),
   };
 }
 
@@ -390,6 +399,16 @@ function describeSheetChange(prev: Sheet, next: Sheet): Change {
   if (buffChange) {
     parts.push(buffChange);
     keys.push("buffs");
+  }
+  const prevSwings = prev.swings ?? [];
+  const nextSwings = next.swings ?? [];
+  if (prevSwings.length !== nextSwings.length) {
+    if (nextSwings.length === 0) parts.push("New turn");
+    else if (nextSwings.length > prevSwings.length) {
+      const added = nextSwings[nextSwings.length - 1];
+      parts.push(added?.spends ? "First attack" : "Extra attack");
+    } else parts.push("Attack roll removed");
+    keys.push(`swings:${nextSwings.length}:${nextSwings.at(-1)?.id ?? "clear"}`);
   }
   if (parts.length === 0) return null;
   const label =
@@ -2899,6 +2918,43 @@ function CritToggle({ tile = false }: { tile?: boolean }) {
   );
 }
 
+function EdgeToggle({ tile = false }: { tile?: boolean }) {
+  const { edge, setEdge } = useRollLog();
+  const next: RollEdge =
+    edge === "normal" ? "advantage" : edge === "advantage" ? "disadvantage" : "normal";
+  const label =
+    edge === "advantage" ? "Adv" : edge === "disadvantage" ? "Dis" : "Straight";
+  const on = edge !== "normal";
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={`This roll: ${label}. Tap to change.`}
+      className={cx(
+        tile ? ROLL_TILE : LINE_ROLL_BTN,
+        on && "border-gold/70 text-gold-soft",
+      )}
+      onClick={() => setEdge(next)}
+    >
+      {tile ? (
+        <>
+          <span className="text-[0.85rem]">This roll</span>
+          <span
+            className={cx(
+              "text-base font-semibold",
+              on ? "text-gold-soft" : "text-faint",
+            )}
+          >
+            {label}
+          </span>
+        </>
+      ) : (
+        <>{label}</>
+      )}
+    </button>
+  );
+}
+
 function d20Notes(effect: RollEffect, penalty: number) {
   const parts: string[] = [];
   if (effect.advantage.length > 0 && effect.disadvantage.length > 0) {
@@ -3004,6 +3060,7 @@ function WiredHitFollowup({
   onCall,
   setSheet,
   grappling,
+  finished = false,
 }: {
   rolled: boolean;
   rollId: string | null;
@@ -3011,6 +3068,7 @@ function WiredHitFollowup({
   onCall: (call: "hit" | "miss") => void;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
   grappling: boolean;
+  finished?: boolean;
 }) {
   const { turn, setTurn } = useTurn();
   const { record } = useRollLog();
@@ -3039,6 +3097,7 @@ function WiredHitFollowup({
       pushUsed={turn.push}
       grappling={grappling}
       shoved={shoveFor != null && shoveFor === rollId}
+      finished={finished}
       onCall={onCall}
       onHardKnocks={() => spendKnocks("damage")}
       onEndanger={() => spendKnocks("endanger")}
@@ -3064,7 +3123,7 @@ function RollPanel({
 }) {
   const gary = useGary();
   const [result, setResult] = useState<ShownRoll | null>(null);
-  const { record, crit, setCrit } = useRollLog();
+  const { record, crit, setCrit, edge, setEdge } = useRollLog();
   const effects = effectsFor(sheet, gary);
   const penalty = effects.d20Penalty;
   const cantAct = effects.cantAct.length > 0;
@@ -3130,7 +3189,7 @@ function RollPanel({
     const built = resolveD20({
       label: spec.attack ? "Unarmed to hit" : spec.label,
       bonus: spec.bonus,
-      effect: spec.effect,
+      effect: withEdge(spec.effect, edge),
       autoFail: spec.autoFail,
       attack: spec.attack,
       kind: spec.kind,
@@ -3139,6 +3198,7 @@ function RollPanel({
       roll: rollDie,
     });
     const rollId = record(built.entry);
+    if (edge !== "normal") setEdge("normal");
     if (built.nextBuffs !== sheet.buffs) {
       setSheet((current) => ({ ...current, buffs: built.nextBuffs }));
     }
@@ -3293,6 +3353,7 @@ function RollPanel({
               {crit ? 2 : 1}d{gary.fisticuffsDie}+{gary.fisticuffsBonus}
             </span>
           </button>
+          <EdgeToggle tile />
           <CritToggle tile />
         </div>
         {attackNote ? <Text tone="tertiary">{attackNote}</Text> : null}
@@ -3498,6 +3559,7 @@ function ActionRolls({
   economy,
   spent = false,
   locked = false,
+  choiceId = "",
   onSpend,
 }: {
   dice: LineDie[];
@@ -3508,16 +3570,17 @@ function ActionRolls({
   spent?: boolean;
   /** The move cannot be spent (no Moxie, or that part of the turn is gone). */
   locked?: boolean;
-  /** Pay the move's cost the first time its dice are rolled. */
-  onSpend?: () => void;
+  choiceId?: string;
+  /** Pay the move's cost on the first to-hit, and record that swing. */
+  onSpend?: (swing: Swing, buffs: ActiveBuff[]) => void;
 }) {
   const gary = useGary();
   const paid = useRef(false);
 
-  function pay() {
+  function pay(swing: Swing, buffs: ActiveBuff[]) {
     if (spent || paid.current || locked) return;
     paid.current = true;
-    onSpend?.();
+    onSpend?.(swing, buffs);
   }
   const [flash, setFlash] = useState<{
     id: string;
@@ -3530,8 +3593,20 @@ function ActionRolls({
   >(null);
   const [attackCall, setAttackCall] = useState<"hit" | "miss" | null>(null);
   const [attackRollId, setAttackRollId] = useState<string | null>(null);
-  const { record, crit, setCrit, pendingId } = useRollLog();
+  const { record, crit, setCrit, pendingId, edge, setEdge } = useRollLog();
   const { mark } = useTurn();
+  const made = (sheet.swings ?? []).filter((swing) => swing.choiceId === choiceId).length;
+  const swingCap = choiceId ? swingMax(choiceId) : 1;
+  const capped = choiceId !== "" && made >= swingCap;
+  const swingsSeen = useRef(made);
+  useEffect(() => {
+    if (!spent) paid.current = false;
+    if (made < swingsSeen.current) {
+      setAttackCall(null);
+      setAttackRollId(null);
+    }
+    swingsSeen.current = made;
+  }, [spent, made]);
   const effects = effectsFor(sheet, gary);
   const cantAct = effects.cantAct.length > 0;
   const attackBonus = gary.attack - effects.d20Penalty;
@@ -3539,23 +3614,32 @@ function ActionRolls({
   const rolling = flash != null && flash.id === pendingId;
 
   function rollAttack() {
-    pay();
+    if (capped) return;
     const built = resolveD20({
       label: "Unarmed to hit",
       bonus: attackBonus,
-      effect: effects.attack,
+      effect: withEdge(effects.attack, edge),
       attack: true,
       kind: "attack",
       buffs: sheet.buffs,
       roll: rollDie,
     });
+    if (edge !== "normal") setEdge("normal");
     const isCrit = built.kept === 20;
     const isMiss = built.kept === 1;
     setCrit(isCrit);
-    if (built.nextBuffs !== sheet.buffs) {
-      setSheet((current) => ({ ...current, buffs: built.nextBuffs }));
-    }
-    if (economy) mark(economy);
+    const swing: Swing = {
+      id: rollId(),
+      part: economy ?? null,
+      choiceId,
+      spends: made === 0 && Boolean(economy),
+    };
+    if (made === 0) pay(swing, built.nextBuffs);
+    setSheet((current) => ({
+      ...current,
+      buffs: built.nextBuffs,
+      swings: made === 0 && onSpend ? current.swings : [...(current.swings ?? []), swing],
+    }));
     const shown =
       built.dice.length === 1
         ? `d20 ${built.kept}`
@@ -3575,13 +3659,18 @@ function ActionRolls({
   }
 
   function rollDamage() {
-    pay();
+    if (!dice.includes("attack")) {
+      pay(
+        { id: rollId(), part: economy ?? null, choiceId, spends: Boolean(economy) },
+        sheet.buffs,
+      );
+    }
     const faces = crit ? 2 : 1;
     const rolled = rollUnarmedDice(faces, gary.fisticuffsDie);
     const total = rolled.dice.reduce((sum, n) => sum + n, 0) + gary.fisticuffsBonus;
     const entry = damageLogEntry(rolled.dice, crit, gary, rolled.rerolls);
     setCrit(false);
-    if (economy) mark(economy);
+    if (economy && !dice.includes("attack")) mark(economy);
     setFlash({
       id: record(entry),
       hold: entry.expression,
@@ -3592,7 +3681,9 @@ function ActionRolls({
   }
 
   function rollBrace() {
-    pay();
+    if (made === 0 && economy) {
+      pay({ id: rollId(), part: economy, choiceId, spends: true }, sheet.buffs);
+    }
     const die = rollDie(gary.fisticuffsDie);
     const total = die + gary.braceBonus;
     const next = Math.max(sheet.tempHp, total);
@@ -3666,16 +3757,18 @@ function ActionRolls({
   return (
     <Stack gap={6}>
       <div className="grid grid-cols-2 gap-1.5">
+        {dice.includes("attack") ? <EdgeToggle /> : null}
         {dice.includes("attack") ? (
           <button
             type="button"
             className={LINE_ROLL_BTN}
-            disabled={cantAct || locked}
+            disabled={cantAct || locked || capped}
             onClick={rollAttack}
           >
             <Target aria-hidden />
             To hit {signed(attackBonus)}
             {attackMode ? ` ${attackMode}` : ""}
+            {choiceId ? ` ${Math.min(made, swingCap)}/${swingCap}` : ""}
           </button>
         ) : null}
         {dice.includes("damage") ? (
@@ -3747,6 +3840,7 @@ function ActionRolls({
           onCall={setAttackCall}
           setSheet={setSheet}
           grappling={sheet.holdingGrapple}
+          finished={capped && attackCall !== null}
         />
       ) : null}
       <div
@@ -4257,8 +4351,8 @@ function PlayPick({
   );
 }
 
-function TurnStrip() {
-  const { turn, toggle, reset } = useTurn();
+function TurnStrip({ swings, onNewTurn }: { swings: Swing[]; onNewTurn: () => void }) {
+  const { turn, toggle } = useTurn();
   const parts: { id: Economy; label: string }[] = [
     { id: "action", label: "Action" },
     { id: "bonus", label: "Bonus" },
@@ -4266,29 +4360,35 @@ function TurnStrip() {
   ];
   return (
     <div className="grid grid-cols-4 gap-1" aria-label="This turn">
-      {parts.map((part) => (
-        <button
-          key={part.id}
-          type="button"
-          aria-pressed={turn[part.id]}
-          className={cx(
-            "flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg border px-1 text-sm font-semibold",
-            turn[part.id]
-              ? "border-line bg-well/40 text-faint"
-              : "border-gold/40 bg-gold/10 text-gold-soft",
-          )}
-          onClick={() => toggle(part.id)}
-        >
-          {part.label}
-          <span className="text-[0.62rem] font-medium tracking-wide uppercase">
-            {turn[part.id] ? "Used" : "Ready"}
-          </span>
-        </button>
-      ))}
+      {parts.map((part) => {
+        const fromRoll = swingSpends(swings, part.id);
+        const used = turn[part.id] || fromRoll;
+        return (
+          <button
+            key={part.id}
+            type="button"
+            aria-pressed={used}
+            className={cx(
+              "flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg border px-1 text-sm font-semibold",
+              used
+                ? "border-line bg-well/40 text-faint"
+                : "border-gold/40 bg-gold/10 text-gold-soft",
+            )}
+            onClick={() => {
+              if (!fromRoll) toggle(part.id);
+            }}
+          >
+            {part.label}
+            <span className="text-[0.62rem] font-medium tracking-wide uppercase">
+              {used ? "Used" : "Ready"}
+            </span>
+          </button>
+        );
+      })}
       <button
         type="button"
         className="min-h-11 cursor-pointer rounded-lg border border-line bg-well/70 text-sm font-semibold text-ink hover:border-gold/50"
-        onClick={reset}
+        onClick={onNewTurn}
       >
         New turn
       </button>
@@ -4508,6 +4608,7 @@ export function GaryCombatTool() {
     [],
   );
   const [crit, setCrit] = usePersistentState("gary-grapplesauce-combat:crit", false);
+  const [edge, setEdge] = useState<RollEdge>("normal");
   const [dicePrefs] = useDicePrefs();
   const [premiere, setPremiere] = useState<RollLogEntry | null>(null);
   const [settledRollId, setSettledRollId] = useState<string | null>(null);
@@ -4541,8 +4642,19 @@ export function GaryCombatTool() {
       clear: () => setRollLog([]),
       crit,
       setCrit,
+      edge,
+      setEdge,
     }),
-    [rollLog, setRollLog, crit, setCrit, dicePrefs.motion, dicePrefs.sound, pendingId],
+    [
+      rollLog,
+      setRollLog,
+      crit,
+      setCrit,
+      edge,
+      dicePrefs.motion,
+      dicePrefs.sound,
+      pendingId,
+    ],
   );
   const [turnRaw, setTurnRaw] = usePersistentState<TurnTrack>(
     "gary-grapplesauce-combat:turn",
@@ -4568,6 +4680,19 @@ export function GaryCombatTool() {
     }),
     [turnTrack, setTurn],
   );
+  const swingKey = (sheet.swings ?? [])
+    .filter((swing) => swing.spends)
+    .map((swing) => swing.choiceId)
+    .join("|");
+  const swingSpentIds = useRef(swingKey);
+  useEffect(() => {
+    const now = new Set(swingKey.split("|").filter(Boolean));
+    const before = new Set(swingSpentIds.current.split("|").filter(Boolean));
+    swingSpentIds.current = swingKey;
+    const dropped = [...before].filter((id) => !now.has(id));
+    if (dropped.length === 0) return;
+    setUsedIds((ids) => ids.filter((id) => !dropped.includes(id)));
+  }, [swingKey]);
 
   // Migrate old moxie-only key once
   useEffect(() => {
@@ -4775,7 +4900,10 @@ export function GaryCombatTool() {
     const snap = snaps[snaps.length - 1];
     if (!snap) return;
     releaseEconomy(snap.id);
-    setSheet((current) => revertSnap(current, snap));
+    setSheet((current) => ({
+      ...revertSnap(current, snap),
+      swings: (current.swings ?? []).filter((swing) => swing.choiceId !== snap.id),
+    }));
     setSnaps((list) => list.slice(0, -1));
     setUsedIds((ids) => ids.filter((id) => id !== snap.id));
     if (snap.id === "haymaker") setHaymakerCall(null);
@@ -4828,7 +4956,7 @@ export function GaryCombatTool() {
     setPhase("result");
   }
 
-  function commitChoice(choice: PlanChoice) {
+  function commitChoice(choice: PlanChoice, swing?: Swing, buffs?: ActiveBuff[]) {
     if (usedIds.includes(choice.id)) return;
     if (
       choice.group &&
@@ -4862,6 +4990,8 @@ export function GaryCombatTool() {
       bloodied: isBloodied(sheet.hp, gary),
       braceTemp: choice.auto === "brace" ? auto.nextTemp : undefined,
     });
+    if (swing) nextSheet.swings = [...(sheet.swings ?? []), swing];
+    if (buffs) nextSheet.buffs = buffs;
     setSheet(nextSheet);
     setSnaps((list) => [
       ...list.filter((snap) => snap.id !== choice.id),
@@ -4897,7 +5027,7 @@ export function GaryCombatTool() {
     setReceipt([choice.label, auto.rolled, paid].filter(Boolean).join(" "));
     setReceiptRoll(auto.held);
     setUsedIds((ids) => (ids.includes(choice.id) ? ids : [...ids, choice.id]));
-    if (spent) turnApi.mark(spent);
+    if (spent && !swing) turnApi.mark(spent);
     if (choice.id === "haymaker") setHaymakerCall("pending");
     if (choice.id === "swagger") setSwaggerCall("pending");
   }
@@ -4942,7 +5072,11 @@ export function GaryCombatTool() {
     setSwaggerCall(kind);
   }
 
-  function spendFromList(action: GameAction | CustomAction) {
+  function spendFromList(
+    action: GameAction | CustomAction,
+    swing?: Swing,
+    buffs?: ActiveBuff[],
+  ) {
     const choice = planChoiceFrom(action);
     if (listHaymaker === "pending" && choice.id === "haymaker") return;
     if (listSwagger === "pending" && choice.id === "swagger") return;
@@ -4965,6 +5099,8 @@ export function GaryCombatTool() {
       bloodied: isBloodied(sheet.hp, gary),
       braceTemp: choice.auto === "brace" ? auto.nextTemp : undefined,
     });
+    if (swing) nextSheet.swings = [...(sheet.swings ?? []), swing];
+    if (buffs) nextSheet.buffs = buffs;
     setSheet(nextSheet);
     setListSnaps((list) => [...list, { id: choice.id, before: sheet, after: nextSheet }]);
 
@@ -4996,7 +5132,7 @@ export function GaryCombatTool() {
                     : `Moxie ${moxieBefore} → ${moxieAfter}. If the check still fails, tap Still failed. If it succeeds, tap Succeeded.`;
     setListNote([choice.label, auto.rolled, paid].filter(Boolean).join(" "));
     setListRoll(auto.held);
-    if (spent) turnApi.mark(spent);
+    if (spent && !swing) turnApi.mark(spent);
     if (choice.id === "haymaker") setListHaymaker("pending");
     if (choice.id === "swagger") setListSwagger("pending");
   }
@@ -5142,13 +5278,14 @@ export function GaryCombatTool() {
                           const built = resolveD20({
                             label: "Initiative",
                             bonus: gary.initiative - penalty,
-                            effect: effects.initiative,
+                            effect: withEdge(effects.initiative, edge),
                             kind: "initiative",
                             ability: "dex",
                             buffs: sheet.buffs,
                             roll: rollDie,
                           });
                           rollApi.record(built.entry);
+                          if (edge !== "normal") setEdge("normal");
                           if (built.nextBuffs !== sheet.buffs) {
                             setSheet((current) => ({
                               ...current,
@@ -5297,7 +5434,19 @@ export function GaryCombatTool() {
 
               {tab === "play" ? (
                 <Stack gap={12}>
-                  {!effects.dead ? <TurnStrip /> : null}
+                  {!effects.dead ? (
+                    <TurnStrip
+                      swings={sheet.swings ?? []}
+                      onNewTurn={() => {
+                        setTurn({ ...FRESH_TURN });
+                        setSheet((current) =>
+                          (current.swings ?? []).length === 0
+                            ? current
+                            : { ...current, swings: [] },
+                        );
+                      }}
+                    />
+                  ) : null}
                   {!effects.dead && phase !== "timing" ? (
                     <div
                       className={cx(
@@ -5409,7 +5558,10 @@ export function GaryCombatTool() {
                         const locked =
                           !spentRoll &&
                           ((reason != null && costsSheet) ||
-                            (costsSheet && part != null && turnTrack[part]));
+                            (costsSheet &&
+                              part != null &&
+                              (turnTrack[part] ||
+                                swingSpends(sheet.swings ?? [], part))));
                         return (
                           <ActionRolls
                             dice={dice}
@@ -5418,7 +5570,10 @@ export function GaryCombatTool() {
                             economy={economyKey(action.part)}
                             spent={spentRoll}
                             locked={locked}
-                            onSpend={() => spendFromList(action)}
+                            choiceId={action.id}
+                            onSpend={(swing, buffs) =>
+                              spendFromList(action, swing, buffs)
+                            }
                           />
                         );
                       }}
@@ -5580,6 +5735,7 @@ export function GaryCombatTool() {
                                     sheet={sheet}
                                     setSheet={setSheet}
                                     economy={economyKey(section.heading)}
+                                    choiceId={`section-${section.heading}`}
                                   />
                                 ) : null}
                                 {choices.map((choice) => {
@@ -5595,7 +5751,10 @@ export function GaryCombatTool() {
                                   const cantAfford =
                                     choice.apply === "moxie" && sheet.moxie < choice.cost;
                                   const partKey = economyKey(choice.part);
-                                  const partSpent = partKey != null && turnTrack[partKey];
+                                  const partSpent =
+                                    partKey != null &&
+                                    (turnTrack[partKey] ||
+                                      swingSpends(sheet.swings ?? [], partKey));
                                   return (
                                     <div
                                       key={choice.id}
@@ -5721,7 +5880,10 @@ export function GaryCombatTool() {
                                                 (!sheet.downButNotOut ||
                                                   !isBloodied(sheet.hp, gary))))
                                           }
-                                          onSpend={() => commitChoice(choice)}
+                                          choiceId={choice.id}
+                                          onSpend={(swing, nextBuffs) =>
+                                            commitChoice(choice, swing, nextBuffs)
+                                          }
                                         />
                                       ) : null}
                                     </div>
@@ -5983,7 +6145,6 @@ export function GaryCombatTool() {
                 { name: "Gear", timeline: inventory },
               ]}
               onTravel={() => {
-                setUsedIds([]);
                 clearPlayReceipt();
                 setHaymakerCall(null);
                 setSwaggerCall(null);

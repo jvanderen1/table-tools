@@ -20,6 +20,8 @@ export function HitFollowup({
   onShove,
   grappling,
   shoved,
+  /** No swings left, and this one is already called. */
+  finished = false,
 }: {
   rolled: boolean;
   call: "hit" | "miss" | null;
@@ -34,6 +36,7 @@ export function HitFollowup({
   onShove: () => void;
   grappling: boolean;
   shoved: boolean;
+  finished?: boolean;
 }) {
   const hit = call === "hit";
   const knocksUsed = hardKnocks != null;
@@ -54,7 +57,7 @@ export function HitFollowup({
       <div className="grid grid-cols-2 gap-1.5">
         <Button
           variant={call === "hit" ? "primary" : "secondary"}
-          disabled={!rolled}
+          disabled={!rolled || finished}
           aria-pressed={call === "hit"}
           onClick={() => onCall("hit")}
         >
@@ -62,7 +65,7 @@ export function HitFollowup({
         </Button>
         <Button
           variant={call === "miss" ? "primary" : "secondary"}
-          disabled={!rolled}
+          disabled={!rolled || finished}
           aria-pressed={call === "miss"}
           onClick={() => onCall("miss")}
         >

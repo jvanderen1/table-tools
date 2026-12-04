@@ -1,5 +1,5 @@
 import type { Ability, Reason, RollEffect } from "./conditions";
-import { dieFaces, type NewRoll } from "./rollLog";
+import { dieFaces, type NewRoll, type RollEdge } from "./rollLog";
 import {
   grantsAdvantage,
   rollMode,
@@ -8,6 +8,20 @@ import {
   type BonusDie,
   type RollKind,
 } from "./buffs";
+
+/** Fold a one-roll Adv/Dis switch into the condition math. They still cancel. */
+export function withEdge(effect: RollEffect, edge: RollEdge): RollEffect {
+  if (edge === "advantage") {
+    return { ...effect, advantage: [...effect.advantage, { label: "This roll" }] };
+  }
+  if (edge === "disadvantage") {
+    return {
+      ...effect,
+      disadvantage: [...effect.disadvantage, { label: "This roll" }],
+    };
+  }
+  return effect;
+}
 
 export function rollDie(sides: number) {
   const buf = new Uint32Array(1);

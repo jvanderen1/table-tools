@@ -47,6 +47,45 @@ export function economyKey(part: string | undefined): Economy | null {
   return null;
 }
 
+export type Swing = {
+  id: string;
+  part: Economy | null;
+  choiceId: string;
+  /** This is the roll that spent the Action, Bonus, or Reaction. */
+  spends: boolean;
+};
+
+/** Attack and One-Two are two swings. Everything else is one. */
+export function swingMax(choiceId: string) {
+  if (choiceId === "attack" || choiceId === "one-two") return 2;
+  return 1;
+}
+
+export function normalizeSwings(raw: unknown): Swing[] {
+  if (!Array.isArray(raw)) return [];
+  const swings: Swing[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Partial<Swing>;
+    if (typeof row.id !== "string" || typeof row.choiceId !== "string") continue;
+    const part =
+      row.part === "action" || row.part === "bonus" || row.part === "reaction"
+        ? row.part
+        : null;
+    swings.push({
+      id: row.id,
+      part,
+      choiceId: row.choiceId,
+      spends: row.spends === true,
+    });
+  }
+  return swings.slice(-24);
+}
+
+export function swingSpends(swings: Swing[], part: Economy) {
+  return swings.some((swing) => swing.part === part && swing.spends);
+}
+
 export function economyLabel(part: Economy): string {
   if (part === "action") return "Action";
   if (part === "bonus") return "Bonus action";

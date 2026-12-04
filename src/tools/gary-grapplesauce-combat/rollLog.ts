@@ -3,6 +3,7 @@ import type { DieFace } from "../../ui/diceGeometry";
 
 export type { DieFace };
 export type RollFlag = "crit" | "miss" | "fail";
+export type RollEdge = "normal" | "advantage" | "disadvantage";
 
 export type RollLogEntry = {
   id: string;
@@ -44,6 +45,9 @@ export type RollLogApi = {
   /** Next damage roll doubles its dice. Set by natural 20s, cleared by damage. */
   crit: boolean;
   setCrit: (next: boolean) => void;
+  /** Extra advantage or disadvantage for the next d20. Clears after that roll. */
+  edge: RollEdge;
+  setEdge: (next: RollEdge) => void;
 };
 
 export const RollLogContext = createContext<RollLogApi | null>(null);

@@ -79,7 +79,7 @@ import {
 import { storeGet, storeRemove } from "../../lib/kv";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { clockTime, timeAgo, useNow } from "../../lib/time";
-import { useUndoableState, type Change } from "../../lib/useUndoableState";
+import { useUndoableState } from "../../lib/useUndoableState";
 import { DiceShow } from "../../ui/DiceShow";
 import { playDiceSound } from "../../ui/diceSound";
 import { useDicePrefs } from "../../lib/dicePrefs";
@@ -107,11 +107,9 @@ import {
   EXHAUSTION_DEATH,
   PUGILIST_POST_URL,
   RULES_GLOSSARY_URL,
-  computeConditionEffects,
   conditionHref,
   type Ability,
   type ConditionEffects,
-  type ConditionFlags,
   type ConditionId,
   type Reason,
   type RollEffect,
@@ -123,9 +121,7 @@ import {
   acBonus,
   buffName,
   buffRules,
-  describeBuffs,
   makeBuff,
-  normalizeBuffs,
   grantsAdvantage,
   rollMode,
   takeBuffs,
@@ -142,7 +138,6 @@ import {
   FRESH_TURN,
   TurnContext,
   economyKey,
-  normalizeSwings,
   normalizeTurn,
   swingMax,
   swingSpends,
@@ -164,7 +159,7 @@ import {
   type GameAction,
 } from "./actions";
 import { CostChips } from "./CostChips";
-import { actionChips, costLabels, summaryCosts } from "./cost";
+import { actionChips } from "./cost";
 import { applySpend, blockReason, toSpendTarget } from "./spend";
 import { PLAYBOOKS, type CustomPlaybook } from "./playbooks";
 import { InventoryPanel } from "./Inventory";
@@ -175,14 +170,7 @@ import {
   type Inventory,
 } from "./inventoryData";
 import { PersonaPanel } from "./Persona";
-import {
-  DEFAULT_GARY,
-  GaryContext,
-  computeGary,
-  diceText,
-  useGary,
-  type GaryStats,
-} from "./stats";
+import { GaryContext, computeGary, useGary, type GaryStats } from "./stats";
 import {
   ROLL_LOG_MAX,
   RollLogContext,
@@ -194,6 +182,49 @@ import {
   type RollLogApi,
   type RollLogEntry,
 } from "./rollLog";
+import {
+  DAMAGE_TYPES,
+  autoResistReason,
+  commitHit,
+  deathSaveTally,
+  isWeaponPhysical,
+  modifyDamage,
+  previewHit,
+  resolveEffectiveness,
+  type DamageType,
+  type Effectiveness,
+} from "./damage";
+import {
+  GOAL_OPTIONS,
+  headerChips,
+  planFor,
+  reactionPlan,
+  type Goal,
+  type Plan,
+  type PlanChoice,
+  type PlanPart,
+  type ReactionKind,
+} from "./plan";
+import {
+  DEFAULT_SHEET,
+  HIT_DICE_MAX,
+  MOXIE_MAX,
+  SWAGGER_ABILITIES,
+  activeConditions,
+  canDigDeepAgain,
+  clamp,
+  describeSheetChange,
+  diedOf,
+  digDeepAgainNote,
+  effectsFor,
+  emptyConditions,
+  isBloodied,
+  normalizeSheet,
+  revertSnap,
+  wake,
+  type PlaySnap,
+  type Sheet,
+} from "./sheet";
 
 function FieldLabel({ icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return <Eyebrow icon={icon}>{children}</Eyebrow>;
@@ -219,301 +250,9 @@ const RESOURCE_NOTE = "block text-xs text-faint";
 
 type Phase = "timing" | "reaction" | "goal" | "result";
 type Timing = "turn" | "reaction" | "check-fail";
-type ReactionKind = "bloodied" | "mage-cast" | "opportunity" | "other";
-type Goal = "damage" | "control" | "survive" | "reposition" | "mage" | "unsure";
-
-type PlanApply =
-  | "moxie"
-  | "bloodied-unbowed"
-  | "dig-deep"
-  | "dig-deep-exhaustion"
-  | "swagger"
-  | "guarded-mind"
-  | "down-but-not-out"
-  | "none";
-
-type PlanPart = "Action" | "Bonus Action" | "Reaction" | "No action";
-
-/** A button on a plan. Tapping it spends the cost and shows the payoff. */
-type PlanChoice = {
-  id: string;
-  label: string;
-  detail: string;
-  /** Which part of the turn this spend belongs to. */
-  part: PlanPart;
-  /** Moxie spent. 0 for Dig Deep, Swagger, and Bloodied But Unbowed. */
-  cost: number;
-  apply: Exclude<PlanApply, "none">;
-  /** Only one choice in a group can be used from this playbook. */
-  group?: "bonus" | "reaction";
-  dice?: ("attack" | "damage" | "brace" | "swagger")[];
-  /** Rolled and applied in the same tap, instead of a separate dice button. */
-  auto?: "brace" | "swagger";
-  /** open: nothing has hit. on-hit: wait for a hit. prompted: the table started it. */
-  cue?: "open" | "on-hit" | "prompted";
-};
-
-type Plan = {
-  title: string;
-  action: string;
-  bonus: string;
-  reaction?: string;
-  cost: number;
-  costLabel: string;
-  why: string;
-  gym: string;
-  /** What “Apply” does to the tracker */
-  apply?: PlanApply;
-  choices?: PlanChoice[];
-};
-
-type Sheet = {
-  moxie: number;
-  hp: number;
-  tempHp: number;
-  /** Remaining uses — true = still available */
-  digDeep: boolean;
-  digDeepActive: boolean;
-  bloodiedUnbowed: boolean;
-  swagger: boolean;
-  /** Mage Slayer: turn a failed Int/Wis/Cha save into a success. True = still available. */
-  guardedMind: boolean;
-  /** Once per long rest, after Bloodied But Unbowed while bloodied. */
-  downButNotOut: boolean;
-  /** Gary has a creature grappled. Meat Shield half cover is free while this is on. */
-  holdingGrapple: boolean;
-  conditions: ConditionFlags;
-  /** 0 = none, 1–6 = Exhaustion level */
-  exhaustion: number;
-  /** Unspent Pugilist hit dice (d10), max 9 */
-  hitDice: number;
-  /** Death saving throws while at 0 HP. Three failures is death. */
-  deathSuccesses: number;
-  deathFailures: number;
-  /** Three successes: unconscious, but no longer dying. */
-  stable: boolean;
-  /** Spells and buffs other creatures have put on Gary. */
-  buffs: ActiveBuff[];
-  /** To-hit rolls this turn. The first one spends Action, Bonus, or Reaction. */
-  swings: Swing[];
-};
-
-const MOXIE_MAX = 5;
-/** Pugilist d10, one per level. A 2024 Long Rest refills all of them. */
-const HIT_DICE_MAX = 9;
-/** Swagger Streak adds 1d10 to a failed Str/Dex/Con/Cha check. */
-const SWAGGER_ABILITIES = new Set<Ability>(["str", "dex", "con", "cha"]);
-
-function emptyConditions(): ConditionFlags {
-  return Object.fromEntries(CONDITION_DEFS.map((c) => [c.id, false])) as ConditionFlags;
-}
-
-const DEFAULT_SHEET: Sheet = {
-  moxie: MOXIE_MAX,
-  hp: DEFAULT_GARY.hpMax,
-  tempHp: 0,
-  digDeep: true,
-  digDeepActive: false,
-  bloodiedUnbowed: true,
-  swagger: true,
-  guardedMind: true,
-  downButNotOut: true,
-  holdingGrapple: false,
-  conditions: emptyConditions(),
-  exhaustion: 0,
-  hitDice: HIT_DICE_MAX,
-  deathSuccesses: 0,
-  deathFailures: 0,
-  stable: false,
-  buffs: [],
-  swings: [],
-};
-
-function clamp(n: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, n));
-}
-
-function normalizeSheet(raw: Sheet): Sheet {
-  return {
-    ...DEFAULT_SHEET,
-    ...raw,
-    conditions: { ...emptyConditions(), ...(raw.conditions ?? {}) },
-    exhaustion: clamp(raw.exhaustion ?? 0, 0, 6),
-    guardedMind: raw.guardedMind ?? true,
-    downButNotOut: raw.downButNotOut ?? true,
-    holdingGrapple: raw.holdingGrapple ?? false,
-    hitDice: clamp(raw.hitDice ?? HIT_DICE_MAX, 0, HIT_DICE_MAX),
-    deathSuccesses: clamp(raw.deathSuccesses ?? 0, 0, 3),
-    deathFailures: clamp(raw.deathFailures ?? 0, 0, 3),
-    stable: raw.stable ?? false,
-    buffs: normalizeBuffs(raw.buffs),
-    swings: normalizeSwings(raw.swings),
-  };
-}
-
-function activeConditions(sheet: Sheet) {
-  return CONDITION_DEFS.filter((c) => sheet.conditions?.[c.id]);
-}
-
-const SHEET_NUMBERS: [keyof Sheet, string][] = [
-  ["hp", "HP"],
-  ["tempHp", "Temp HP"],
-  ["moxie", "Moxie"],
-  ["exhaustion", "Exhaustion"],
-  ["hitDice", "Hit dice"],
-  ["deathSuccesses", "Death successes"],
-  ["deathFailures", "Death failures"],
-];
-const SHEET_FLAGS: [keyof Sheet, string, on: string, off: string][] = [
-  ["digDeep", "Dig Deep", "restored", "used"],
-  ["digDeepActive", "Dig Deep", "on", "off"],
-  ["bloodiedUnbowed", "Unbowed", "ready", "used"],
-  ["swagger", "Swagger", "ready", "used"],
-  ["guardedMind", "Guarded Mind", "ready", "used"],
-  ["downButNotOut", "Down But Not Out", "ready", "used"],
-  ["holdingGrapple", "Grappling", "holding", "let go"],
-  ["stable", "Death saves", "stable", "dying"],
-];
-
-/** Plain-language summary of one sheet change, for the undo timeline. */
-function describeSheetChange(prev: Sheet, next: Sheet): Change {
-  const parts: string[] = [];
-  const keys: string[] = [];
-  for (const [k, label] of SHEET_NUMBERS) {
-    if (prev[k] !== next[k]) {
-      parts.push(`${label} ${prev[k]} → ${next[k]}`);
-      keys.push(k);
-    }
-  }
-  for (const [k, label, on, off] of SHEET_FLAGS) {
-    if (prev[k] !== next[k]) {
-      parts.push(`${label} ${next[k] ? on : off}`);
-      keys.push(k);
-    }
-  }
-  for (const c of CONDITION_DEFS) {
-    if (!!prev.conditions[c.id] !== !!next.conditions[c.id]) {
-      parts.push(`${c.label} ${next.conditions[c.id] ? "on" : "off"}`);
-      keys.push(c.id);
-    }
-  }
-  const buffChange = describeBuffs(prev.buffs ?? [], next.buffs ?? []);
-  if (buffChange) {
-    parts.push(buffChange);
-    keys.push("buffs");
-  }
-  const prevSwings = prev.swings ?? [];
-  const nextSwings = next.swings ?? [];
-  if (prevSwings.length !== nextSwings.length) {
-    if (nextSwings.length === 0) parts.push("New turn");
-    else if (nextSwings.length > prevSwings.length) {
-      const added = nextSwings[nextSwings.length - 1];
-      parts.push(added?.spends ? "First attack" : "Extra attack");
-    } else parts.push("Attack roll removed");
-    keys.push(`swings:${nextSwings.length}:${nextSwings.at(-1)?.id ?? "clear"}`);
-  }
-  if (parts.length === 0) return null;
-  const label =
-    parts.length > 3
-      ? `${parts.slice(0, 3).join(", ")} +${parts.length - 3} more`
-      : parts.join(", ");
-  return { label, key: keys.join("|") };
-}
-
-type PlaySnap = { id: string; before: Sheet; after: Sheet };
 
 /** A result line that includes a die face, held until that throw stops. */
 type HeldRoll = { id: string; hold: string } | null;
-
-/** Put back only the fields that one play tap changed, and leave later edits alone. */
-function revertSnap(current: Sheet, snap: PlaySnap): Sheet {
-  const next: Sheet = { ...current, conditions: { ...current.conditions } };
-  for (const [key] of SHEET_NUMBERS) {
-    const before = snap.before[key];
-    const after = snap.after[key];
-    if (typeof before === "number" && typeof after === "number" && before !== after) {
-      const now = current[key];
-      if (typeof now === "number") {
-        (next[key] as number) = now - (after - before);
-      }
-    }
-  }
-  for (const [key] of SHEET_FLAGS) {
-    if (snap.before[key] !== snap.after[key] && current[key] === snap.after[key]) {
-      (next[key] as boolean) = snap.before[key] as boolean;
-    }
-  }
-  for (const c of CONDITION_DEFS) {
-    const id = c.id;
-    if (
-      snap.before.conditions[id] !== snap.after.conditions[id] &&
-      current.conditions[id] === snap.after.conditions[id]
-    ) {
-      next.conditions[id] = snap.before.conditions[id];
-    }
-  }
-  return next;
-}
-
-function unarmedDice(gary: GaryStats) {
-  return diceText(gary.fisticuffsDie, gary.fisticuffsBonus);
-}
-
-function braceDice(gary: GaryStats) {
-  return diceText(gary.fisticuffsDie, gary.braceBonus);
-}
-
-/** Re-using Dig Deep costs 1 Exhaustion; reaching level 6 kills Gary. */
-function canDigDeepAgain(exhaustion: number) {
-  return exhaustion + 1 < EXHAUSTION_DEATH;
-}
-
-function digDeepAgainNote(exhaustion: number) {
-  return canDigDeepAgain(exhaustion)
-    ? `again costs 1 Exhaustion (→ ${exhaustion + 1}).`
-    : `again would be Exhaustion ${EXHAUSTION_DEATH}: Gary dies. Don’t.`;
-}
-
-/** Dig Deep ignores Exhaustion below 6. Level 6 is still death. */
-function exhaustionForEffects(sheet: Sheet) {
-  const level = sheet.exhaustion ?? 0;
-  if (sheet.digDeepActive && level < EXHAUSTION_DEATH) return 0;
-  return level;
-}
-
-function diedOf(sheet: Sheet): "exhaustion" | "saves" | null {
-  if ((sheet.exhaustion ?? 0) >= EXHAUSTION_DEATH) return "exhaustion";
-  if ((sheet.deathFailures ?? 0) >= 3) return "saves";
-  return null;
-}
-
-/** At 0 HP Gary is Unconscious even if that condition box is off. */
-function effectsFor(sheet: Sheet, gary: GaryStats): ConditionEffects {
-  const conditions =
-    sheet.hp <= 0
-      ? { ...sheet.conditions, unconscious: true as const }
-      : sheet.conditions;
-  const effects = computeConditionEffects(
-    conditions,
-    exhaustionForEffects(sheet),
-    gary.speed,
-  );
-  if (diedOf(sheet)) return { ...effects, dead: true };
-  return effects;
-}
-
-/** Healing that raises HP off 0 ends the death saves and the unconsciousness. */
-function wake(sheet: Sheet, hp: number): Sheet {
-  if (sheet.hp > 0 || hp <= 0) return { ...sheet, hp };
-  return {
-    ...sheet,
-    hp,
-    deathSuccesses: 0,
-    deathFailures: 0,
-    stable: false,
-    conditions: { ...sheet.conditions, unconscious: false },
-  };
-}
 
 function signed(n: number) {
   return n >= 0 ? `+${n}` : `−${Math.abs(n)}`;
@@ -529,353 +268,6 @@ function reasonText(reasons: Reason[]) {
   return reasons.map((x) => (x.note ? `${x.label} (${x.note})` : x.label)).join(", ");
 }
 
-type GoalOption = {
-  id: Goal;
-  label: string;
-  cost: number;
-  variant: "primary" | "secondary" | "ghost";
-};
-
-const GOAL_OPTIONS: GoalOption[] = [
-  { id: "damage", label: "Deal damage", cost: 0, variant: "primary" },
-  { id: "control", label: "Grapple / control", cost: 0, variant: "secondary" },
-  { id: "survive", label: "Survive", cost: 0, variant: "secondary" },
-  {
-    id: "reposition",
-    label: "Move / close gap (Stick and Move)",
-    cost: 1,
-    variant: "secondary",
-  },
-  { id: "mage", label: "Stop a caster", cost: 0, variant: "secondary" },
-  { id: "unsure", label: "Not sure", cost: 0, variant: "ghost" },
-];
-
-function isBloodied(hp: number, gary: GaryStats) {
-  return hp > 0 && hp <= gary.bloodiedAt;
-}
-
-function planFor(goal: Goal, sheet: Sheet, gary: GaryStats): Plan {
-  const canSpend = sheet.moxie >= 1;
-
-  switch (goal) {
-    case "damage":
-      return canSpend
-        ? {
-            title: "Damage focus",
-            action:
-              "Attack → Unarmed Strike. On hit, Heavy Hitter: deal damage and Grapple or Shove.",
-            bonus: "The button below spends 1 Moxie for two extra strikes.",
-            cost: 1,
-            costLabel: "1 Moxie",
-            why: "Action punch + Heavy Hitter, then burst with One-Two while you have Moxie.",
-            gym: 'The One-Two. "Cardio."',
-            apply: "moxie",
-            choices: [
-              {
-                id: "one-two",
-                label: "One-Two Punch",
-                part: "Bonus Action",
-                detail: "Two extra Unarmed Strikes. Roll each one below.",
-                cost: 1,
-                apply: "moxie",
-                dice: ["attack", "damage"],
-              },
-            ],
-          }
-        : {
-            title: "Damage focus (no Moxie)",
-            action:
-              "Attack → Unarmed Strike. On hit, Heavy Hitter: deal damage and Grapple or Shove.",
-            bonus: "Fisticuffs free Unarmed Strike (no Moxie).",
-            cost: 0,
-            costLabel: "0",
-            why: "Same Action loop; free BA punch only until you regain Moxie.",
-            gym: 'The One-Two. "Cardio."',
-            apply: "none",
-          };
-    case "control":
-      return {
-        title: "Lock them down",
-        action:
-          "Attack → Unarmed. On hit, Stop and Drop: Grapple and Shove (no mastery).",
-        bonus: canSpend
-          ? "Fisticuffs Unarmed or shove prone. Tap Inescapable when they try to get out."
-          : "Fisticuffs Unarmed, or shove prone if already grappled. Inescapable needs 1 Moxie.",
-        cost: 0,
-        costLabel: canSpend ? "0 now · 1 later" : "0",
-        why: `Compression Lock deals ${unarmedDice(gary)} at the start of your turns while you hold them.`,
-        gym: "Sit Down. Still Hugging.",
-        apply: canSpend ? "moxie" : "none",
-        choices: canSpend
-          ? [
-              {
-                id: "inescapable",
-                label: "Inescapable",
-                part: "Bonus Action",
-                detail:
-                  "Their next check or save to escape the grapple has Disadvantage.",
-                cost: 1,
-                apply: "moxie",
-              },
-            ]
-          : undefined,
-      };
-    case "survive":
-      if (canSpend) {
-        return {
-          title: "Stay standing",
-          action: "Attack only if safe. Prefer holding position or Disengaging later.",
-          bonus: `The button below spends 1 Moxie, rolls ${braceDice(gary)} temp HP, and applies it.`,
-          reaction: sheet.bloodiedUnbowed
-            ? "If bloodied and you take damage: Bloodied But Unbowed still available."
-            : "Bloodied But Unbowed already used this short rest.",
-          cost: 1,
-          costLabel: "1 Moxie",
-          why: "Temp HP now. Dig Deep is free but once per long rest.",
-          gym: "Flex. Leg Day.",
-          apply: "moxie",
-          choices: [
-            {
-              id: "brace",
-              label: "Brace Up",
-              part: "Bonus Action",
-              detail: `Rolls ${braceDice(gary)} and sets temp HP to the result (keeps a higher pool).`,
-              cost: 1,
-              apply: "moxie",
-              auto: "brace",
-            },
-          ],
-        };
-      }
-      if (sheet.digDeep) {
-        return {
-          title: "Stay standing — Dig Deep",
-          action: "Attack only if safe. Hold position behind allies if possible.",
-          bonus: "No Moxie for Brace Up. Dig Deep is the free resistance.",
-          cost: 0,
-          costLabel: "Dig Deep",
-          why: "No Brace Up without Moxie. Burn Dig Deep if the fight is brutal.",
-          gym: "Leg Day.",
-          apply: "dig-deep",
-          choices: [
-            {
-              id: "dig-deep",
-              label: "Dig Deep",
-              part: "Bonus Action",
-              detail:
-                "For 10 minutes, resist bludgeoning, piercing, and slashing, and ignore Exhaustion below 6.",
-              cost: 0,
-              apply: "dig-deep",
-            },
-          ],
-        };
-      }
-      if (!sheet.digDeepActive && canDigDeepAgain(sheet.exhaustion)) {
-        const next = sheet.exhaustion + 1;
-        return {
-          title: "Stay standing — Dig Deep again",
-          action: "Attack only if safe. Hold position behind allies if possible.",
-          bonus: `No free Dig Deep left. Another use costs 1 Exhaustion (${sheet.exhaustion} → ${next}).`,
-          cost: 0,
-          costLabel: "+1 Exhaustion",
-          why:
-            next === EXHAUSTION_DEATH - 1
-              ? `Exhaustion ${next} is one level from death (−${2 * next} to d20 tests, −${5 * next} ft). Only if the alternative is going down.`
-              : `Exhaustion ${next}: −${2 * next} to every d20 test and −${5 * next} ft speed until long rests clear it.`,
-          gym: "One More Rep.",
-          apply: "dig-deep-exhaustion",
-          choices: [
-            {
-              id: "dig-deep-again",
-              label: "Dig Deep again",
-              part: "No action",
-              detail: `Restores the use. Exhaustion ${sheet.exhaustion} → ${next}. Turning it on is still a Bonus Action.`,
-              cost: 0,
-              apply: "dig-deep-exhaustion",
-            },
-          ],
-        };
-      }
-      return {
-        title: "Stay standing (no tools left)",
-        action: "Attack only if safe. Hold position behind allies if possible.",
-        bonus: `Brace Up locked (no Moxie). Dig Deep already used — ${digDeepAgainNote(sheet.exhaustion)} ${
-          sheet.bloodiedUnbowed
-            ? "Hope for Bloodied But Unbowed or cover."
-            : "Find cover."
-        }`,
-        cost: 0,
-        costLabel: "0",
-        why: "You’re on fumes — play scared and wait for a rest or refill reaction.",
-        gym: "Breathe.",
-        apply: "none",
-      };
-    case "reposition":
-      return {
-        title: "Close or bounce",
-        action:
-          "Attack if in reach after Stick and Move; otherwise arrive ready for next turn.",
-        bonus: "Tap Stick and Move to spend 1 Moxie.",
-        cost: 1,
-        costLabel: "1 Moxie",
-        why: "One resource buys offense and movement without burning your Action on Dash alone.",
-        gym: "Bounce, don't plant.",
-        apply: "moxie",
-        choices: [
-          {
-            id: "stick",
-            label: "Stick and Move",
-            part: "Bonus Action",
-            detail: "One Unarmed Strike, plus Dash or Disengage.",
-            cost: 1,
-            apply: "moxie",
-            dice: ["attack", "damage"],
-          },
-        ],
-      };
-    case "mage":
-      return canSpend
-        ? {
-            title: "Shut down the caster",
-            action:
-              "Get adjacent. Attack with advantage from Mage Slayer when they cast. Grapple if you can keep them stuck.",
-            bonus: "Pick one bonus action. It spends 1 Moxie and sets up the roll.",
-            reaction:
-              "When a creature within 5 ft casts a spell with a spell slot: Mage Slayer reaction Unarmed Strike.",
-            cost: 1,
-            costLabel: "1 Moxie",
-            why: "Close on them, or burst once you're already there. The reaction strike is free.",
-            gym: "HEY. Soften the wizard.",
-            apply: "moxie",
-            choices: [
-              {
-                id: "stick",
-                label: "Stick and Move",
-                part: "Bonus Action",
-                detail: "Close in: one Unarmed Strike, then Dash or Disengage.",
-                cost: 1,
-                apply: "moxie",
-                dice: ["attack", "damage"],
-              },
-              {
-                id: "one-two",
-                label: "One-Two",
-                part: "Bonus Action",
-                detail: "Already adjacent: two Unarmed Strikes. Roll each one.",
-                cost: 1,
-                apply: "moxie",
-                dice: ["attack", "damage"],
-              },
-            ],
-          }
-        : {
-            title: "Shut down the caster (no Moxie)",
-            action:
-              "Dash or move adjacent with your Action/movement. Attack if you arrive. Grapple if you can.",
-            bonus: "Fisticuffs Unarmed once you're on them.",
-            reaction:
-              "When a creature within 5 ft casts a spell with a spell slot: Mage Slayer reaction Unarmed Strike.",
-            cost: 0,
-            costLabel: "0",
-            why: "Stick and Move / One-Two locked. Still interrupt with Mage Slayer.",
-            gym: "HEY. Soften the wizard.",
-            apply: "none",
-          };
-    default:
-      return {
-        title: "Default loop",
-        action: "Attack → Unarmed. Heavy Hitter on hit (damage + Grapple or Shove).",
-        bonus: "Fisticuffs free Unarmed Strike. Save Moxie for a bad turn.",
-        cost: 0,
-        costLabel: "0",
-        why: "Punch, hug, repeat. Spend Moxie only when the board state demands it.",
-        gym: "If unsure: punch, then offer a spot.",
-        apply: "none",
-      };
-  }
-}
-
-function reactionPlan(kind: ReactionKind, gary: GaryStats): Plan {
-  switch (kind) {
-    case "bloodied":
-      return {
-        title: "Bloodied But Unbowed",
-        action: "No Action — this is a Reaction.",
-        bonus: "—",
-        reaction: "This spends the Reaction and the short-rest use.",
-        cost: 0,
-        costLabel: "refill + 36 temp",
-        why: "Reaction when you take damage. Temp HP only if you are bloodied.",
-        gym: "Not done. Spot me.",
-        apply: "bloodied-unbowed",
-        choices: [
-          {
-            id: "unbowed",
-            label: "Bloodied But Unbowed",
-            part: "Reaction",
-            detail:
-              "Regain all expended Moxie. If you are bloodied, also gain 36 temporary hit points until a short rest.",
-            cost: 0,
-            apply: "bloodied-unbowed",
-          },
-        ],
-      };
-    case "mage-cast":
-      return {
-        title: "Mage Slayer interrupt",
-        action: "No Action — this is a Reaction.",
-        bonus: "—",
-        reaction: `Creature within 5 ft casts with a spell slot → Reaction Unarmed Strike (${signed(gary.attack)} / ${unarmedDice(gary)}). Next turn, stay adjacent.`,
-        cost: 0,
-        costLabel: "0",
-        why: "Interrupt first. Follow up by grappling them so they can't walk off.",
-        gym: "HEY.",
-        apply: "none",
-      };
-    case "opportunity":
-      return {
-        title: "Opportunity Attack",
-        action: "No Action — this is a Reaction.",
-        bonus: "—",
-        reaction: "Unarmed Strike. Save Grapple / Stop and Drop for your turn.",
-        cost: 0,
-        costLabel: "0",
-        why: "Punish leaving your reach.",
-        gym: "Where you going?",
-        apply: "none",
-      };
-    default:
-      return {
-        title: "Hold the Reaction",
-        action: "No forced Reaction.",
-        bonus: "—",
-        reaction:
-          "Keep Reaction free for Bloodied But Unbowed or Mage Slayer unless an OA is clearly better.",
-        cost: 0,
-        costLabel: "0",
-        why: "Your two signature Reactions are high value. Don't spend casually.",
-        gym: "Save the flex.",
-        apply: "none",
-      };
-  }
-}
-
-function choiceLabels(choice: PlanChoice) {
-  return costLabels({ part: choice.part, moxie: choice.cost, apply: choice.apply });
-}
-
-function headerChips(plan: Plan) {
-  if (plan.choices?.length) return summaryCosts(plan.choices.flatMap(choiceLabels));
-  if (plan.apply === "dig-deep") return ["1 Bonus"];
-  if (plan.apply === "dig-deep-exhaustion") return ["1 Exhaustion"];
-  if (plan.apply === "bloodied-unbowed") return ["1 Reaction"];
-  if (plan.title === "Mage Slayer interrupt" || plan.title === "Opportunity Attack") {
-    return ["1 Reaction"];
-  }
-  if (plan.cost > 0) return [`${plan.cost} Moxie`];
-  return ["No action"];
-}
-
 type LineDie = "attack" | "damage" | "brace" | "swagger";
 
 /** Dice buttons that belong on one Action / Bonus / Reaction line. */
@@ -889,25 +281,6 @@ function lineDice(text: string): LineDie[] {
   if (/add 1d10/i.test(text)) dice.push("swagger");
   return dice;
 }
-
-const DAMAGE_TYPES = [
-  "bludgeoning",
-  "piercing",
-  "slashing",
-  "acid",
-  "cold",
-  "fire",
-  "force",
-  "lightning",
-  "necrotic",
-  "poison",
-  "psychic",
-  "radiant",
-  "thunder",
-] as const;
-
-type DamageType = (typeof DAMAGE_TYPES)[number];
-type Effectiveness = "auto" | "normal" | "resistant" | "immune" | "vulnerable";
 
 type HpIntent = "hit" | "heal";
 
@@ -946,59 +319,6 @@ type DamageOutcome = {
   rollId?: string;
   hold?: string;
 };
-
-function isWeaponPhysical(type: DamageType) {
-  return type === "bludgeoning" || type === "piercing" || type === "slashing";
-}
-
-/** Dig Deep covers all bludgeoning, piercing, and slashing. Petrified covers everything. */
-function autoResistReason(
-  sheet: Sheet,
-  type: DamageType,
-  _magical: boolean,
-): string | null {
-  if (sheet.conditions.petrified) return "Petrified";
-  if (sheet.digDeepActive && isWeaponPhysical(type)) return "Dig Deep";
-  return null;
-}
-
-function resolveEffectiveness(
-  type: DamageType,
-  sheet: Sheet,
-  mode: Effectiveness,
-  magical: boolean,
-): Exclude<Effectiveness, "auto"> {
-  if (mode !== "auto") return mode;
-  return autoResistReason(sheet, type, magical) ? "resistant" : "normal";
-}
-
-function modifyDamage(raw: number, eff: Exclude<Effectiveness, "auto">): number {
-  if (eff === "immune") return 0;
-  if (eff === "resistant") return Math.floor(raw / 2);
-  if (eff === "vulnerable") return raw * 2;
-  return raw;
-}
-
-function applyIncomingDamage(
-  hp: number,
-  tempHp: number,
-  finalDamage: number,
-): { hp: number; tempHp: number; absorbedByTemp: number; toHp: number } {
-  let remaining = finalDamage;
-  let nextTemp = tempHp;
-  let absorbedByTemp = 0;
-  if (nextTemp > 0 && remaining > 0) {
-    absorbedByTemp = Math.min(nextTemp, remaining);
-    nextTemp -= absorbedByTemp;
-    remaining -= absorbedByTemp;
-  }
-  return {
-    hp: Math.max(0, hp - remaining),
-    tempHp: nextTemp,
-    absorbedByTemp,
-    toHp: remaining,
-  };
-}
 
 const OUTCOME_SLOT = "min-h-[6.5rem]";
 
@@ -1088,12 +408,9 @@ function DeathSaves({
       });
       return;
     }
+    const tally = deathSaveTally(sheet.deathSuccesses, sheet.deathFailures, face, total);
     const passed = total >= 10;
-    const addSuccess = passed ? 1 : 0;
-    const addFailure = face === 1 ? 2 : passed ? 0 : 1;
-    const successes = Math.min(3, sheet.deathSuccesses + addSuccess);
-    const failures = Math.min(3, sheet.deathFailures + addFailure);
-    const stable = successes >= 3 && failures < 3;
+    const { successes, failures, stable } = tally;
     setSheet((s) => ({
       ...s,
       buffs: taken.next,
@@ -1250,33 +567,9 @@ function DamageAdjuster({
   function takeDamage() {
     const finalDamage = preview;
     const before = { hp: sheet.hp, tempHp: sheet.tempHp };
-    const after = applyIncomingDamage(sheet.hp, sheet.tempHp, finalDamage);
-    const massive = after.toHp >= gary.hpMax && after.toHp > 0;
-    const alreadyDown = before.hp <= 0;
-    const failuresAdded =
-      after.hp === 0 && !massive && alreadyDown && sheet.deathFailures < 3
-        ? zeroCrit
-          ? 2
-          : 1
-        : 0;
-    setSheet((s) => {
-      const next = { ...s, hp: after.hp, tempHp: after.tempHp };
-      if (after.hp > 0) return wake(next, after.hp);
-      next.conditions = { ...s.conditions, unconscious: true };
-      if (massive) {
-        return { ...next, deathFailures: 3, stable: false };
-      }
-      if (failuresAdded > 0) {
-        const base = s.stable ? 0 : s.deathFailures;
-        return {
-          ...next,
-          stable: false,
-          deathSuccesses: s.stable ? 0 : s.deathSuccesses,
-          deathFailures: Math.min(3, base + failuresAdded),
-        };
-      }
-      return next;
-    });
+    const after = previewHit(sheet, finalDamage, gary.hpMax, zeroCrit);
+    const { massive, failuresAdded } = after;
+    setSheet((s) => commitHit(s, after));
 
     let title = "Damage applied";
     let tone: "info" | "warning" = "info";

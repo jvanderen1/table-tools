@@ -90,7 +90,7 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 - Quick repeat taps on the same thing merge into one step (sheet within 0.6 s, gear within 4 s, so typing a note is one step).
 - ⌘Z / Ctrl+Z undo, ⇧⌘Z / Ctrl+Y redo (ignored while typing in a field).
 - Undo/redo re-enables the plan’s apply button. Roll log, dice, tab, and Bio aren’t tracked.
-- Labels come from `describeSheetChange` (Tool.tsx) and `describeInventory` (`inventoryData.ts`); add new sheet fields there.
+- Labels come from `describeSheetChange` (`sheet.ts`) and `describeInventory` (`inventoryData.ts`); add new sheet fields there.
 
 ### Decision tree behavior
 
@@ -181,7 +181,7 @@ Gary-specific math (e.g. Brace Up `1d10+12`, Bloodied temp HP 36) is annotated i
 
 ## Editing this tool
 
-- Code: `Tool.tsx` (UI + logic), `meta.ts` (home card), `glossary.ts` / `Tip.tsx` (rules tips)
+- Code: `Tool.tsx` (screens), `sheet.ts` (saved sheet and undo labels), `damage.ts` (hits and death saves), `plan.ts` (what a situation offers), `meta.ts` (home card), `glossary.ts` / `Tip.tsx` (rules tips)
 - Shared chrome: `src/ui` (Card, Button, Stat, Accordion, Drawer…), persistence: `src/lib/usePersistentState.ts`
 - Styling: Tailwind v4 utilities in markup; palette and fonts are `@theme` tokens in `src/styles.css` (`void` #0B0C10, `surface` #1F2833, `gold` #C5A059, `crimson`; Cinzel headings, Inter body). Icons are `lucide-react`.
 - Long reference text (cheat sheet, Pugilist glossary, condition reference) lives in slide-out drawers, not inline

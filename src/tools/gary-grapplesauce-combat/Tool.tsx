@@ -151,6 +151,7 @@ import {
   ACTIONS,
   PART_LABEL,
   actionAvailable,
+  actionCue,
   ruleBits,
   type CustomAction,
   type GameAction,
@@ -249,6 +250,8 @@ type PlanChoice = {
   dice?: ("attack" | "damage" | "brace" | "swagger")[];
   /** Rolled and applied in the same tap, instead of a separate dice button. */
   auto?: "brace" | "swagger";
+  /** on-hit waits for a hit. open can be chosen with nothing having happened. */
+  cue?: "open" | "on-hit";
 };
 
 type Plan = {
@@ -3880,10 +3883,20 @@ function ActionRolls({
 }
 
 function planSections(plan: Plan) {
-  const sections: { heading: PlanPart; text: string; dice: LineDie[] }[] = [
+  const free = (plan.choices ?? []).filter((choice) => choice.part === "No action");
+  const sections: {
+    heading: PlanPart;
+    text: string;
+    dice: LineDie[];
+    cue?: "open" | "on-hit";
+  }[] = [];
+  if (free.some((choice) => choice.cue !== "on-hit")) {
+    sections.push({ heading: "No action", text: "", dice: [], cue: "open" });
+  }
+  sections.push(
     { heading: "Action", text: plan.action, dice: lineDice(plan.action) },
     { heading: "Bonus Action", text: plan.bonus, dice: lineDice(plan.bonus) },
-  ];
+  );
   if (plan.reaction || plan.choices?.some((choice) => choice.part === "Reaction")) {
     sections.push({
       heading: "Reaction",
@@ -3891,8 +3904,8 @@ function planSections(plan: Plan) {
       dice: lineDice(plan.reaction ?? ""),
     });
   }
-  if (plan.choices?.some((choice) => choice.part === "No action")) {
-    sections.unshift({ heading: "No action", text: "", dice: [] });
+  if (free.some((choice) => choice.cue === "on-hit")) {
+    sections.push({ heading: "No action", text: "", dice: [], cue: "on-hit" });
   }
   return sections;
 }
@@ -4301,6 +4314,7 @@ function planChoiceFrom(action: GameAction | CustomAction): PlanChoice {
     group: "group" in action ? action.group : undefined,
     dice: "dice" in action ? action.dice : undefined,
     auto: "auto" in action ? action.auto : undefined,
+    cue: actionCue(action.id),
   };
 }
 
@@ -4752,6 +4766,7 @@ export function GaryCombatTool() {
           dice: builtin.dice,
           auto: builtin.auto,
           group: builtin.group,
+          cue: actionCue(builtin.id),
         });
       } else if (custom) {
         choices.push({
@@ -5721,9 +5736,9 @@ export function GaryCombatTool() {
                           ) : null}
                           <PlayPick
                             title="Before you swing"
-                            detail="Haymaker, Hard Knocks, and the push. Say them before the dice."
+                            detail="Nothing has to hit first. Haymaker as you attack, and Dig Deep whenever you want it."
                             moves={moveLine(
-                              ["haymaker", "hard-knocks", "push", "stop-and-drop"],
+                              ["haymaker", "dig-deep", "dig-deep-again"],
                               customActions,
                             )}
                             variant="primary"
@@ -5825,9 +5840,13 @@ export function GaryCombatTool() {
                         <Stack gap={14}>
                           {planSections(plan).map((section, index) => {
                             const Icon = SECTION_ICONS[section.heading] ?? Swords;
-                            const choices = (plan.choices ?? []).filter(
-                              (choice) => choice.part === section.heading,
-                            );
+                            const choices = (plan.choices ?? []).filter((choice) => {
+                              if (choice.part !== section.heading) return false;
+                              if (section.heading !== "No action") return true;
+                              return section.cue === "on-hit"
+                                ? choice.cue === "on-hit"
+                                : choice.cue !== "on-hit";
+                            });
                             const sectionUsed = choices.some((choice) =>
                               usedIds.includes(choice.id),
                             );
@@ -5839,18 +5858,28 @@ export function GaryCombatTool() {
                               return null;
                             }
                             return (
-                              <Stack key={section.heading} gap={6}>
+                              <Stack
+                                key={`${section.heading}-${section.cue ?? ""}`}
+                                gap={6}
+                              >
                                 {index > 0 ? <Divider /> : null}
                                 <h3 className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
                                   <Icon className="size-3.5 text-gold" aria-hidden />
-                                  {section.heading === "No action"
-                                    ? "Before you swing"
-                                    : section.heading}
+                                  {section.cue === "on-hit"
+                                    ? "When you hit"
+                                    : section.heading === "No action"
+                                      ? "Before you swing"
+                                      : section.heading}
                                 </h3>
-                                {section.heading === "No action" ? (
+                                {section.cue === "on-hit" ? (
                                   <Text tone="tertiary">
-                                    Say these before the attack. Haymaker spends the Moxie
-                                    even if you miss.
+                                    These wait for a hit. They are not declared first.
+                                  </Text>
+                                ) : section.heading === "No action" ? (
+                                  <Text tone="tertiary">
+                                    Nothing has to hit first. Haymaker is called as you
+                                    attack, before you know the result, and the Moxie
+                                    stays spent on a miss.
                                   </Text>
                                 ) : null}
                                 {section.text ? <Text>{section.text}</Text> : null}

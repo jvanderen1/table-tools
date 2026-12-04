@@ -25,11 +25,11 @@ export const PLAYBOOKS: PlaybookDef[] = [
     id: "before-swing",
     title: "Before you swing",
     blurb:
-      "Say these before the attack. Haymaker spends the Moxie even if the swing misses.",
+      "Nothing has to hit first. Haymaker is called as you attack, before you know the result. Dig Deep is a Bonus Action you can just take.",
     gym: "Call it, then throw.",
     when: "turn",
     tag: "First",
-    actionIds: ["haymaker", "hard-knocks", "push", "stop-and-drop"],
+    actionIds: ["haymaker", "dig-deep", "dig-deep-again"],
   },
   {
     id: "while-grappling",
@@ -67,7 +67,7 @@ export const PLAYBOOKS: PlaybookDef[] = [
     gym: 'The One-Two. "Cardio."',
     when: "turn",
     tag: "Damage",
-    actionIds: ["attack", "hard-knocks", "haymaker", "one-two", "fisticuffs"],
+    actionIds: ["attack", "hard-knocks", "push", "haymaker", "one-two", "fisticuffs"],
   },
   {
     id: "lock-down",
@@ -77,7 +77,7 @@ export const PLAYBOOKS: PlaybookDef[] = [
     gym: "Sit Down. Still Hugging.",
     when: "turn",
     tag: "Control",
-    actionIds: ["attack", "stop-and-drop", "inescapable", "compression-lock"],
+    actionIds: ["attack", "stop-and-drop", "push", "inescapable", "compression-lock"],
   },
   {
     id: "stay-standing",
@@ -114,7 +114,7 @@ export const PLAYBOOKS: PlaybookDef[] = [
     gym: "If unsure: punch, then offer a spot.",
     when: "turn",
     tag: "Default",
-    actionIds: ["attack", "fisticuffs", "hard-knocks"],
+    actionIds: ["attack", "fisticuffs", "hard-knocks", "help"],
   },
   {
     id: "react-meat-shield",

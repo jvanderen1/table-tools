@@ -5,6 +5,12 @@ import { PLAYBOOKS } from "./playbooks";
 import { getTool, tools } from "../registry";
 
 describe("playbooks and glossary", () => {
+  it("covers every action in at least one plan", () => {
+    const covered = new Set(PLAYBOOKS.flatMap((book) => book.actionIds));
+    const missing = ACTIONS.map((action) => action.id).filter((id) => !covered.has(id));
+    expect(missing).toEqual([]);
+  });
+
   it("only names actions that exist in the catalog", () => {
     const ids = new Set(ACTIONS.map((action) => action.id));
     for (const book of PLAYBOOKS) {

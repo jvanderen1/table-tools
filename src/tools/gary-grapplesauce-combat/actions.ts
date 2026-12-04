@@ -7,6 +7,18 @@
 export const ACTION_PARTS = ["action", "bonus", "reaction", "free"] as const;
 export type ActionPart = (typeof ACTION_PARTS)[number];
 
+/**
+ * open: you can choose it with nothing having happened (Haymaker is called as
+ * you attack, before you know the result). on-hit: wait for a hit.
+ */
+export type ActionCue = "open" | "on-hit";
+
+const ON_HIT_IDS = new Set(["hard-knocks", "push", "stop-and-drop"]);
+
+export function actionCue(id: string): ActionCue {
+  return ON_HIT_IDS.has(id) ? "on-hit" : "open";
+}
+
 export const PART_LABEL: Record<
   ActionPart,
   "Action" | "Bonus Action" | "Reaction" | "No action"

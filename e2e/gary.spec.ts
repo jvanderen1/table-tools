@@ -139,7 +139,8 @@ test("the dashboard initiative tile rolls into the dice tray", async ({ page }) 
   await page.getByRole("button", { name: /Roll initiative/ }).click();
   await expect(page.locator("[data-dice-show]")).toBeVisible();
   await page.getByRole("button", { name: /^Dice/ }).click();
+  const tray = page.getByRole("dialog", { name: "Dice" });
   await expect(
-    page.getByRole("dialog", { name: "Dice" }).getByText("Initiative"),
+    tray.getByRole("listitem").filter({ hasText: "Initiative" }),
   ).toBeVisible();
 });

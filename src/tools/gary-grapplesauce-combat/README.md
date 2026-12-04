@@ -134,9 +134,8 @@ Buttons use the same condition math as the effects card (Exhaustion −2 per lev
 | Saves          | Str +10, Dex +4, Con +8, Int +1, Wis +3, Cha +2 (Towel included) |
 | Ability checks | Str +5, Dex +3, Con +3, Int +0, Wis +2, Cha +1                   |
 | Skills         | Athletics +13, Perception +6, Insight +6                         |
-| Initiative     | +3                                                               |
 
-To hit, damage, and crit stay on the Play swing. The Roll tab does not repeat them.
+Initiative is the row under AC and Speed, with its own advantage switch. A condition or an ally advantage buff colors that row, and the save and check tiles, even when the switch is still on Straight. Hover the bonus to see why. To hit, damage, and crit stay on the Play swing.
 
 A **Dice** button floats in the bottom-right corner. Each die is one tile: − on the left, + on the right, and the count in the middle, so a die is added or removed without leaving that tile. Up to 20 of each of d4, d6, d8, d10, d12, d20, and d100, then a modifier, then roll. The tray has a fixed height and only the log scrolls, so nothing moves while you build or roll. **Reset** empties the pool and **Clear log** empties the history. It does not change HP.
 
@@ -150,7 +149,7 @@ On a Play plan, to-hit, damage, Brace Up, and Swagger sit under the action they 
 
 Str/Dex/Con/Cha checks (including Athletics) offer **Add Swagger +1d10** while that use is ready. Blinded/Deafened don’t auto-fail every check — the tab says which ones need sight or hearing.
 
-The status card shows short “Effects” chips. Under Gary’s name the glance row is AC, initiative, and speed. **Init** rolls initiative (a Dexterity check, so Guidance can ride it). Athletics is with the other checks on the Roll tab. The attack bonus and damage die are printed on the Play swing. Base stats live in `BASE` in `stats.ts` (update on level-up or ASI); item bonuses come from the Gear tab.
+The status card shows short “Effects” chips. Under Gary’s name the glance row is AC, initiative, and speed. **Init**, under AC and Speed, rolls initiative (a Dexterity check, so Guidance can ride it) and has the advantage switch. Athletics is with the other checks on the Roll tab. The attack bonus and damage die are printed on the Play swing. Base stats live in `BASE` in `stats.ts` (update on level-up or ASI); item bonuses come from the Gear tab.
 
 **Buffs** (the row under the grapple switch) are spells other people put on Gary: Guidance, Resistance, Bless, Bardic Inspiration, advantage on one ability’s checks, and Shield of Faith (+2 AC). Armed buffs are added on the roll they match: Guidance on a check or initiative, Resistance on a save (including a death save), Bless on an attack or save, Bardic Inspiration on any of those, advantage on checks with that ability. One-shot dice then drop off. Pause a chip first if that roll should not spend it. A natural 1 or natural 20 on an attack or death save does not spend a one-shot die. Bless and Shield of Faith stay until removed. A short or long rest clears them.
 

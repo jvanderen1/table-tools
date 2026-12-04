@@ -126,6 +126,8 @@ import {
   describeBuffs,
   makeBuff,
   normalizeBuffs,
+  grantsAdvantage,
+  rollMode,
   takeBuffs,
   removeBuff,
   setBuffArmed,
@@ -2931,6 +2933,33 @@ function edgeFrame(edge: RollEdge) {
   return "border-line text-ink";
 }
 
+/** Condition advantage, plus an armed ally buff, plus the switch on this control. */
+function effectWithBuff(
+  effect: RollEffect,
+  buffs: ActiveBuff[] | undefined,
+  kind: RollKind,
+  ability?: Ability,
+): RollEffect {
+  if (!buffs || !grantsAdvantage(buffs, kind, ability)) return effect;
+  return { ...effect, advantage: [...effect.advantage, { label: "Ally advantage" }] };
+}
+
+function shownMode(effect: RollEffect, manual: RollEdge): RollEffect["roll"] {
+  return rollMode(withEdge(effect, manual), false);
+}
+
+function modeNote(effect: RollEffect, manual: RollEdge): string {
+  const combined = withEdge(effect, manual);
+  const mode = rollMode(combined, false);
+  if (mode === "advantage") return `Advantage: ${reasonText(combined.advantage)}`;
+  if (mode === "disadvantage")
+    return `Disadvantage: ${reasonText(combined.disadvantage)}`;
+  if (combined.advantage.length > 0 && combined.disadvantage.length > 0) {
+    return "Advantage and disadvantage cancel";
+  }
+  return "";
+}
+
 /** Three-way switch for one d20. Each control keeps its own setting. */
 function EdgeSwitch({
   id,
@@ -3002,17 +3031,6 @@ function d20Notes(effect: RollEffect, penalty: number) {
   return parts.join(" · ");
 }
 
-function rollCaption(spec: D20Spec) {
-  if (spec.autoFail.length > 0) return "Auto-fail";
-  const mode =
-    spec.effect.roll === "advantage"
-      ? " Adv"
-      : spec.effect.roll === "disadvantage"
-        ? " Dis"
-        : "";
-  return `${signed(spec.bonus)}${mode}`;
-}
-
 function RollButtons({
   specs,
   disabled,
@@ -3024,11 +3042,17 @@ function RollButtons({
 }) {
   const { edgeFor } = useRollLog();
   const buttons = specs.map((spec) => {
-    const caption = rollCaption(spec);
+    const manual = edgeFor(spec.id);
+    const mode = shownMode(spec.effect, manual);
+    const note = modeNote(spec.effect, manual);
+    const caption =
+      spec.autoFail.length > 0
+        ? "Auto-fail"
+        : `${signed(spec.bonus)}${mode === "advantage" ? " Adv" : mode === "disadvantage" ? " Dis" : ""}`;
     const tone =
-      spec.autoFail.length > 0 || spec.effect.roll === "disadvantage"
+      spec.autoFail.length > 0 || mode === "disadvantage"
         ? "bad"
-        : spec.effect.roll === "advantage"
+        : mode === "advantage"
           ? "good"
           : "";
     const Icon = specIcon(spec);
@@ -3037,11 +3061,12 @@ function RollButtons({
         key={spec.id}
         className={cx(
           "flex min-h-14 items-center gap-1 rounded-lg border-2 bg-well/70 py-1 pr-1 pl-1.5",
-          edgeFrame(edgeFor(spec.id)),
+          edgeFrame(mode),
         )}
       >
         <button
           type="button"
+          title={note || undefined}
           className="flex min-w-0 flex-1 flex-col items-start gap-0.5 leading-tight text-inherit disabled:cursor-not-allowed disabled:opacity-40"
           disabled={disabled}
           onClick={() => onRoll(spec)}
@@ -3181,7 +3206,7 @@ function RollPanel({
       id: `check-${id}`,
       label: `${label} check`,
       bonus: gary.checks[id] - penalty,
-      effect: effects.checks,
+      effect: effectWithBuff(effects.checks, sheet.buffs, "check", id),
       autoFail: [],
       swagger: sheet.swagger && SWAGGER_ABILITIES.has(id),
       kind: "check" as const,
@@ -3191,22 +3216,12 @@ function RollPanel({
       id: skill.id,
       label: skill.label,
       bonus: skill.bonus - penalty,
-      effect: effects.checks,
+      effect: effectWithBuff(effects.checks, sheet.buffs, "check", skill.ability),
       autoFail: [],
       swagger: sheet.swagger && SWAGGER_ABILITIES.has(skill.ability),
       kind: "check" as const,
       ability: skill.ability,
     })),
-    {
-      id: "initiative",
-      label: "Initiative",
-      bonus: gary.initiative - penalty,
-      effect: effects.initiative,
-      autoFail: [],
-      swagger: false,
-      kind: "initiative",
-      ability: "dex",
-    },
   ];
 
   function rollD20(spec: D20Spec) {
@@ -3568,7 +3583,9 @@ function ActionRolls({
   const effects = effectsFor(sheet, gary);
   const cantAct = effects.cantAct.length > 0;
   const attackBonus = gary.attack - effects.d20Penalty;
-  const attackMode = ROLL_SHORT[effects.attack.roll];
+  const attackEdgeId = choiceId || "attack";
+  const attackShown = shownMode(effects.attack, edgeFor(attackEdgeId));
+  const attackHint = modeNote(effects.attack, edgeFor(attackEdgeId));
   const rolling = flash != null && flash.id === pendingId;
 
   function rollAttack() {
@@ -3720,18 +3737,23 @@ function ActionRolls({
           <div
             className={cx(
               "col-span-2 flex min-h-10 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1",
-              edgeFrame(edgeFor(choiceId || "attack")),
+              edgeFrame(attackShown),
             )}
           >
             <button
               type="button"
+              title={attackHint || undefined}
               className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[0.82rem] font-medium tabular-nums text-inherit disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:size-4"
               disabled={cantAct || locked || capped}
               onClick={rollAttack}
             >
               <Target aria-hidden />
               To hit {signed(attackBonus)}
-              {attackMode ? ` ${attackMode}` : ""}
+              {attackShown === "advantage"
+                ? " Adv"
+                : attackShown === "disadvantage"
+                  ? " Dis"
+                  : ""}
               {choiceId ? ` ${Math.min(made, swingCap)}/${swingCap}` : ""}
             </button>
             <EdgeSwitch id={choiceId || "attack"} label="To hit" />
@@ -5198,6 +5220,9 @@ export function GaryCombatTool() {
       ? "Already used this short rest"
       : null;
   const penalty = effects.d20Penalty;
+  const initEffect = effectWithBuff(effects.initiative, sheet.buffs, "initiative", "dex");
+  const initMode = shownMode(initEffect, edgeFor("initiative"));
+  const initNote = modeNote(initEffect, edgeFor("initiative"));
 
   const [reference, setReference] = useState<"cheat" | "glossary" | null>(null);
 
@@ -5250,7 +5275,7 @@ export function GaryCombatTool() {
                     className={cx("flex flex-col gap-1.5", effects.dead && "opacity-30")}
                     aria-hidden={effects.dead || undefined}
                   >
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <Stat
                         icon={ShieldHalf}
                         label="AC"
@@ -5260,47 +5285,6 @@ export function GaryCombatTool() {
                             className="inline-block animate-pop-in"
                           >
                             {armorClass(gary, sheet)}
-                          </span>
-                        }
-                      />
-                      <Stat
-                        icon={Zap}
-                        label="Init"
-                        tone={
-                          edgeFor("initiative") === "advantage"
-                            ? "good"
-                            : edgeFor("initiative") === "disadvantage" || penalty > 0
-                              ? "bad"
-                              : "normal"
-                        }
-                        ariaLabel={`Roll initiative ${signed(gary.initiative - penalty)}`}
-                        onClick={() => {
-                          const built = resolveD20({
-                            label: "Initiative",
-                            bonus: gary.initiative - penalty,
-                            effect: withEdge(effects.initiative, edgeFor("initiative")),
-                            kind: "initiative",
-                            ability: "dex",
-                            buffs: sheet.buffs,
-                            roll: rollDie,
-                          });
-                          rollApi.record(built.entry);
-                          if (edgeFor("initiative") !== "normal") {
-                            setEdge("initiative", "normal");
-                          }
-                          if (built.nextBuffs !== sheet.buffs) {
-                            setSheet((current) => ({
-                              ...current,
-                              buffs: built.nextBuffs,
-                            }));
-                          }
-                        }}
-                        value={
-                          <span
-                            key={`${gary.initiative}-${penalty}-${edgeFor("initiative")}`}
-                            className="inline-block animate-pop-in"
-                          >
-                            {signed(gary.initiative - penalty)}
                           </span>
                         }
                       />
@@ -5317,6 +5301,53 @@ export function GaryCombatTool() {
                           </span>
                         }
                       />
+                    </div>
+                    <div
+                      className={cx(
+                        "flex min-h-11 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1 pl-2",
+                        edgeFrame(initMode),
+                      )}
+                    >
+                      <button
+                        type="button"
+                        title={initNote || undefined}
+                        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-inherit"
+                        onClick={() => {
+                          const built = resolveD20({
+                            label: "Initiative",
+                            bonus: gary.initiative - penalty,
+                            effect: withEdge(initEffect, edgeFor("initiative")),
+                            kind: "initiative",
+                            ability: "dex",
+                            buffs: sheet.buffs,
+                            roll: rollDie,
+                          });
+                          rollApi.record(built.entry);
+                          if (edgeFor("initiative") !== "normal") {
+                            setEdge("initiative", "normal");
+                          }
+                          if (built.nextBuffs !== sheet.buffs) {
+                            setSheet((current) => ({
+                              ...current,
+                              buffs: built.nextBuffs,
+                            }));
+                          }
+                        }}
+                      >
+                        <Zap className="size-3.5 shrink-0 text-gold/80" aria-hidden />
+                        <span className="text-[0.68rem] font-semibold tracking-[0.12em] text-faint uppercase">
+                          Init
+                        </span>
+                        <span className="text-lg font-semibold tabular-nums">
+                          {signed(gary.initiative - penalty)}
+                          {initMode === "advantage"
+                            ? " Adv"
+                            : initMode === "disadvantage"
+                              ? " Dis"
+                              : ""}
+                        </span>
+                      </button>
+                      <EdgeSwitch id="initiative" label="Initiative" />
                     </div>
                   </div>
                 </div>

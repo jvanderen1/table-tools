@@ -16,7 +16,7 @@ import { blockReason, toSpendTarget, type SpendFields } from "./spend";
 import { useRollLog } from "./rollLog";
 import { economyKey, economyLabel, useTurn } from "./turn";
 import { Button, Card, CardBody, CardHeader, Drawer, Stack, Text } from "../../ui";
-import { RuleChips } from "./Tip";
+import { Explain, RuleChips } from "./Tip";
 
 const FIELD =
   "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
@@ -137,14 +137,15 @@ export function ActionBrowser({
           <ul className="m-0 flex h-52 list-none flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-well/30 p-1">
             {items.map((action) => {
               const on = current?.id === action.id;
+              const bits = ruleBits(action);
               return (
-                <li key={action.id}>
+                <li key={action.id} className="flex items-center gap-1">
                   <button
                     type="button"
                     className={
                       on
-                        ? "flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md bg-gold/10 px-2 text-left text-sm text-gold-soft"
-                        : "flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-ink hover:bg-raised/60"
+                        ? "flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md bg-gold/10 px-2 text-left text-sm text-gold-soft"
+                        : "flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-ink hover:bg-raised/60"
                     }
                     aria-pressed={on}
                     onClick={() => setPicked(action.id)}
@@ -152,6 +153,11 @@ export function ActionBrowser({
                     <span className="min-w-0 flex-1 truncate">{action.name}</span>
                     <CostChips labels={actionChips(action, sheet)} />
                   </button>
+                  <Explain
+                    label={action.name}
+                    text={bits.map((bit) => `${bit.label}. ${bit.text}`).join("\n")}
+                    iconOnly
+                  />
                 </li>
               );
             })}

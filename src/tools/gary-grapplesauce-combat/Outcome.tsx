@@ -1,5 +1,35 @@
 import { Button } from "../../ui";
+import { ON_HIT_RULES } from "./actions";
+import { Explain } from "./Tip";
 import type { HardKnocks } from "./turn";
+
+function Rider({
+  label,
+  text,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  text: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="secondary"
+        disabled={disabled}
+        onClick={onClick}
+        className="min-w-0 flex-1 px-2"
+      >
+        <span className="truncate">{children}</span>
+      </Button>
+      <Explain label={label} text={text} size="md" iconOnly />
+    </div>
+  );
+}
 
 /**
  * After an attack roll the tool knows the d20, not the target's AC.
@@ -73,24 +103,54 @@ export function HitFollowup({
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-1.5">
-        <Button variant="secondary" disabled={!hit || knocksUsed} onClick={onHardKnocks}>
+        <Rider
+          label="Hard Knocks"
+          text={ON_HIT_RULES.knocks}
+          disabled={!hit || knocksUsed}
+          onClick={onHardKnocks}
+        >
           {hardKnocks === "damage" ? "Hard Knocks rolled" : "Hard Knocks +1d12"}
-        </Button>
-        <Button variant="secondary" disabled={!hit || knocksUsed} onClick={onEndanger}>
+        </Rider>
+        <Rider
+          label="Endanger"
+          text={ON_HIT_RULES.endanger}
+          disabled={!hit || knocksUsed}
+          onClick={onEndanger}
+        >
           {hardKnocks === "endanger" ? "Endanger on" : "Endanger"}
-        </Button>
-        <Button variant="secondary" disabled={!hit || knocksUsed} onClick={onProvoke}>
+        </Rider>
+        <Rider
+          label="Provoke"
+          text={ON_HIT_RULES.provoke}
+          disabled={!hit || knocksUsed}
+          onClick={onProvoke}
+        >
           {hardKnocks === "provoke" ? "Provoke on" : "Provoke"}
-        </Button>
-        <Button variant="secondary" disabled={!hit || pushUsed} onClick={onPush}>
+        </Rider>
+        <Rider
+          label="Push 5 ft"
+          text={ON_HIT_RULES.push}
+          disabled={!hit || pushUsed}
+          onClick={onPush}
+        >
           {pushUsed ? "Pushed 5 ft" : "Push 5 ft"}
-        </Button>
-        <Button variant="secondary" disabled={!hit || grappling} onClick={onGrapple}>
+        </Rider>
+        <Rider
+          label="Grapple"
+          text={ON_HIT_RULES.grapple}
+          disabled={!hit || grappling}
+          onClick={onGrapple}
+        >
           {grappling ? "Grappling" : "Grapple"}
-        </Button>
-        <Button variant="secondary" disabled={!hit || shoved} onClick={onShove}>
+        </Rider>
+        <Rider
+          label="Shove"
+          text={ON_HIT_RULES.shove}
+          disabled={!hit || shoved}
+          onClick={onShove}
+        >
           {shoved ? "Shoved" : "Shove"}
-        </Button>
+        </Rider>
       </div>
       <p className="m-0 min-h-10 text-[0.75rem] leading-snug text-faint">{note}</p>
     </div>

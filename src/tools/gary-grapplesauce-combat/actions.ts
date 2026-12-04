@@ -120,7 +120,101 @@ const RULE_BITS: Record<string, RuleBit[]> = {
       text: "When you hit with an Unarmed Strike and you do not use a mastery property, you can both Grapple and Shove.",
     },
   ],
+  push: [
+    {
+      label: "Push 5 ft",
+      text: "Once a turn, when you hit with an Unarmed Strike, you can deal damage and also push the target 5 feet. This is Tavern Brawler.",
+    },
+  ],
+  fisticuffs: [
+    {
+      label: "Bonus strike",
+      text: "While unarmed or using only Pugilist weapons, in light or no armor and no shield, one Unarmed Strike as a Bonus Action. No Moxie.",
+    },
+  ],
+  "one-two": [
+    {
+      label: "Two strikes",
+      text: "Bonus Action. Spend 1 Moxie and make two Unarmed Strikes. Damage can be bludgeoning or Force.",
+    },
+  ],
+  "brace-up": [
+    {
+      label: "Temp HP",
+      text: "Bonus Action. Spend 1 Moxie, roll the Fisticuffs die, and gain temporary hit points equal to the roll + 12. They vanish after 10 minutes.",
+    },
+  ],
+  "dig-deep": [
+    {
+      label: "Resist",
+      text: "Bonus Action, once per long rest. For 10 minutes, resistance to bludgeoning, piercing, and slashing, and Exhaustion below 6 is ignored.",
+    },
+  ],
+  swagger: [
+    {
+      label: "Add 1d10",
+      text: "When you fail a Strength, Dexterity, Constitution, or Charisma check, spend 1 Moxie and add 1d10.",
+    },
+    {
+      label: "Still failed",
+      text: "If the check still fails, the Moxie comes back and Swagger cannot be used again until a short or long rest.",
+    },
+  ],
+  opportunity: [
+    {
+      label: "Leaves reach",
+      text: "Reaction when a creature you can see leaves your reach. One Unarmed Strike.",
+    },
+  ],
+  inescapable: [
+    {
+      label: "Escape roll",
+      text: "When a creature makes a save or ability check to escape your grapple or shove, spend 1 Moxie. That roll has Disadvantage.",
+    },
+  ],
+  "compression-lock": [
+    {
+      label: "Start of turn",
+      text: "No action. If you start your turn grappling creatures, you can deal 1d10 + 5 bludgeoning to each of them. The +5 is Strength.",
+    },
+  ],
+  "guarded-mind": [
+    {
+      label: "Turn a failure",
+      text: "When you fail an Intelligence, Wisdom, or Charisma save, you succeed instead. Once per short rest.",
+    },
+  ],
+  "down-but-not-out": [
+    {
+      label: "+3 and Exhaustion",
+      text: "Once per long rest, after Bloodied But Unbowed while bloodied. For 1 minute, unarmed and Pugilist weapon damage adds 3 plus your Exhaustion level. The 3 is Constitution.",
+    },
+  ],
+  dodge: [
+    {
+      label: "Until your next turn",
+      text: "Attacks against you have Disadvantage and you have Advantage on Dexterity saves. You lose this if you are Incapacitated or your Speed is 0.",
+    },
+  ],
+  help: [
+    {
+      label: "Distract or assist",
+      text: "Either distract a creature within 5 feet, so the next attack against it has Advantage, or help an ally with an ability check.",
+    },
+  ],
 };
+
+/** What the on-hit buttons mean, for the table and the DM. */
+export const ON_HIT_RULES = {
+  knocks: RULE_BITS["hard-knocks"]?.[0]?.text ?? "",
+  endanger: RULE_BITS["hard-knocks"]?.[1]?.text ?? "",
+  provoke: RULE_BITS["hard-knocks"]?.[2]?.text ?? "",
+  push: RULE_BITS["push"]?.[0]?.text ?? "",
+  grapple:
+    "Heavy Hitter: on a hit, deal damage and Grapple. While you hold them, attacks against them have Advantage (Grappler), and dragging a creature your size or smaller costs no extra movement.",
+  shove:
+    "Heavy Hitter: on a hit, deal damage and Shove. Stop and Drop lets you Grapple and Shove on the same hit if you do not use a mastery property.",
+} as const;
 
 export function ruleBits(action: {
   id?: string;

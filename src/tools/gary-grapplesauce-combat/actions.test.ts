@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS, actionAvailable, ruleBits, type GameAction } from "./actions";
+import {
+  ACTIONS,
+  ON_HIT_RULES,
+  actionAvailable,
+  ruleBits,
+  type GameAction,
+} from "./actions";
 
 const ready = {
   digDeep: true,
@@ -23,6 +29,8 @@ describe("Gary's action catalog", () => {
     expect(summary).toMatch(/regain that Moxie/i);
     expect(summary).toMatch(/on a miss, the Moxie stays spent/i);
     expect(summary).not.toMatch(/undo the spend if it misses/i);
+    expect(ON_HIT_RULES.provoke).toMatch(/Disadvantage/i);
+    expect(ON_HIT_RULES.knocks).toMatch(/1d12/);
     expect(ruleBits(action("haymaker")).map((bit) => bit.label)).toEqual([
       "Spend 1",
       "On a hit",

@@ -230,7 +230,9 @@ export function Explain({
                   <X className="size-4" aria-hidden />
                 </button>
               </div>
-              <p className="m-0 text-[0.9rem] leading-snug text-ink/90">{text}</p>
+              <p className="m-0 text-[0.9rem] leading-snug whitespace-pre-line text-ink/90">
+                {text}
+              </p>
             </div>,
             document.body,
           )

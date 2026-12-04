@@ -76,6 +76,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { storeGet, storeRemove } from "../../lib/kv";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { clockTime, timeAgo, useNow } from "../../lib/time";
 import { useUndoableState, type Change } from "../../lib/useUndoableState";
@@ -4691,16 +4692,20 @@ export function GaryCombatTool() {
     setUsedIds((ids) => ids.filter((id) => !dropped.includes(id)));
   }, [swingKey]);
 
-  // Migrate old moxie-only key once
+  // Migrate the old moxie-only key once. The sheet in the store wins.
   useEffect(() => {
+    const hidden = "table-tools:gary-grapplesauce-combat:dice-hidden";
+    const moxieKey = "table-tools:gary-grapplesauce-combat:moxie";
+    const sheetKey = "table-tools:gary-grapplesauce-combat:sheet";
     try {
-      localStorage.removeItem("table-tools:gary-grapplesauce-combat:dice-hidden");
-      const legacy = localStorage.getItem("table-tools:gary-grapplesauce-combat:moxie");
-      const hasSheet = localStorage.getItem("table-tools:gary-grapplesauce-combat:sheet");
-      if (legacy != null && hasSheet == null) {
+      localStorage.removeItem(hidden);
+      storeRemove(hidden);
+      const legacy = storeGet(moxieKey);
+      if (legacy != null && storeGet(sheetKey) == null) {
         const moxie = clamp(JSON.parse(legacy) as number, 0, MOXIE_MAX);
         setSheet((s) => ({ ...s, moxie }));
-        localStorage.removeItem("table-tools:gary-grapplesauce-combat:moxie");
+        storeRemove(moxieKey);
+        localStorage.removeItem(moxieKey);
       }
     } catch {
       // ignore

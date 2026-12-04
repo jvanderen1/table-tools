@@ -79,7 +79,7 @@ Always visible above tabs: **HP bar**, **Moxie dots**, and three status sections
 
 ### Persistence
 
-Everything important is in `localStorage` under `table-tools:gary-grapplesauce-combat:*` (sheet, damage UI prefs, active tab). Same browser/phone keeps the last session.
+Everything important is in IndexedDB under `table-tools:gary-grapplesauce-combat:*` (sheet, damage UI prefs, active tab, undo history). The first open copies an older `localStorage` copy and leaves it in place. Same browser and phone keep the last session. A failed save stays on a banner until reload; use Backup before closing the page.
 
 ### Undo / history
 

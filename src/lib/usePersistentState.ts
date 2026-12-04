@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { storeGet, storeSet } from "./kv";
 
-/** localStorage-backed state that survives refresh (phone-friendly at the table). */
+/** Saved state that survives refresh. `loadStore()` fills it before the app renders. */
 export function usePersistentState<T>(key: string, defaultValue: T) {
   const storageKey = `table-tools:${key}`;
   const [value, setValue] = useState<T>(() => {
     try {
-      const raw = localStorage.getItem(storageKey);
+      const raw = storeGet(storageKey);
       if (raw == null) return defaultValue;
       return JSON.parse(raw) as T;
     } catch {
@@ -14,11 +15,7 @@ export function usePersistentState<T>(key: string, defaultValue: T) {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(value));
-    } catch {
-      // ignore quota / private mode
-    }
+    storeSet(storageKey, JSON.stringify(value));
   }, [storageKey, value]);
 
   return [value, setValue] as const;

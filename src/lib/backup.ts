@@ -1,3 +1,5 @@
+import { storeGet, storeKeys, storeRemove, storeSet } from "./kv";
+
 const PREFIX = "table-tools:";
 const LAST_BACKUP_KEY = "table-tools-meta:last-backup";
 
@@ -8,7 +10,7 @@ type BackupFile = {
   data: Record<string, string>;
 };
 
-/** Ask the browser not to evict localStorage under storage pressure or inactivity. */
+/** Ask the browser not to evict the origin's storage under pressure or inactivity. */
 export async function requestPersistentStorage(): Promise<boolean> {
   try {
     if (!navigator.storage?.persist) return false;
@@ -29,15 +31,13 @@ export async function isStoragePersisted(): Promise<boolean | null> {
 }
 
 export function savedKeys(): string[] {
-  return Object.keys(localStorage)
-    .filter((k) => k.startsWith(PREFIX))
-    .sort();
+  return storeKeys();
 }
 
 export function createBackup(): string {
   const data: Record<string, string> = {};
   for (const key of savedKeys()) {
-    const value = localStorage.getItem(key);
+    const value = storeGet(key);
     if (value != null) data[key] = value;
   }
   const file: BackupFile = {
@@ -95,8 +95,6 @@ export function parseBackup(text: string): BackupFile {
 
 /** Replaces every saved table-tools entry with the backup's contents. */
 export function restoreBackup(file: BackupFile) {
-  for (const key of savedKeys()) localStorage.removeItem(key);
-  for (const [key, value] of Object.entries(file.data)) {
-    localStorage.setItem(key, value);
-  }
+  for (const key of savedKeys()) storeRemove(key);
+  for (const [key, value] of Object.entries(file.data)) storeSet(key, value);
 }

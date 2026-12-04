@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { storeGet, storeSet } from "./kv";
 
 /** Shortest time the dice linger after they land. Stay waits for a tap instead. */
 export const DICE_HOLD_MIN = 3;
@@ -86,9 +87,8 @@ function readHold(key: string): DiceHold {
 }
 
 function readJson(key: string): unknown {
-  if (typeof localStorage === "undefined") return undefined;
   try {
-    const raw = localStorage.getItem(key);
+    const raw = storeGet(key);
     if (raw == null) return undefined;
     return JSON.parse(raw) as unknown;
   } catch {
@@ -97,6 +97,5 @@ function readJson(key: string): unknown {
 }
 
 function writeJson(key: string, value: unknown) {
-  if (typeof localStorage === "undefined") return;
-  localStorage.setItem(key, JSON.stringify(value));
+  storeSet(key, JSON.stringify(value));
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer } from "react";
+import { storeGet, storeSet } from "./kv";
 
 /** One step in the timeline. `state` is what undo (past) or redo (future) restores. */
 export type HistoryEntry<T> = {
@@ -49,7 +50,7 @@ function same(a: unknown, b: unknown) {
 
 function read<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = storeGet(key);
     return raw == null ? fallback : (JSON.parse(raw) as T);
   } catch {
     return fallback;
@@ -57,11 +58,7 @@ function read<T>(key: string, fallback: T): T {
 }
 
 function write(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // ignore quota / private mode
-  }
+  storeSet(key, JSON.stringify(value));
 }
 
 /**

@@ -1,5 +1,5 @@
-import { Chip, type ChipTone } from "../../ui";
-import { spendChip, type CostChip } from "./cost";
+import { Chip, type ChipTone } from "../../../ui";
+import { spendChip, type CostChip } from "../rules/cost";
 
 export function CostChips({ labels }: { labels: Array<string | CostChip> }) {
   const chips = labels.map((item) =>

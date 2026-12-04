@@ -3,7 +3,7 @@
  * and the words on the undo timeline.
  */
 
-import type { Change } from "../../lib/useUndoableState";
+import { type Change } from "../../../lib/useUndoableState";
 import { describeBuffs, normalizeBuffs, type ActiveBuff } from "./buffs";
 import {
   CONDITION_DEFS,

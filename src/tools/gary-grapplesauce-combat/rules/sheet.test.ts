@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Swing } from "./turn";
+import { type Swing } from "./turn";
 import {
   DEFAULT_SHEET,
   HIT_DICE_MAX,

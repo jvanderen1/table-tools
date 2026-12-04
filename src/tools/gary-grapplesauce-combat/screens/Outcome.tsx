@@ -1,7 +1,7 @@
-import { Button } from "../../ui";
-import { ON_HIT_RULES } from "./actions";
+import { Button } from "../../../ui";
+import { ON_HIT_RULES } from "../rules/actions";
 import { Explain } from "./Tip";
-import type { HardKnocks } from "./turn";
+import { type HardKnocks } from "../rules/turn";
 
 function Rider({
   label,

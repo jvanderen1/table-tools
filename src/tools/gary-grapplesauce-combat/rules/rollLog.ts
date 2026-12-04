@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { DieFace } from "../../ui/diceGeometry";
+import { type DieFace } from "../../../ui/diceGeometry";
 
 export type { DieFace };
 export type RollFlag = "crit" | "miss" | "fail";

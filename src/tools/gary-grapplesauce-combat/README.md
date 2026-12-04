@@ -14,7 +14,7 @@ Phone-friendly play aid for **Gary Grapplesauce** at the table. Live at [jvander
 
 ### Live numbers (magic items on)
 
-These are computed, not typed in: `stats.ts` builds them from base stats (Str 8, Dex 16, Con 17, Int 10, Wis 14, Cha 12; proficiency +4; Str/Con save proficiency; Athletics expertise; Iron Chin 12 + Con; HP 76 + 9 × Con) plus whatever is equipped in the Gear tab. With the belt, wraps, and towel on, they come out to:
+These are computed, not typed in: `rules/stats.ts` builds them from base stats (Str 8, Dex 16, Con 17, Int 10, Wis 14, Cha 12; proficiency +4; Str/Con save proficiency; Athletics expertise; Iron Chin 12 + Con; HP 76 + 9 × Con) plus whatever is equipped in the Gear tab. With the belt, wraps, and towel on, they come out to:
 
 |                                   |                                                   |
 | --------------------------------- | ------------------------------------------------- |
@@ -42,17 +42,17 @@ Point-buy joke: **Str 8 without the belt.**
 
 Three tabs so the screen isn’t a wall of controls:
 
-| Tab       | Job                                                                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Play**  | Combat decision tree (timing → goal/reaction → Action / BA / Reaction)                                                                                  |
-| **Hit**   | Hit points, split into Damage and Heal                                                                                                                  |
-| **Roll**  | Saves, checks, unarmed attack, and hit dice — bonuses include conditions                                                                                |
-| **Conds** | Effects on Gary (auto-calculated) + 2024 conditions + Exhaustion 0–6                                                                                    |
-| **Rest**  | Once-per-rest toggles + Short / Long rest                                                                                                               |
-| **Gear**  | Gary’s numbers from gear, plus inventory (`Inventory.tsx`): coins, items with quantity, nickname → real item, effects, equip switch, attunement (max 3) |
-| **Bio**   | Personality & biography, plus optional AI “Say it like Gary” lines (`Persona.tsx`)                                                                      |
+| Tab       | Job                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Play**  | Combat decision tree (timing → goal/reaction → Action / BA / Reaction)                                                                                     |
+| **Hit**   | Hit points, split into Damage and Heal                                                                                                                     |
+| **Roll**  | Saves, checks, unarmed attack, and hit dice — bonuses include conditions                                                                                   |
+| **Conds** | Effects on Gary (auto-calculated) + 2024 conditions + Exhaustion 0–6                                                                                       |
+| **Rest**  | Once-per-rest toggles + Short / Long rest                                                                                                                  |
+| **Gear**  | Gary’s numbers from gear, plus inventory (`screens/Gear.tsx`): coins, items with quantity, nickname → real item, effects, equip switch, attunement (max 3) |
+| **Bio**   | Personality & biography, plus optional AI “Say it like Gary” lines (`screens/Bio.tsx`)                                                                     |
 
-### Bio tab behavior (`Persona.tsx`)
+### Bio tab behavior (`screens/Bio.tsx`)
 
 - **Personality & biography**: concept, personality, voice/catchphrases, ideals, bonds, flaws, backstory. Seeded from “Who is Gary?” above; ideals/bonds/flaws start blank for the player. Persisted under `bio` (in backups).
 - **Say it like Gary**: optional situation text + six quick asks (battle cry, taunt, hype ally, reply, took a hit, victory) or a free “fits the situation” line. The prompt includes the whole bio plus live state (`personaStatus`: HP/bloodied, Moxie, temp HP, Dig Deep, Exhaustion, conditions). Last 20 lines persisted under `voice-log`.
@@ -63,7 +63,7 @@ Three tabs so the screen isn’t a wall of controls:
 - **Gary’s numbers** card: all six scores, then AC, to hit, damage, Str save, Athletics, initiative, speed, max HP. Each tile shows how much gear adds (“+13 gear” / “base”). Hover or long-press a tile to see which items are responsible. Values pop when they change.
 - Items can carry **effects**: AC, all saves, all ability checks (also skills and initiative), unarmed attack, unarmed damage, speed, initiative, “Str becomes N” (no effect if already higher), or “Str ±N”. Effects count only while the item is **equipped**, has quantity > 0, and is **attuned** if it requires attunement.
 - The **switch** on a row equips / takes off an item (only shown on items with effects). Equipping an attunement item also attunes it if a slot is free; otherwise the row says “Not attuned (3/3 used)”.
-- Typing or picking a known magic item (Belt of Giant Strength, Gauntlets of Ogre Power, Amulet of Health, Headband of Intellect, Bracers of Defense, Cloak/Ring of Protection, Stone of Good Luck, Ioun Stones) as the name or real item fills in its effects (`MAGIC_ITEMS` in `inventoryData.ts`).
+- Typing or picking a known magic item (Belt of Giant Strength, Gauntlets of Ogre Power, Amulet of Health, Headband of Intellect, Bracers of Defense, Cloak/Ring of Protection, Stone of Good Luck, Ioun Stones) as the name or real item fills in its effects (`MAGIC_ITEMS` in `rules/inventoryData.ts`).
 - Everything downstream follows: header stats, Roll tab bonuses, plan text (Brace Up, Compression Lock, Mage Slayer), dice buttons, bloodied threshold, and max HP (Con items). If max HP drops below current HP, current HP is capped.
 - Seeded from the attuned items above; saved inventories from before effects existed get them filled in by item id / real-item name (`normalizeInventory`). Persisted under `inventory` (with undo history).
 - Add box on top; new items go to the top of a fixed-height list that scrolls on its own, so adding never moves the page.
@@ -90,12 +90,12 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 - Quick repeat taps on the same thing merge into one step (sheet within 0.6 s, gear within 4 s, so typing a note is one step).
 - ⌘Z / Ctrl+Z undo, ⇧⌘Z / Ctrl+Y redo (ignored while typing in a field).
 - Undo/redo re-enables the plan’s apply button. Roll log, dice, tab, and Bio aren’t tracked.
-- Labels come from `describeSheetChange` (`sheet.ts`) and `describeInventory` (`inventoryData.ts`); add new sheet fields there.
+- Labels come from `describeSheetChange` (`rules/sheet.ts`) and `describeInventory` (`rules/inventoryData.ts`); add new sheet fields there.
 
 ### Decision tree behavior
 
-- **Abilities** (`ability.ts`) are one record per move: cost, trigger, effects, chips, and the glossary line. `actions.ts` re-exports that catalog. A trigger of `choose` or `as-you-attack` is “Before you swing.” `on-hit` is “When you hit.” Anything else is “When it comes up.” Haymaker is called as you attack, before you know the result. Hard Knocks, the push, and Stop and Drop wait for a hit. Dig Deep can be taken with nothing having happened. The glossary copies those records, and keeps separate entries only for things that are not buttons (Moxie, Iron Chin, Bloodied, Squared Circle). Every move is in at least one plan. **All actions** on the Play tab adds custom moves.
-- **Playbooks** (`playbooks.ts`) are situations that only name those action ids. My turn lists them (including Meat Shield, caster shutdown, comeback). Reaction and Failed roll use the same list. Custom playbooks show up beside the built-in ones.
+- **Abilities** (`rules/ability.ts`) are one record per move: cost, trigger, effects, chips, and the glossary line. `rules/actions.ts` re-exports that catalog. A trigger of `choose` or `as-you-attack` is “Before you swing.” `on-hit` is “When you hit.” Anything else is “When it comes up.” Haymaker is called as you attack, before you know the result. Hard Knocks, the push, and Stop and Drop wait for a hit. Dig Deep can be taken with nothing having happened. The glossary copies those records, and keeps separate entries only for things that are not buttons (Moxie, Iron Chin, Bloodied, Squared Circle). Every move is in at least one plan. **All actions** on the Play tab adds custom moves.
+- **Playbooks** (`rules/playbooks.ts`) are situations that only name those action ids. My turn lists them (including Meat Shield, caster shutdown, comeback). Reaction and Failed roll use the same list. Custom playbooks show up beside the built-in ones.
 - The Play landing also lists every move under Action, Bonus, Reaction, and Other. Each move shows short named chips; tap one for the rules. The same ⓘ sits on Hard Knocks, Endanger, Provoke, Push, Grapple, and Shove after a hit, and on every move in the list, even when the button is off. Playbook buttons are the situation name, with ⓘ for what is inside. Meat Shield’s half cover is free while **Holding a grapple** is on (status card): +2 AC and +2 Dex saves against anyone you are not grappling. The Meat Shield button only spends 1 Moxie to redirect a miss. Rolling a move’s dice the first time spends that move (Moxie included). Another swing of the same move does not spend it again. Undo puts Action, Bonus, or Reaction back only when the undone step is that first roll. Attack and One-Two allow two to-hit rolls; after the second is called, To hit and Hit stay off until New turn. **Straight / Adv / Dis** beside a d20 sets advantage or disadvantage for that next roll, then returns to Straight. It cancels with advantage or disadvantage Gary already has.
 - Each plan’s moves are buttons under the part of the turn they belong to (Action, Bonus Action, or Reaction). “Shut down the caster” puts Stick and Move and One-Two under Bonus Action, above the free Mage Slayer reaction. Tapping one spends the cost and shows the result there: Brace Up and Swagger roll and apply immediately; attack moves then offer to-hit and damage.
 - Live plans recompute when Moxie changes (e.g. Damage focus ↔ free Fisticuffs).
@@ -114,7 +114,7 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 
 ### Conditions behavior
 
-`conditions.ts` holds the 2024 condition text ([Rules Glossary](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary)) and `computeConditionEffects`, which turns active conditions + Exhaustion into Gary’s numbers:
+`rules/conditions.ts` holds the 2024 condition text ([Rules Glossary](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary)) and `computeConditionEffects`, which turns active conditions + Exhaustion into Gary’s numbers:
 
 - Attack, Athletics, all six saves, Initiative: Exhaustion −2 × level; Advantage/Disadvantage sources listed (they cancel per the rules).
 - Str/Dex auto-fail (Paralyzed, Petrified, Stunned, Unconscious); Dex save Disadvantage (Restrained).
@@ -141,7 +141,7 @@ A **Dice** button floats in the bottom-right corner. Each die is one tile: − o
 
 Every roll also throws 3D dice across the screen (`src/ui/DiceShow.tsx`, `@3d-dice/dice-box-threejs`) with a short synthesized clatter (`src/ui/diceSound.ts`). The box is the build that can be told which face to land on; `@3d-dice/dice-box` lets the physics pick the number. The faces come from the same `crypto.getRandomValues` roll that is written to the log (`faces` on the entry); the animation only lands on those faces. It is a fixed overlay that does not take clicks, so the next button still works while the dice are up. Press Escape to clear them early. Stay keeps them up until the next roll or Escape. **Settings** in the header (not the tray) remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`), and how long they stay after they land (`dice-hold`, at least 3 seconds, default 5, or **Stay** until the next roll). Every place that prints a roll — the log, the Roll tab, What you can do, hit dice, death saves, Brace Up, and Swagger — shows a spinner and the dice notation until those dice stop. Then the face and the total appear. The total stays in the log either way, and the closed Dice button in the bottom-right shows that same total. Advantage shows both d20s. A d100 is two dice, as at the table: a tens die (00–90) and a ones die (0–9). 00 and 0 is 100. There is no server — the sheet stays offline.
 
-**Every roll is logged in one place.** Roll tab saves/checks/attacks/damage/Swagger, the Play-plan dice (to-hit, damage, Brace Up, Swagger), and the tray all write to the shared log in `rollLog.ts` (React context provided by `GaryCombatTool`, persisted under `roll-log`, last 50). The tray's **Latest roll** box shows the newest roll from anywhere with how long ago it was. The **Roll log** under it lists every roll including that one (gold-outlined, tagged “Latest”), each with its time ago; hover or long-press a row for the exact time. Crits are gold, misses and auto-fails red.
+**Every roll is logged in one place.** Roll tab saves/checks/attacks/damage/Swagger, the Play-plan dice (to-hit, damage, Brace Up, Swagger), and the tray all write to the shared log in `rules/rollLog.ts` (React context provided by `GaryCombatTool`, persisted under `roll-log`, last 50). The tray's **Latest roll** box shows the newest roll from anywhere with how long ago it was. The **Roll log** under it lists every roll including that one (gold-outlined, tagged “Latest”), each with its time ago; hover or long-press a row for the exact time. Crits are gold, misses and auto-fails red.
 
 **Crit toggle.** One shared flag (persisted under `crit`) shown as a **Crit** button next to every Damage button. A natural 20 on an attack turns it on, any other attack roll turns it off, and a damage roll uses it (2d10+5) and then turns it off. Tap it to set it by hand (e.g. hitting a Paralyzed target within 5 ft).
 
@@ -149,7 +149,7 @@ On a Play plan, to-hit, damage, Brace Up, and Swagger sit under the action they 
 
 Str/Dex/Con/Cha checks (including Athletics) offer **Add Swagger +1d10** while that use is ready. Blinded/Deafened don’t auto-fail every check — the tab says which ones need sight or hearing.
 
-The status card shows short “Effects” chips. Under Gary’s name the glance row is AC, initiative, and speed. **Init**, under AC and Speed, rolls initiative (a Dexterity check, so Guidance can ride it) and has the advantage switch. Athletics is with the other checks on the Roll tab. The attack bonus and damage die are printed on the Play swing. Base stats live in `BASE` in `stats.ts` (update on level-up or ASI); item bonuses come from the Gear tab.
+The status card shows short “Effects” chips. Under Gary’s name the glance row is AC, initiative, and speed. **Init**, under AC and Speed, rolls initiative (a Dexterity check, so Guidance can ride it) and has the advantage switch. Athletics is with the other checks on the Roll tab. The attack bonus and damage die are printed on the Play swing. Base stats live in `BASE` in `rules/stats.ts` (update on level-up or ASI); item bonuses come from the Gear tab.
 
 **Buffs** (the row under the grapple switch) are spells other people put on Gary: Guidance, Resistance, Bless, Bardic Inspiration, advantage on one ability’s checks, and Shield of Faith (+2 AC). Armed buffs are added on the roll they match: Guidance on a check or initiative, Resistance on a save (including a death save), Bless on an attack or save, Bardic Inspiration on any of those, advantage on checks with that ability. One-shot dice then drop off. Pause a chip first if that roll should not spend it. A natural 1 or natural 20 on an attack or death save does not spend a one-shot die. Bless and Shield of Faith stay until removed. A short or long rest clears them.
 
@@ -173,15 +173,22 @@ When unsure: punch, then offer a spot. Signature lines live on the DDB notes (�
 
 ## Tooltips / glossary
 
-Tap any **ⓘ** next to a feature name (or open the **Rules glossary** drawer on the Play tab). Copy lives in `glossary.ts`, primarily from the official Sterling Vermin Pugilist 2024 D&D Beyond announcement:
+Tap any **ⓘ** next to a feature name (or open the **Rules glossary** drawer on the Play tab). Copy lives in `rules/glossary.ts`, primarily from the official Sterling Vermin Pugilist 2024 D&D Beyond announcement:
 
 https://www.dndbeyond.com/posts/2130-the-pugilist-class-comes-brawling-onto-d-d-beyond
 
-Gary-specific math (e.g. Brace Up `1d10+12`, Bloodied temp HP 36) is annotated in those blurbs. If the live class text on DDB differs, prefer the character sheet and update `glossary.ts`.
+Gary-specific math (e.g. Brace Up `1d10+12`, Bloodied temp HP 36) is annotated in those blurbs. If the live class text on DDB differs, prefer the character sheet and update `rules/glossary.ts`.
 
 ## Editing this tool
 
-- Code: `Tool.tsx` (screens), `sheet.ts` (saved sheet and undo labels), `damage.ts` (hits and death saves), `plan.ts` (what a situation offers), `meta.ts` (home card), `glossary.ts` / `Tip.tsx` (rules tips)
+`Tool.tsx` is the front door: the sheet, the gear, the open tab, and the roll log. It renders the header and one screen.
+
+| Folder     | What lives there                                                                                                                                                                                                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rules/`   | No markup. The sheet, damage, plans, abilities, playbooks, conditions, buffs, dice, the turn, spending, costs, stats, gear numbers, and the glossary. Tests sit next to the file. `rules/stats.ts`, `rules/turn.ts`, and `rules/rollLog.ts` also hold the React context the screens read.          |
+| `screens/` | One file per thing on the phone. `Play.tsx` is the timing and goal flow. `Hit.tsx`, `Roll.tsx`, `Status.tsx`, `Conds.tsx`, `Rest.tsx`, `Gear.tsx`, and `Bio.tsx` are the other tabs and the header. `advantage.tsx` is the Straight / Adv / Dis switch, shared by the header, Hit, Roll, and Play. |
+
+- Home card: `meta.ts`
 - Shared chrome: `src/ui` (Card, Button, Stat, Accordion, Drawer…), persistence: `src/lib/usePersistentState.ts`
 - Styling: Tailwind v4 utilities in markup; palette and fonts are `@theme` tokens in `src/styles.css` (`void` #0B0C10, `surface` #1F2833, `gold` #C5A059, `crimson`; Cinzel headings, Inter body). Icons are `lucide-react`.
 - Long reference text (cheat sheet, Pugilist glossary, condition reference) lives in slide-out drawers, not inline

@@ -1,4 +1,4 @@
-import type { Change } from "../../lib/useUndoableState";
+import { type Change } from "../../../lib/useUndoableState";
 import { ABILITIES, type Ability } from "./conditions";
 
 export const ATTUNE_MAX = 3;

@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { cx } from "../../lib/cx";
+import { cx } from "../../../lib/cx";
 import {
   ATTUNE_MAX,
   COINS,
@@ -25,9 +25,15 @@ import {
   type Inventory,
   type InventoryItem,
   type ItemEffect,
-} from "./inventoryData";
-import { ABILITIES } from "./conditions";
-import { BARE_GARY, diceText, useGary, type GaryStats, type StatKey } from "./stats";
+} from "../rules/inventoryData";
+import { ABILITIES } from "../rules/conditions";
+import {
+  BARE_GARY,
+  diceText,
+  useGary,
+  type GaryStats,
+  type StatKey,
+} from "../rules/stats";
 import {
   Button,
   Card,
@@ -37,7 +43,7 @@ import {
   Stack,
   Text,
   fieldClass,
-} from "../../ui";
+} from "../../../ui";
 
 const FIELD = fieldClass;
 const STEP =

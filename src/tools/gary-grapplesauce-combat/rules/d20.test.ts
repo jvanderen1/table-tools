@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeBuff } from "./buffs";
-import type { RollEffect } from "./conditions";
+import { type RollEffect } from "./conditions";
 import { resolveD20 } from "./d20";
 
 const plain: RollEffect = { roll: "normal", advantage: [], disadvantage: [] };

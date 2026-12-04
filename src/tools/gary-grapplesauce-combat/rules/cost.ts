@@ -1,5 +1,5 @@
 import { abilityById } from "./ability";
-import type { ActionPart, CustomAction, GameAction } from "./actions";
+import { type ActionPart, type CustomAction, type GameAction } from "./actions";
 
 /** Gary's Moxie pool. Matches the five pips on the sheet. */
 export const MOXIE_MAX = 5;

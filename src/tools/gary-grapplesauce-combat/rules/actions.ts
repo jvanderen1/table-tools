@@ -4,7 +4,7 @@
  * plus whether a limited use is still on the sheet.
  */
 
-import type { Ability } from "./ability";
+import { type Ability } from "./ability";
 
 export type {
   Ability as GameAction,

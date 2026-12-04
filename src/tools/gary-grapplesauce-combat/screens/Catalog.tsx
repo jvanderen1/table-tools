@@ -8,13 +8,13 @@ import {
   type ActionPart,
   type CustomAction,
   type GameAction,
-} from "./actions";
-import { PLAYBOOKS, type CustomPlaybook, type PlaybookWhen } from "./playbooks";
+} from "../rules/actions";
+import { PLAYBOOKS, type CustomPlaybook, type PlaybookWhen } from "../rules/playbooks";
 import { CostChips } from "./CostChips";
-import { actionChips, type UsageSheet } from "./cost";
-import { blockReason, toSpendTarget, type SpendFields } from "./spend";
-import { useRollLog } from "./rollLog";
-import { economyKey, economyLabel, useTurn } from "./turn";
+import { actionChips, type UsageSheet } from "../rules/cost";
+import { blockReason, toSpendTarget, type SpendFields } from "../rules/spend";
+import { useRollLog } from "../rules/rollLog";
+import { economyKey, economyLabel, useTurn } from "../rules/turn";
 import {
   Button,
   Card,
@@ -28,7 +28,7 @@ import {
   Stack,
   Text,
   fieldClass,
-} from "../../ui";
+} from "../../../ui";
 import { Explain, RuleChips } from "./Tip";
 
 function newId(prefix: string) {

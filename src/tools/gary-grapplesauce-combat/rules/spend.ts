@@ -1,6 +1,11 @@
 import { EXHAUSTION_DEATH } from "./conditions";
 import { MOXIE_MAX } from "./cost";
-import type { ActionApply, ActionPart, CustomAction, GameAction } from "./actions";
+import {
+  type ActionApply,
+  type ActionPart,
+  type CustomAction,
+  type GameAction,
+} from "./actions";
 
 /** Fields a move can change. The rest of the sheet is left alone. */
 export type SpendFields = {

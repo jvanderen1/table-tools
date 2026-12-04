@@ -31,9 +31,9 @@ import {
   suggestModel,
   type AiProvider,
   type AiSettings,
-} from "../../lib/ai";
-import { cx } from "../../lib/cx";
-import { usePersistentState } from "../../lib/usePersistentState";
+} from "../../../lib/ai";
+import { cx } from "../../../lib/cx";
+import { usePersistentState } from "../../../lib/usePersistentState";
 import {
   Button,
   Card,
@@ -43,7 +43,7 @@ import {
   Stack,
   Text,
   fieldClass,
-} from "../../ui";
+} from "../../../ui";
 
 type Bio = {
   concept: string;

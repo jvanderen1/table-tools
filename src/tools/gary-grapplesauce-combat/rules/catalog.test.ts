@@ -3,7 +3,7 @@ import { ABILITIES, actionCue, glossaryKey, glossarySummary } from "./ability";
 import { ACTIONS } from "./actions";
 import { GLOSSARY, TIP_ALIASES } from "./glossary";
 import { PLAYBOOKS } from "./playbooks";
-import { getTool, tools } from "../registry";
+import { getTool, tools } from "../../registry";
 
 describe("playbooks and glossary", () => {
   it("covers every action in at least one plan", () => {

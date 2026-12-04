@@ -1,4 +1,4 @@
-import type { ToolMeta } from "../types";
+import { type ToolMeta } from "../types";
 
 export const meta: ToolMeta = {
   id: "gary-grapplesauce-combat",

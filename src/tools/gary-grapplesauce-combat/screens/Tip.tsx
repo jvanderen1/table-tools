@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, ChevronDown, ExternalLink, Info, X } from "lucide-react";
-import { cx } from "../../lib/cx";
-import { GLOSSARY } from "./glossary";
+import { cx } from "../../../lib/cx";
+import { GLOSSARY } from "../rules/glossary";
 
 const BUBBLE_WIDTH = 320;
 const GAP = 6;

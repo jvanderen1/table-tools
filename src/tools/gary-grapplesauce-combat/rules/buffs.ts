@@ -3,7 +3,7 @@
  * Guidance is one ability check, Bless stays until someone drops it.
  */
 
-import type { Ability, Roll, RollEffect } from "./conditions";
+import { type Ability, type Roll, type RollEffect } from "./conditions";
 
 export type BuffKind =
   "guidance" | "resistance" | "bless" | "bardic" | "advantage" | "shield";

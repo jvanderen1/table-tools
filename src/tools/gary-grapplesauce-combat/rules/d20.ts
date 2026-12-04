@@ -1,4 +1,4 @@
-import type { Ability, Reason, RollEffect } from "./conditions";
+import { type Ability, type Reason, type RollEffect } from "./conditions";
 import { dieFaces, type NewRoll, type RollEdge } from "./rollLog";
 import {
   grantsAdvantage,

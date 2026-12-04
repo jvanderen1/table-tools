@@ -1,6 +1,6 @@
 /** A situation on the Play tab. It only names action ids from the catalog. */
 
-import type { AbilityId } from "./ability";
+import { type AbilityId } from "./ability";
 
 export type PlaybookWhen = "turn" | "reaction" | "check";
 

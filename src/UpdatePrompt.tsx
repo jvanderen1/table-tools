@@ -4,28 +4,22 @@ import { RefreshCw, X } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { Button } from "./ui";
 
-async function lookForUpdate(swUrl: string, registration: ServiceWorkerRegistration) {
+function lookForUpdate(registration: ServiceWorkerRegistration) {
   if (!navigator.onLine || registration.installing) return;
-  try {
-    const response = await fetch(swUrl, {
-      cache: "no-store",
-      headers: { "cache-control": "no-cache" },
-    });
-    if (response.ok) await registration.update();
-  } catch {
+  void registration.update().catch(() => {
     // Offline or a blocked fetch. The next check tries again.
-  }
+  });
 }
 
-/** How often an open tab asks the network if a deploy is waiting. */
-const CHECK_EVERY_MS = 15_000;
+/** While the table is open. Coming back to the app checks immediately. */
+const CHECK_EVERY_MS = 5 * 60 * 1000;
 
 /**
- * Keeps the installed app current. Checks as soon as the worker is registered,
- * every few seconds while the tab is open, and again when the tab comes back.
- * The script is fetched with no cache, so a cached service worker cannot hide
- * a deploy. If nothing has been tapped yet it reloads straight away; otherwise
- * it asks first.
+ * Keeps the installed app current without a radio wakeup every few seconds.
+ * Checks on launch, whenever the app comes back to the foreground, and every
+ * five minutes while it stays open. The timer stops when the app is in the
+ * background. If nothing has been tapped yet it reloads straight away;
+ * otherwise it asks first.
  */
 export function UpdatePrompt() {
   const touched = useRef(false);
@@ -33,17 +27,27 @@ export function UpdatePrompt() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
   } = useRegisterSW({
-    onRegisteredSW(swUrl, registration) {
+    onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
-      const check = () => {
-        void lookForUpdate(swUrl, registration);
+      let timer = 0;
+      const check = () => lookForUpdate(registration);
+      const start = () => {
+        if (timer) return;
+        timer = window.setInterval(check, CHECK_EVERY_MS);
+      };
+      const stop = () => {
+        window.clearInterval(timer);
+        timer = 0;
       };
       check();
-      window.setInterval(() => {
-        if (document.visibilityState === "visible") check();
-      }, CHECK_EVERY_MS);
+      start();
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") check();
+        if (document.visibilityState === "visible") {
+          check();
+          start();
+        } else {
+          stop();
+        }
       });
       window.addEventListener("focus", check);
       window.addEventListener("pageshow", check);

@@ -28,6 +28,111 @@ export type ActionApply =
 
 export type ActionDice = "attack" | "damage" | "brace" | "swagger";
 
+export type RuleBit = { label: string; text: string };
+
+/** Named pieces of a move. The label is the chip; the text is the tooltip. */
+const RULE_BITS: Record<string, RuleBit[]> = {
+  attack: [
+    {
+      label: "Two strikes",
+      text: "Your Attack is two Unarmed Strikes. A damage die that shows 1 is rerolled once. The damage can be bludgeoning or Force.",
+    },
+    {
+      label: "Heavy Hitter",
+      text: "On a hit you deal damage and can also Grapple or Shove.",
+    },
+    {
+      label: "Grappler",
+      text: "Once a turn, deal damage and Grapple. You have Advantage against someone you are grappling, and dragging a creature your size or smaller costs no extra movement.",
+    },
+  ],
+  haymaker: [
+    {
+      label: "Spend 1",
+      text: "When you attack with an Unarmed Strike or Pugilist weapon, expend 1 Moxie.",
+    },
+    {
+      label: "On a hit",
+      text: "The damage is maximum and you regain that Moxie.",
+    },
+    {
+      label: "On a miss",
+      text: "The Moxie stays spent.",
+    },
+  ],
+  "hard-knocks": [
+    {
+      label: "+1d12",
+      text: "Once a turn, when you hit with an Unarmed Strike or Pugilist weapon, add 1d12 of the same damage type.",
+    },
+    {
+      label: "Endanger",
+      text: "Skip that extra damage. The next attack that hits them deals maximum damage dice.",
+    },
+    {
+      label: "Provoke",
+      text: "Skip that extra damage. They have Disadvantage on attacks against anyone but you until the end of your next turn.",
+    },
+  ],
+  "stick-and-move": [
+    {
+      label: "Strike",
+      text: "Bonus Action. Expend 1 Moxie and make one Unarmed Strike.",
+    },
+    {
+      label: "Move",
+      text: "The same Bonus Action also takes the Dash or Disengage action.",
+    },
+  ],
+  "mage-slayer": [
+    {
+      label: "Reaction strike",
+      text: "When a creature within 5 feet casts a spell with a spell slot, you can make an Unarmed Strike as a Reaction.",
+    },
+    {
+      label: "Concentration",
+      text: "Whenever you damage a concentrating creature, that Concentration save has Disadvantage.",
+    },
+  ],
+  "meat-shield": [
+    {
+      label: "Redirect",
+      text: "A creature you are not grappling misses you. Spend 1 Moxie and they make that same attack against a creature you have grappled.",
+    },
+    {
+      label: "Half cover",
+      text: "While you hold someone, half cover against everyone else is free. It is not this button.",
+    },
+  ],
+  bloodied: [
+    {
+      label: "Refill",
+      text: "Reaction when you take damage: regain all expended Moxie. Once per short or long rest.",
+    },
+    {
+      label: "Temp HP",
+      text: "If you are bloodied, also gain 36 temporary hit points. They vanish at the end of a short rest.",
+    },
+  ],
+  "stop-and-drop": [
+    {
+      label: "Grapple and Shove",
+      text: "When you hit with an Unarmed Strike and you do not use a mastery property, you can both Grapple and Shove.",
+    },
+  ],
+};
+
+export function ruleBits(action: {
+  id?: string;
+  name: string;
+  summary: string;
+}): RuleBit[] {
+  const bits = action.id ? RULE_BITS[action.id] : undefined;
+  if (bits) return bits;
+  if (!action.summary) return [];
+  return [{ label: action.name, text: action.summary }];
+}
+
 export type GameAction = {
   id: string;
   name: string;

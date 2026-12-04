@@ -132,6 +132,124 @@ export function Tip({
   );
 }
 
+/** A short name. Tap it for the rules; the page stays quiet until then. */
+export function Explain({
+  label,
+  text,
+  size = "sm",
+  iconOnly = false,
+}: {
+  label: string;
+  text: string;
+  size?: "sm" | "md";
+  /** Icon only, for a control that already shows the name. */
+  iconOnly?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const width = Math.min(BUBBLE_WIDTH, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    setPos({ top: rect.bottom + GAP, left });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function close(event: Event) {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (triggerRef.current?.contains(target) || bubbleRef.current?.contains(target))
+      ) {
+        return;
+      }
+      setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={cx(
+          "inline-flex max-w-full shrink-0 cursor-help items-center gap-1 rounded-full border border-line bg-well/80 font-medium text-muted hover:border-gold/50 hover:text-ink",
+          size === "md" ? "h-11 px-3 text-sm" : "h-8 px-2.5 text-xs",
+        )}
+        aria-expanded={open}
+        aria-label={`${label} — show rules`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {iconOnly ? null : <span className="truncate">{label}</span>}
+        <Info
+          className={cx("size-3.5 shrink-0", open ? "text-gold" : "text-faint")}
+          aria-hidden
+        />
+      </button>
+      {open && pos
+        ? createPortal(
+            <div
+              ref={bubbleRef}
+              role="dialog"
+              aria-label={label}
+              className="fixed z-[1000] flex animate-pop-in flex-col gap-2 rounded-xl border border-gold/35 bg-surface px-3.5 py-3 text-ink shadow-[0_18px_40px_-12px_rgba(0,0,0,0.85)]"
+              style={{
+                top: pos.top,
+                left: pos.left,
+                width: Math.min(BUBBLE_WIDTH, window.innerWidth - 16),
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <strong className="font-display text-sm tracking-[0.06em] text-gold-soft">
+                  {label}
+                </strong>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  className="grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"
+                  onClick={() => setOpen(false)}
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </div>
+              <p className="m-0 text-[0.9rem] leading-snug text-ink/90">{text}</p>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
+
+export function RuleChips({ bits }: { bits: { label: string; text: string }[] }) {
+  if (bits.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {bits.map((bit) => (
+        <Explain key={bit.label} label={bit.label} text={bit.text} />
+      ))}
+    </div>
+  );
+}
+
 export function SourceLine({ source, href }: { source?: string; href?: string }) {
   if (!source) return null;
   if (!href) return <div className="text-xs text-faint">{source}</div>;

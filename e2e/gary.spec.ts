@@ -7,7 +7,9 @@ test.beforeEach(async ({ page }) => {
 
 test("walks into a turn and back to the start", async ({ page }) => {
   await page.getByRole("button", { name: "My turn" }).click();
-  await expect(page.getByRole("button", { name: "Deal damage" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Deal damage", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("button", { name: "My turn" })).toBeVisible();
 });
@@ -30,7 +32,7 @@ test("offers a hit die and a two-tap sheet reset", async ({ page }) => {
 
 test("tapping Play again leaves a plan", async ({ page }) => {
   await page.getByRole("button", { name: "My turn" }).click();
-  await page.getByRole("button", { name: "Deal damage" }).click();
+  await page.getByRole("button", { name: "Deal damage", exact: true }).click();
   await page.getByRole("tab", { name: "Play" }).click();
   await expect(page.getByRole("button", { name: "My turn" })).toBeVisible();
 });
@@ -78,7 +80,7 @@ test("spends a hit die after Gary is hurt", async ({ page }) => {
 
 test("spends Haymaker and undoes it from the plan", async ({ page }) => {
   await page.getByRole("button", { name: "My turn" }).click();
-  await page.getByRole("button", { name: "Deal damage" }).click();
+  await page.getByRole("button", { name: "Deal damage", exact: true }).click();
   await page.getByRole("button", { name: "Haymaker" }).click();
   const moxie = (left: number) =>
     page.getByRole("paragraph").filter({ hasText: new RegExp(`^${left}/5$`) });

@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -113,8 +114,8 @@ import {
   type RollEffect,
 } from "./conditions";
 import { GLOSSARY } from "./glossary";
-import { GlossaryList, Tip } from "./Tip";
-import { ActionBrowser, ActionCatalog, RulesNote } from "./Catalog";
+import { Explain, GlossaryList, RuleChips, Tip } from "./Tip";
+import { ActionBrowser, ActionCatalog } from "./Catalog";
 import {
   acBonus,
   buffName,
@@ -122,6 +123,7 @@ import {
   describeBuffs,
   makeBuff,
   normalizeBuffs,
+  takeBuffs,
   removeBuff,
   setBuffArmed,
   upsertBuff,
@@ -145,6 +147,7 @@ import {
   ACTIONS,
   PART_LABEL,
   actionAvailable,
+  ruleBits,
   type CustomAction,
   type GameAction,
 } from "./actions";
@@ -1018,33 +1021,48 @@ function DeathSaves({
   function roll() {
     if (!canRoll) return;
     const face = rollDie(20);
+    // A natural 1 or 20 decides the save on its own, so Bless and the one-shots stay put.
+    const special = face === 1 || face === 20;
+    const taken = special
+      ? { dice: [], next: sheet.buffs ?? [] }
+      : takeBuffs(sheet.buffs ?? [], "save", undefined, rollDie);
+    const extra = taken.dice.reduce((sum, die) => sum + die.face, 0);
+    const total = face + extra;
+    const bonusNote = taken.dice.map((die) => `${die.label} ${die.face}`).join(", ");
+    const faces = [
+      ...dieFaces(20, [face]),
+      ...taken.dice.map((die) => ({ sides: die.sides, value: die.face })),
+    ];
+    const expression = ["1d20", ...taken.dice.map((die) => `1d${die.sides}`)].join(" + ");
     if (face === 20) {
-      setSheet((s) => wake(s, Math.max(s.hp, 1)));
+      setSheet((s) => wake({ ...s, buffs: taken.next }, Math.max(s.hp, 1)));
       const rollId = record({
         label: "Death save",
-        expression: "1d20",
+        expression,
         breakdown: "d20 (20)",
         total: 20,
         result: "Wake",
         flag: "crit",
-        faces: dieFaces(20, [20]),
+        faces,
       });
       onNote({
         tone: "info",
         title: "Natural 20",
         detail: "Gary is back at 1 HP. Death saves cleared.",
         rollId,
-        hold: "1d20",
+        hold: expression,
       });
       return;
     }
-    const addSuccess = face >= 10 ? 1 : 0;
-    const addFailure = face === 1 ? 2 : face >= 10 ? 0 : 1;
+    const passed = total >= 10;
+    const addSuccess = passed ? 1 : 0;
+    const addFailure = face === 1 ? 2 : passed ? 0 : 1;
     const successes = Math.min(3, sheet.deathSuccesses + addSuccess);
     const failures = Math.min(3, sheet.deathFailures + addFailure);
     const stable = successes >= 3 && failures < 3;
     setSheet((s) => ({
       ...s,
+      buffs: taken.next,
       deathSuccesses: successes,
       deathFailures: failures,
       stable,
@@ -1052,27 +1070,30 @@ function DeathSaves({
     }));
     const rollId = record({
       label: "Death save",
-      expression: "1d20",
-      breakdown: `d20 (${face})`,
-      total: face,
-      result: face === 1 ? "Fail ×2" : face >= 10 ? "Success" : "Fail",
-      flag: face < 10 ? "fail" : undefined,
-      faces: dieFaces(20, [face]),
+      expression,
+      breakdown: [
+        `d20 (${face})`,
+        ...taken.dice.map((die) => `${die.label} d${die.sides} (${die.face})`),
+      ].join(" + "),
+      total,
+      result: face === 1 ? "Fail ×2" : passed ? "Success" : "Fail",
+      flag: passed ? undefined : "fail",
+      faces,
     });
+    const withBonus = bonusNote ? `${total} (${face} + ${bonusNote})` : `${face}`;
     onNote({
       tone: failures >= 3 ? "warning" : "info",
-      title:
-        failures >= 3 ? "Dead" : stable ? "Stable" : face >= 10 ? "Success" : "Failure",
+      title: failures >= 3 ? "Dead" : stable ? "Stable" : passed ? "Success" : "Failure",
       detail:
         failures >= 3
-          ? `Rolled ${face}. Three failures. Gary is dead.`
+          ? `Rolled ${withBonus}. Three failures. Gary is dead.`
           : stable
-            ? `Rolled ${face}. Three successes. He is unconscious, but stable.`
+            ? `Rolled ${withBonus}. Three successes. He is unconscious, but stable.`
             : face === 1
               ? `Rolled 1. Two failures (${failures}/3).`
-              : `Rolled ${face}. ${face >= 10 ? "Success" : "Failure"} ${face >= 10 ? successes : failures}/3.`,
+              : `Rolled ${withBonus}. ${passed ? "Success" : "Failure"} ${passed ? successes : failures}/3.`,
       rollId,
-      hold: "1d20",
+      hold: expression,
     });
   }
 
@@ -3475,13 +3496,29 @@ function ActionRolls({
   sheet,
   setSheet,
   economy,
+  spent = false,
+  locked = false,
+  onSpend,
 }: {
   dice: LineDie[];
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
   economy?: Economy | null;
+  /** The move's cost is already paid, so another swing must not pay it again. */
+  spent?: boolean;
+  /** The move cannot be spent (no Moxie, or that part of the turn is gone). */
+  locked?: boolean;
+  /** Pay the move's cost the first time its dice are rolled. */
+  onSpend?: () => void;
 }) {
   const gary = useGary();
+  const paid = useRef(false);
+
+  function pay() {
+    if (spent || paid.current || locked) return;
+    paid.current = true;
+    onSpend?.();
+  }
   const [flash, setFlash] = useState<{
     id: string;
     hold: string;
@@ -3502,6 +3539,7 @@ function ActionRolls({
   const rolling = flash != null && flash.id === pendingId;
 
   function rollAttack() {
+    pay();
     const built = resolveD20({
       label: "Unarmed to hit",
       bonus: attackBonus,
@@ -3537,6 +3575,7 @@ function ActionRolls({
   }
 
   function rollDamage() {
+    pay();
     const faces = crit ? 2 : 1;
     const rolled = rollUnarmedDice(faces, gary.fisticuffsDie);
     const total = rolled.dice.reduce((sum, n) => sum + n, 0) + gary.fisticuffsBonus;
@@ -3553,6 +3592,7 @@ function ActionRolls({
   }
 
   function rollBrace() {
+    pay();
     const die = rollDie(gary.fisticuffsDie);
     const total = die + gary.braceBonus;
     const next = Math.max(sheet.tempHp, total);
@@ -3630,7 +3670,7 @@ function ActionRolls({
           <button
             type="button"
             className={LINE_ROLL_BTN}
-            disabled={cantAct}
+            disabled={cantAct || locked}
             onClick={rollAttack}
           >
             <Target aria-hidden />
@@ -3642,7 +3682,7 @@ function ActionRolls({
           <button
             type="button"
             className={cx(LINE_ROLL_BTN, crit && "border-gold/70 text-gold-soft")}
-            disabled={cantAct}
+            disabled={cantAct || locked}
             onClick={rollDamage}
           >
             <Sword aria-hidden />
@@ -3653,7 +3693,12 @@ function ActionRolls({
         ) : null}
         {dice.includes("damage") ? <CritToggle /> : null}
         {dice.includes("brace") ? (
-          <button type="button" className={LINE_ROLL_BTN} onClick={rollBrace}>
+          <button
+            type="button"
+            className={LINE_ROLL_BTN}
+            disabled={locked}
+            onClick={rollBrace}
+          >
             <ShieldPlus aria-hidden />
             Brace Up 1d{gary.fisticuffsDie}+{gary.braceBonus}
           </button>
@@ -4195,26 +4240,20 @@ function PlayPick({
   disabled?: boolean;
   onClick: () => void;
 }) {
+  const text = [detail, moves].filter(Boolean).join(" ");
   return (
-    <Button
-      variant={variant}
-      icon={Icon}
-      disabled={disabled}
-      onClick={onClick}
-      className="h-auto w-full items-start py-2.5 text-left"
-    >
-      <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-        <span>{title}</span>
-        <span className="text-left text-[0.75rem] leading-snug font-normal opacity-80">
-          {detail}
-        </span>
-        {moves ? (
-          <span className="text-left text-[0.72rem] leading-snug font-normal opacity-70">
-            {moves}
-          </span>
-        ) : null}
-      </span>
-    </Button>
+    <div className="flex items-center gap-1">
+      <Button
+        variant={variant}
+        icon={Icon}
+        disabled={disabled}
+        onClick={onClick}
+        className="min-h-11 min-w-0 flex-1"
+      >
+        {title}
+      </Button>
+      {text ? <Explain label={title} text={text} size="md" iconOnly /> : null}
+    </div>
   );
 }
 
@@ -4903,7 +4942,7 @@ export function GaryCombatTool() {
     setSwaggerCall(kind);
   }
 
-  function useFromList(action: GameAction | CustomAction) {
+  function spendFromList(action: GameAction | CustomAction) {
     const choice = planChoiceFrom(action);
     if (listHaymaker === "pending" && choice.id === "haymaker") return;
     if (listSwagger === "pending" && choice.id === "swagger") return;
@@ -5345,7 +5384,7 @@ export function GaryCombatTool() {
                             ? "swagger"
                             : null
                       }
-                      onUse={useFromList}
+                      onUse={spendFromList}
                       onUndo={undoListUse}
                       onHit={() => settleListHaymaker(true)}
                       onMiss={() => settleListHaymaker(false)}
@@ -5360,12 +5399,26 @@ export function GaryCombatTool() {
                               )
                             : undefined;
                         if (!dice || dice.length === 0) return null;
+                        const spentRoll = listSnaps.some((snap) => snap.id === action.id);
+                        const reason = blockReason(toSpendTarget(action), sheet, {
+                          cantAct,
+                          bloodied: isBloodied(sheet.hp, gary),
+                        });
+                        const part = economyKey(action.part);
+                        const costsSheet = reason !== "Nothing on the sheet changes.";
+                        const locked =
+                          !spentRoll &&
+                          ((reason != null && costsSheet) ||
+                            (costsSheet && part != null && turnTrack[part]));
                         return (
                           <ActionRolls
                             dice={dice}
                             sheet={sheet}
                             setSheet={setSheet}
                             economy={economyKey(action.part)}
+                            spent={spentRoll}
+                            locked={locked}
+                            onSpend={() => spendFromList(action)}
                           />
                         );
                       }}
@@ -5599,7 +5652,13 @@ export function GaryCombatTool() {
                                           />
                                         </span>
                                       </Button>
-                                      <RulesNote text={choice.detail} />
+                                      <RuleChips
+                                        bits={ruleBits({
+                                          id: choice.id,
+                                          name: choice.label,
+                                          summary: choice.detail,
+                                        })}
+                                      />
                                       {choice.id === "haymaker" ? (
                                         <div className="grid grid-cols-2 gap-2">
                                           <Button
@@ -5642,6 +5701,27 @@ export function GaryCombatTool() {
                                           sheet={sheet}
                                           setSheet={setSheet}
                                           economy={economyKey(choice.part)}
+                                          spent={used}
+                                          locked={
+                                            !used &&
+                                            (groupTaken ||
+                                              partSpent ||
+                                              cantAfford ||
+                                              (choice.apply === "dig-deep" &&
+                                                !sheet.digDeep) ||
+                                              (choice.apply === "dig-deep-exhaustion" &&
+                                                !canDigDeepAgain(sheet.exhaustion)) ||
+                                              (choice.apply === "swagger" &&
+                                                (!sheet.swagger || sheet.moxie < 1)) ||
+                                              (choice.apply === "bloodied-unbowed" &&
+                                                !sheet.bloodiedUnbowed) ||
+                                              (choice.apply === "guarded-mind" &&
+                                                !sheet.guardedMind) ||
+                                              (choice.apply === "down-but-not-out" &&
+                                                (!sheet.downButNotOut ||
+                                                  !isBloodied(sheet.hp, gary))))
+                                          }
+                                          onSpend={() => commitChoice(choice)}
                                         />
                                       ) : null}
                                     </div>

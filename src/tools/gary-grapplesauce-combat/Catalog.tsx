@@ -4,6 +4,7 @@ import {
   ACTION_PARTS,
   ACTIONS,
   PART_LABEL,
+  ruleBits,
   type ActionPart,
   type CustomAction,
   type GameAction,
@@ -15,6 +16,7 @@ import { blockReason, toSpendTarget, type SpendFields } from "./spend";
 import { useRollLog } from "./rollLog";
 import { economyKey, economyLabel, useTurn } from "./turn";
 import { Button, Card, CardBody, CardHeader, Drawer, Stack, Text } from "../../ui";
+import { RuleChips } from "./Tip";
 
 const FIELD =
   "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
@@ -29,17 +31,6 @@ const WHEN: { id: PlaybookWhen; label: string }[] = [
   { id: "reaction", label: "Reaction" },
   { id: "check", label: "Failed roll" },
 ];
-
-export function RulesNote({ text }: { text: string }) {
-  return (
-    <div className="max-h-28 overflow-y-auto rounded-md border border-line bg-well/50 px-2.5 py-1.5 text-[0.8rem] leading-snug text-ink">
-      <span className="mb-0.5 block text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-faint">
-        As on the sheet
-      </span>
-      {text}
-    </div>
-  );
-}
 
 const BROWSER_PARTS: { id: ActionPart; label: string }[] = [
   { id: "action", label: "Action" },
@@ -165,11 +156,14 @@ export function ActionBrowser({
               );
             })}
           </ul>
-          <div className="h-28 overflow-y-auto rounded-lg border border-line bg-well/40 px-3 py-2 text-sm leading-snug text-ink">
-            <span className="mb-0.5 block text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-faint">
-              As on the sheet
-            </span>
-            {current ? current.summary || "No details yet." : "Tap a move to read it."}
+          <div className="flex max-h-16 min-h-11 items-center overflow-y-auto rounded-lg border border-dashed border-line px-2 py-1.5">
+            {current ? (
+              <RuleChips bits={ruleBits(current)} />
+            ) : (
+              <span className="px-1 text-sm text-faint">
+                Tap a move. The names open the rules.
+              </span>
+            )}
           </div>
           <div
             className={

@@ -137,8 +137,9 @@ function DiceSettings() {
         </div>
       </div>
       <Text tone="tertiary">
-        At least 3 seconds after they land, or Stay until you tap. Tap anywhere to clear
-        them. Escape does the same.
+        Dice clear after the timer or the next roll. Choose Stay to turn off the timer.
+        Tap Clear dice or press Escape to dismiss them. Taps through the dice still use
+        the sheet.
       </Text>
     </Stack>
   );

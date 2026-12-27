@@ -196,7 +196,18 @@ export function PersonaPanel({ status }: { status: string }) {
   );
   return (
     <Stack gap={14}>
-      <VoiceCard bio={{ ...DEFAULT_BIO, ...bio }} status={status} />
+      <details
+        open={Boolean(loadAiSettings())}
+        className="group rounded-xl border border-line bg-well"
+      >
+        <summary className="cursor-pointer px-4 py-3 font-semibold text-gold-soft">
+          Gary’s voice · optional AI{" "}
+          <span className="float-right group-open:rotate-90" aria-hidden>
+            ›
+          </span>
+        </summary>
+        <VoiceCard bio={{ ...DEFAULT_BIO, ...bio }} status={status} />
+      </details>
       <Card>
         <CardHeader icon={UserRound}>Personality & biography</CardHeader>
         <CardBody>

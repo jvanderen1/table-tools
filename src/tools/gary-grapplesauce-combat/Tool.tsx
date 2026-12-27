@@ -4,6 +4,7 @@ import {
   Ban,
   Backpack,
   Dices,
+  Ellipsis,
   ExternalLink,
   Footprints,
   HeartCrack,
@@ -24,18 +25,22 @@ import { DiceShow } from "../../ui/DiceShow";
 import { playDiceSound } from "../../ui/diceSound";
 import { useDicePrefs } from "../../lib/dicePrefs";
 import { UndoBar } from "../../ui/History";
-import { Callout, Card, CardBody, CardHeader, Stack, Segmented, Stat } from "../../ui";
+import {
+  Button,
+  Drawer,
+  Callout,
+  Card,
+  CardBody,
+  CardHeader,
+  Stack,
+  Segmented,
+  Stat,
+} from "../../ui";
 import { cx } from "../../lib/cx";
 import { PUGILIST_POST_URL, RULES_GLOSSARY_URL } from "./rules/conditions";
 import { acBonus, buffName } from "./rules/buffs";
 import { resolveD20, rollDie, withEdge } from "./rules/d20";
-import {
-  FRESH_TURN,
-  TurnContext,
-  normalizeTurn,
-  type TurnApi,
-  type TurnTrack,
-} from "./rules/turn";
+import { TurnContext, normalizeTurn, type TurnApi, type TurnTrack } from "./rules/turn";
 import { InventoryPanel } from "./screens/Gear";
 import {
   DEFAULT_INVENTORY,
@@ -53,7 +58,7 @@ import { Play } from "./screens/Play";
 import { ConditionsPanel } from "./screens/Conds";
 import { RestPanel } from "./screens/Rest";
 import { DiceRoller, RollPanel } from "./screens/Roll";
-import { ConditionEffectsCard, StatusBar } from "./screens/Status";
+import { CompactStatus, ConditionEffectsCard, StatusBar } from "./screens/Status";
 import {
   ROLL_LOG_MAX,
   RollLogContext,
@@ -106,11 +111,30 @@ function armorClass(gary: GaryStats, sheet: Sheet) {
   return gary.ac + (sheet.holdingGrapple ? 2 : 0) + acBonus(sheet.buffs ?? []);
 }
 
+// Older saves kept the turn and critical-hit toggle outside sheet history.
+function loadSheet(raw: Sheet) {
+  if (raw.turn != null) return normalizeSheet(raw);
+  const read = (key: string): unknown => {
+    try {
+      return JSON.parse(
+        storeGet(`table-tools:gary-grapplesauce-combat:${key}`) ?? "null",
+      );
+    } catch {
+      return null;
+    }
+  };
+  return normalizeSheet({
+    ...raw,
+    turn: normalizeTurn(read("turn")),
+    crit: read("crit") === true,
+  });
+}
+
 export function GaryCombatTool() {
   const sheetHistory = useUndoableState<Sheet>(
     "gary-grapplesauce-combat:sheet",
     DEFAULT_SHEET,
-    { normalize: normalizeSheet, describe: describeSheetChange },
+    { normalize: loadSheet, describe: describeSheetChange, coalesceMs: 0 },
   );
   const inventory = useUndoableState<Inventory>(
     "gary-grapplesauce-combat:inventory",
@@ -154,7 +178,11 @@ export function GaryCombatTool() {
     "gary-grapplesauce-combat:roll-log",
     [],
   );
-  const [crit, setCrit] = usePersistentState("gary-grapplesauce-combat:crit", false);
+  const crit = sheet.crit;
+  const setCrit = useCallback(
+    (value: boolean) => setSheet((current) => ({ ...current, crit: value })),
+    [setSheet],
+  );
   const [edges, setEdges] = useState<Record<string, RollEdge>>({});
   const edgeFor = useCallback((id: string) => edges[id] ?? "normal", [edges]);
   const setEdge = useCallback((id: string, next: RollEdge) => {
@@ -217,27 +245,21 @@ export function GaryCombatTool() {
       pendingId,
     ],
   );
-  const [turnRaw, setTurnRaw] = usePersistentState<TurnTrack>(
-    "gary-grapplesauce-combat:turn",
-    FRESH_TURN,
-  );
-  const turnTrack = normalizeTurn(turnRaw);
+  const turnTrack = sheet.turn;
   const setTurn = useCallback(
-    (next: TurnTrack | ((prev: TurnTrack) => TurnTrack)) => {
-      setTurnRaw((prev) => {
-        const current = normalizeTurn(prev);
-        return typeof next === "function" ? next(current) : next;
-      });
-    },
-    [setTurnRaw],
+    (next: TurnTrack | ((prev: TurnTrack) => TurnTrack)) =>
+      setSheet((current) => ({
+        ...current,
+        turn: typeof next === "function" ? next(current.turn) : next,
+      })),
+    [setSheet],
   );
   const turnApi = useMemo<TurnApi>(
     () => ({
       turn: turnTrack,
       setTurn,
-      mark: (part) => setTurn((current) => ({ ...current, [part]: true })),
+
       toggle: (part) => setTurn((current) => ({ ...current, [part]: !current[part] })),
-      reset: () => setTurn({ ...FRESH_TURN }),
     }),
     [turnTrack, setTurn],
   );
@@ -269,161 +291,214 @@ export function GaryCombatTool() {
   const initMode = shownMode(initEffect, edgeFor("initiative"));
   const initNote = modeNote(initEffect, edgeFor("initiative"));
 
+  const [more, setMore] = useState(false);
+
+  function navigate(id: MainTab) {
+    if (id === "play" && tab === "play") playApi.current.reset();
+    else setTab(id);
+    setMore(false);
+    document.getElementById("root")?.scrollTo({ top: 0 });
+  }
+  const initiative = (
+    <div
+      className={cx(
+        "flex min-h-11 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1 pl-2",
+        edgeFrame(initMode),
+      )}
+    >
+      <button
+        type="button"
+        title={initNote || undefined}
+        aria-label={`Roll initiative ${signed(gary.initiative - penalty)}`}
+        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-inherit"
+        onClick={() => {
+          const built = resolveD20({
+            label: "Initiative",
+            bonus: gary.initiative - penalty,
+            effect: withEdge(initEffect, edgeFor("initiative")),
+            kind: "initiative",
+            ability: "dex",
+            buffs: sheet.buffs,
+            roll: rollDie,
+          });
+          rollApi.record(built.entry);
+          if (edgeFor("initiative") !== "normal") {
+            setEdge("initiative", "normal");
+          }
+          if (built.nextBuffs !== sheet.buffs) {
+            setSheet((current) => ({
+              ...current,
+              buffs: built.nextBuffs,
+            }));
+          }
+        }}
+      >
+        <Zap className="size-3.5 shrink-0 text-gold/80" aria-hidden />
+        <span className="text-[0.8125rem] font-semibold text-faint uppercase">
+          Initiative
+        </span>
+        <span className="text-lg font-semibold tabular-nums">
+          {signed(gary.initiative - penalty)}
+        </span>
+      </button>
+      <EdgeSwitch id="initiative" label="Initiative" effect={initEffect} />
+    </div>
+  );
+  const secondary = MAIN_TABS.slice(4);
+  const current = secondary.find((option) => option.id === tab);
   return (
     <GaryContext.Provider value={gary}>
       <RollLogContext.Provider value={rollApi}>
         <TurnContext.Provider value={turnApi}>
-          <DiceShow
-            holdMs={
-              dicePrefs.hold.stay || !Number.isFinite(dicePrefs.hold.seconds)
-                ? null
-                : dicePrefs.hold.seconds * 1000
-            }
-            onDismiss={dismissDice}
-            onSettled={noteSettled}
-            roll={
-              premiere?.faces?.length
-                ? {
-                    id: premiere.id,
-                    label: premiere.label,
-                    total: premiere.total,
-                    result: premiere.result,
-                    flag: premiere.flag,
-                    faces: premiere.faces,
-                  }
-                : null
-            }
-          />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
-            <Stack gap={14} className="lg:sticky lg:top-4">
-              <header className="flex flex-col gap-3">
-                <div>
-                  <div className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-faint">
-                    Pugilist 9 · Squared Circle
+          {dicePrefs.motion && (
+            <DiceShow
+              holdMs={
+                dicePrefs.hold.stay || !Number.isFinite(dicePrefs.hold.seconds)
+                  ? null
+                  : dicePrefs.hold.seconds * 1000
+              }
+              onDismiss={dismissDice}
+              onSettled={noteSettled}
+              roll={
+                premiere?.faces?.length
+                  ? {
+                      id: premiere.id,
+                      label: premiere.label,
+                      total: premiere.total,
+                      result: premiere.result,
+                      flag: premiere.flag,
+                      faces: premiere.faces,
+                    }
+                  : null
+              }
+            />
+          )}
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+            <div className="hidden lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-var(--toolbar-height))] lg:overflow-y-auto">
+              <Stack gap={14}>
+                <header className="flex flex-col gap-3">
+                  <div>
+                    <div className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-faint">
+                      Pugilist 9 · Squared Circle
+                    </div>
+                    <h1 className="text-[1.9rem] leading-tight font-semibold text-gold-soft sm:text-4xl">
+                      Gary Grapplesauce
+                    </h1>
                   </div>
-                  <h1 className="text-[1.9rem] leading-tight font-semibold text-gold-soft sm:text-4xl">
-                    Gary Grapplesauce
-                  </h1>
-                </div>
-                <div className="relative">
-                  {effects.dead ? (
-                    <div className="absolute inset-0 z-10 flex animate-pop-in items-center justify-center gap-2 rounded-lg border border-crimson/60 bg-void/85 text-sm font-semibold text-crimson-soft backdrop-blur-[2px]">
-                      <Skull className="size-4" aria-hidden />
-                      {diedOf(sheet) === "saves"
-                        ? "Dead · three failed saves"
-                        : "Dead · Exhaustion 6"}
-                    </div>
-                  ) : null}
-                  <div
-                    className={cx("flex flex-col gap-1.5", effects.dead && "opacity-30")}
-                    aria-hidden={effects.dead || undefined}
-                  >
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <Stat
-                        icon={ShieldHalf}
-                        label="AC"
-                        value={
-                          <span
-                            key={armorClass(gary, sheet)}
-                            className="inline-block animate-pop-in"
-                          >
-                            {armorClass(gary, sheet)}
-                          </span>
-                        }
-                      />
-                      <Stat
-                        icon={Footprints}
-                        label="Speed"
-                        tone={effects.speed.value !== gary.speed ? "bad" : "normal"}
-                        value={
-                          <span
-                            key={effects.speed.value}
-                            className="inline-block animate-pop-in"
-                          >
-                            {effects.speed.value} ft
-                          </span>
-                        }
-                      />
-                    </div>
+                  <div className="relative">
+                    {effects.dead ? (
+                      <div className="absolute inset-0 z-10 flex animate-pop-in items-center justify-center gap-2 rounded-lg border border-crimson/60 bg-void/85 text-sm font-semibold text-crimson-soft backdrop-blur-[2px]">
+                        <Skull className="size-4" aria-hidden />
+                        {diedOf(sheet) === "saves"
+                          ? "Dead · three failed saves"
+                          : "Dead · Exhaustion 6"}
+                      </div>
+                    ) : null}
                     <div
                       className={cx(
-                        "flex min-h-11 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1 pl-2",
-                        edgeFrame(initMode),
+                        "flex flex-col gap-1.5",
+                        effects.dead && "opacity-30",
                       )}
+                      aria-hidden={effects.dead || undefined}
                     >
-                      <button
-                        type="button"
-                        title={initNote || undefined}
-                        aria-label={`Roll initiative ${signed(gary.initiative - penalty)}`}
-                        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-inherit"
-                        onClick={() => {
-                          const built = resolveD20({
-                            label: "Initiative",
-                            bonus: gary.initiative - penalty,
-                            effect: withEdge(initEffect, edgeFor("initiative")),
-                            kind: "initiative",
-                            ability: "dex",
-                            buffs: sheet.buffs,
-                            roll: rollDie,
-                          });
-                          rollApi.record(built.entry);
-                          if (edgeFor("initiative") !== "normal") {
-                            setEdge("initiative", "normal");
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <Stat
+                          icon={ShieldHalf}
+                          label="AC"
+                          value={
+                            <span
+                              key={armorClass(gary, sheet)}
+                              className="inline-block animate-pop-in"
+                            >
+                              {armorClass(gary, sheet)}
+                            </span>
                           }
-                          if (built.nextBuffs !== sheet.buffs) {
-                            setSheet((current) => ({
-                              ...current,
-                              buffs: built.nextBuffs,
-                            }));
+                        />
+                        <Stat
+                          icon={Footprints}
+                          label="Speed"
+                          tone={effects.speed.value !== gary.speed ? "bad" : "normal"}
+                          value={
+                            <span
+                              key={effects.speed.value}
+                              className="inline-block animate-pop-in"
+                            >
+                              {effects.speed.value} ft
+                            </span>
                           }
-                        }}
-                      >
-                        <Zap className="size-3.5 shrink-0 text-gold/80" aria-hidden />
-                        <span className="text-[0.68rem] font-semibold tracking-[0.12em] text-faint uppercase">
-                          Init
-                        </span>
-                        <span className="text-lg font-semibold tabular-nums">
-                          {signed(gary.initiative - penalty)}
-                          {initMode === "advantage"
-                            ? " Adv"
-                            : initMode === "disadvantage"
-                              ? " Dis"
-                              : ""}
-                        </span>
-                      </button>
-                      <EdgeSwitch id="initiative" label="Initiative" />
+                        />
+                      </div>
+                      {initiative}
                     </div>
                   </div>
-                </div>
-              </header>
+                </header>
 
-              <StatusBar
+                <StatusBar
+                  sheet={sheet}
+                  setSheet={setSheet}
+                  onEffectsDetails={() => {
+                    navigate("conds");
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById(EFFECTS_CARD_ID)
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                    );
+                  }}
+                />
+              </Stack>
+            </div>
+            <Stack gap={8} className="min-w-0">
+              <CompactStatus
                 sheet={sheet}
-                setSheet={setSheet}
-                onEffectsDetails={() => {
-                  setTab("conds");
-                  requestAnimationFrame(() =>
-                    document
-                      .getElementById(EFFECTS_CARD_ID)
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                  );
-                }}
+                ac={armorClass(gary, sheet)}
+                onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
+                onHp={() => navigate("hit")}
+                onStatus={() => navigate("conds")}
               />
-            </Stack>
-
-            <Stack gap={14} className="min-w-0">
-              <Segmented
-                label="Main mode"
-                columns={7}
-                icons
-                value={tab}
-                onChange={(id) => {
-                  if (id === "play" && tab === "play") playApi.current.reset();
-                  else setTab(id);
-                }}
-                options={MAIN_TABS}
-              />
-
+              <div className="combat-nav sticky top-0 z-20 bg-void py-1">
+                <div className="lg:hidden">
+                  <Segmented<MainTab | "more">
+                    label="Main mode"
+                    columns={5}
+                    icons
+                    value={current ? "more" : tab}
+                    onChange={(id) => (id === "more" ? setMore(true) : navigate(id))}
+                    options={[
+                      ...MAIN_TABS.slice(0, 4),
+                      { id: "more", label: current?.label ?? "More", icon: Ellipsis },
+                    ]}
+                  />
+                </div>
+                <div className="hidden lg:block">
+                  <Segmented
+                    label="Main mode"
+                    columns={7}
+                    icons
+                    value={tab}
+                    onChange={navigate}
+                    options={MAIN_TABS}
+                  />
+                </div>
+              </div>
+              <Drawer
+                open={more}
+                onClose={() => setMore(false)}
+                title="More"
+                icon={Ellipsis}
+              >
+                <Stack>
+                  {secondary.map((item) => (
+                    <Button
+                      key={item.id}
+                      icon={item.icon}
+                      onClick={() => navigate(item.id)}
+                      variant={item.id === tab ? "primary" : "secondary"}
+                    >
+                      {item.label}
+                    </Button>
+                  ))}
+                </Stack>
+              </Drawer>
               {(effects.dead && tab !== "conds" && tab !== "gear" && tab !== "bio") ||
               (tab === "play" && cantAct) ? (
                 <Callout
@@ -438,23 +513,35 @@ export function GaryCombatTool() {
                   icon={effects.dead ? Skull : Ban}
                 >
                   {diedOf(sheet) === "saves"
-                    ? "Three failures. The decision tree is off. If a spell restores him to life, use Brought back on Heal."
+                    ? "Three failures. The decision tree is off. If a spell restores him to life, use Brought back on the HP tab."
                     : effects.dead
-                      ? "Exhaustion 6 is instant death (no death saves). The decision tree is off. If the DM revives him, lower Exhaustion on the Conds tab."
+                      ? "Exhaustion 6 is instant death (no death saves). The decision tree is off. If the DM revives him, lower Exhaustion on the Status tab."
                       : `${reasonText(effects.cantAct)}: no Action, Bonus Action, or Reaction — Moxie options are off until this ends.`}
                 </Callout>
               ) : null}
 
+              {tab === "play" && sheet.hp <= 0 && !effects.dead && (
+                <Button
+                  variant="primary"
+                  icon={HeartCrack}
+                  onClick={() => navigate("hit")}
+                >
+                  {sheet.stable ? "Heal Gary" : "Death saves & healing"}
+                </Button>
+              )}
               <Play
                 hidden={tab !== "play"}
                 sheet={sheet}
                 setSheet={setSheet}
                 onBind={bindPlay}
+                initiative={<div className="lg:hidden">{initiative}</div>}
               />
 
               {tab === "hit" ? (
                 <Card>
-                  <CardHeader icon={HeartCrack}>Hit points</CardHeader>
+                  <div className="hidden lg:block">
+                    <CardHeader icon={HeartCrack}>Hit points</CardHeader>
+                  </div>
                   <CardBody>
                     <DamageAdjuster sheet={sheet} setSheet={setSheet} />
                   </CardBody>
@@ -463,7 +550,9 @@ export function GaryCombatTool() {
 
               {tab === "roll" ? (
                 <Card>
-                  <CardHeader icon={Dices}>Roll</CardHeader>
+                  <div className="hidden lg:block">
+                    <CardHeader icon={Dices}>Roll</CardHeader>
+                  </div>
                   <CardBody>
                     <RollPanel sheet={sheet} setSheet={setSheet} />
                   </CardBody>
@@ -472,6 +561,33 @@ export function GaryCombatTool() {
 
               {tab === "conds" ? (
                 <Stack gap={12}>
+                  <div className="flex flex-col gap-2 lg:hidden">
+                    <div className="grid grid-cols-2 items-center gap-2">
+                      <Stat
+                        icon={Footprints}
+                        label="Speed"
+                        value={`${effects.speed.value} ft`}
+                      />
+                      <Stat
+                        icon={ShieldHalf}
+                        label="AC"
+                        value={armorClass(gary, sheet)}
+                      />
+                    </div>
+                    {initiative}
+                    <StatusBar
+                      sheet={sheet}
+                      setSheet={setSheet}
+                      onEffectsDetails={() => {
+                        navigate("conds");
+                        requestAnimationFrame(() =>
+                          document
+                            .getElementById(EFFECTS_CARD_ID)
+                            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                        );
+                      }}
+                    />
+                  </div>
                   <Card>
                     <CardHeader icon={ShieldAlert}>Conditions</CardHeader>
                     <CardBody>
@@ -546,14 +662,15 @@ export function GaryCombatTool() {
               </footer>
             </Stack>
 
-            <DiceRoller />
             <UndoBar
               tracks={[
                 { name: "Sheet", timeline: sheetHistory },
                 { name: "Gear", timeline: inventory },
               ]}
               onTravel={() => playApi.current.onUndo()}
-            />
+            >
+              <DiceRoller showing={!!premiere} onDismiss={dismissDice} />
+            </UndoBar>
           </div>
         </TurnContext.Provider>
       </RollLogContext.Provider>
@@ -565,9 +682,9 @@ const EFFECTS_CARD_ID = "gary-effects-now";
 
 const MAIN_TABS: { id: MainTab; label: string; icon: LucideIcon }[] = [
   { id: "play", label: "Play", icon: Swords },
-  { id: "hit", label: "Hit", icon: HeartCrack },
+  { id: "hit", label: "HP", icon: HeartCrack },
   { id: "roll", label: "Roll", icon: Dices },
-  { id: "conds", label: "Conds", icon: ShieldAlert },
+  { id: "conds", label: "Status", icon: ShieldAlert },
   { id: "rest", label: "Rest", icon: Tent },
   { id: "gear", label: "Gear", icon: Backpack },
   { id: "bio", label: "Bio", icon: UserRound },

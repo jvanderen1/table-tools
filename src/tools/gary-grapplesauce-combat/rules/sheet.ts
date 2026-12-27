@@ -15,7 +15,14 @@ import {
 } from "./conditions";
 import { MOXIE_MAX } from "./cost";
 import { DEFAULT_GARY, type GaryStats } from "./stats";
-import { normalizeSwings, type Swing } from "./turn";
+import {
+  economyLabel,
+  FRESH_TURN,
+  normalizeTurn,
+  normalizeSwings,
+  type Swing,
+  type TurnTrack,
+} from "./turn";
 
 export { MOXIE_MAX };
 
@@ -48,6 +55,8 @@ export type Sheet = {
   buffs: ActiveBuff[];
   /** To-hit rolls this turn. The first one spends Action, Bonus, or Reaction. */
   swings: Swing[];
+  turn: TurnTrack;
+  crit: boolean;
 };
 
 /** Pugilist d10, one per level. A 2024 Long Rest refills all of them. */
@@ -78,6 +87,8 @@ export const DEFAULT_SHEET: Sheet = {
   stable: false,
   buffs: [],
   swings: [],
+  turn: FRESH_TURN,
+  crit: false,
 };
 
 export function clamp(n: number, min: number, max: number) {
@@ -88,6 +99,10 @@ export function normalizeSheet(raw: Sheet): Sheet {
   return {
     ...DEFAULT_SHEET,
     ...raw,
+    moxie: clamp(Math.trunc(raw.moxie ?? MOXIE_MAX), 0, MOXIE_MAX),
+    tempHp: Math.max(0, raw.tempHp ?? 0),
+    turn: normalizeTurn(raw.turn),
+    crit: raw.crit === true,
     conditions: { ...emptyConditions(), ...(raw.conditions ?? {}) },
     exhaustion: clamp(raw.exhaustion ?? 0, 0, 6),
     guardedMind: raw.guardedMind ?? true,
@@ -123,6 +138,7 @@ const SHEET_FLAGS: [keyof Sheet, string, on: string, off: string][] = [
   ["guardedMind", "Guarded Mind", "ready", "used"],
   ["downButNotOut", "Down But Not Out", "ready", "used"],
   ["holdingGrapple", "Grappling", "holding", "let go"],
+  ["crit", "Critical damage", "on", "off"],
   ["stable", "Death saves", "stable", "dying"],
 ];
 
@@ -153,6 +169,28 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
     parts.push(buffChange);
     keys.push("buffs");
   }
+  const before = prev.turn;
+  const after = next.turn;
+  for (const part of ["action", "bonus", "reaction"] as const) {
+    if (before[part] !== after[part]) {
+      parts.push(`${economyLabel(part)} ${after[part] ? "used" : "ready"}`);
+      keys.push(part);
+    }
+  }
+  for (const [key, label] of [
+    ["hardKnocks", "Hard Knocks"],
+    ["push", "Tavern push"],
+    ["haymaker", "Haymaker"],
+    ["swagger", "Swagger"],
+  ] as const) {
+    if (before[key] !== after[key]) {
+      const pending = key === "haymaker" || key === "swagger";
+      parts.push(
+        `${label} ${pending ? (after[key] ? "pending" : "resolved") : after[key] ? "used" : "ready"}`,
+      );
+      keys.push(`turn-${key}`);
+    }
+  }
   const prevSwings = prev.swings ?? [];
   const nextSwings = next.swings ?? [];
   if (prevSwings.length !== nextSwings.length) {
@@ -163,44 +201,21 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
     } else parts.push("Attack roll removed");
     keys.push(`swings:${nextSwings.length}:${nextSwings.at(-1)?.id ?? "clear"}`);
   }
+  if (prevSwings.length === nextSwings.length) {
+    const called = nextSwings.find(
+      (swing, index) => swing.call !== prevSwings[index]?.call,
+    );
+    if (called) {
+      parts.push(called.call === "hit" ? "Attack hit" : "Attack missed");
+      keys.push(`call:${called.id}`);
+    }
+  }
   if (parts.length === 0) return null;
   const label =
     parts.length > 3
       ? `${parts.slice(0, 3).join(", ")} +${parts.length - 3} more`
       : parts.join(", ");
   return { label, key: keys.join("|") };
-}
-
-export type PlaySnap = { id: string; before: Sheet; after: Sheet };
-
-/** Put back only the fields that one play tap changed, and leave later edits alone. */
-export function revertSnap(current: Sheet, snap: PlaySnap): Sheet {
-  const next: Sheet = { ...current, conditions: { ...current.conditions } };
-  for (const [key] of SHEET_NUMBERS) {
-    const before = snap.before[key];
-    const after = snap.after[key];
-    if (typeof before === "number" && typeof after === "number" && before !== after) {
-      const now = current[key];
-      if (typeof now === "number") {
-        (next[key] as number) = now - (after - before);
-      }
-    }
-  }
-  for (const [key] of SHEET_FLAGS) {
-    if (snap.before[key] !== snap.after[key] && current[key] === snap.after[key]) {
-      (next[key] as boolean) = snap.before[key] as boolean;
-    }
-  }
-  for (const c of CONDITION_DEFS) {
-    const id = c.id;
-    if (
-      snap.before.conditions[id] !== snap.after.conditions[id] &&
-      current.conditions[id] === snap.after.conditions[id]
-    ) {
-      next.conditions[id] = snap.before.conditions[id];
-    }
-  }
-  return next;
 }
 
 /** Re-using Dig Deep costs 1 Exhaustion; reaching level 6 kills Gary. */

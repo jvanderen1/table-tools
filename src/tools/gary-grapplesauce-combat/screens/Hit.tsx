@@ -9,6 +9,7 @@ import {
   HeartCrack,
   HeartPulse,
   Shield,
+  ChevronDown,
   ShieldHalf,
   ShieldOff,
   ShieldPlus,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { usePersistentState } from "../../../lib/usePersistentState";
 import { cx } from "../../../lib/cx";
-import { Button, Callout, Segmented, Stack, Text, fieldClass } from "../../../ui";
+import { Button, Callout, Segmented, Stack, fieldClass } from "../../../ui";
 import {
   DAMAGE_TYPES,
   autoResistReason,
@@ -79,16 +80,16 @@ type DamageOutcome = {
   hold?: string;
 };
 
-const OUTCOME_SLOT = "min-h-[6.5rem]";
+const OUTCOME_SLOT = "h-[7rem] overflow-y-auto";
 
 function DeathPips({ filled, tone }: { filled: number; tone: "good" | "bad" }) {
   return (
-    <div className="grid grid-cols-3 gap-1">
+    <div aria-hidden className="flex gap-1">
       {[0, 1, 2].map((i) => (
         <span
           key={i}
           className={cx(
-            "h-9 rounded-full border",
+            "size-4 rounded-full border",
             i < filled
               ? tone === "good"
                 ? "border-verdant/70 bg-verdant/30"
@@ -107,12 +108,14 @@ function DeathSaves({
   amount,
   hpMax,
   onNote,
+  outcome,
 }: {
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
   amount: number;
   hpMax: number;
   onNote: (outcome: DamageOutcome) => void;
+  outcome: DamageOutcome | null;
 }) {
   const { record, edgeFor, setEdge } = useRollLog();
   const dead = sheet.deathFailures >= 3;
@@ -230,37 +233,52 @@ function DeathSaves({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted">Successes</span>
+          <span className="text-sm text-muted">Successes {sheet.deathSuccesses}/3</span>
           <DeathPips filled={sheet.deathSuccesses} tone="good" />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted">Failures</span>
+          <span className="text-sm text-muted">Failures {sheet.deathFailures}/3</span>
           <DeathPips filled={sheet.deathFailures} tone="bad" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      {dead ? (
+        <Button onClick={bringBack}>
+          Brought back · {clamp(Math.max(1, amount), 1, hpMax)} HP
+        </Button>
+      ) : (
         <div
           className={cx(
-            "flex min-w-0 items-center gap-1 rounded-lg border-2 pr-1",
+            "flex flex-col gap-1.5 rounded-lg border p-1",
             edgeFrame(edgeFor("death")),
           )}
         >
+          <div className="flex items-center justify-between px-1 text-sm text-muted">
+            Death save <EdgeSwitch id="death" label="Death save" />
+          </div>
           <Button
             variant="danger"
             icon={Skull}
-            className="min-w-0 flex-1"
+            className="w-full"
             disabled={!canRoll}
             onClick={roll}
           >
-            Roll save
+            Roll death save
           </Button>
-          <EdgeSwitch id="death" label="Death save" />
         </div>
-        <Button variant="secondary" disabled={!dead} onClick={bringBack}>
-          Brought back
-        </Button>
+      )}
+      <div
+        className="h-20 overflow-y-auto text-[0.8125rem] leading-5 text-muted"
+        aria-live="polite"
+      >
+        {outcome?.rollId ? (
+          <RollHold rollId={outcome.rollId} hold={outcome.hold ?? "Death save"}>
+            <strong className="text-ink">{outcome.title}. </strong>
+            {outcome.detail}
+          </RollHold>
+        ) : (
+          hint
+        )}
       </div>
-      <p className="min-h-10 text-xs leading-5 text-faint">{hint}</p>
     </div>
   );
 }
@@ -289,6 +307,8 @@ export function DamageAdjuster({
   const resolved = resolveEffectiveness(ui.type, sheet, ui.effectiveness, magical);
   const autoReason = autoResistReason(sheet, ui.type, magical);
   const preview = modifyDamage(raw, resolved);
+  const landing = previewHit(sheet, preview, gary.hpMax, zeroCrit);
+  const canTakeDamage = preview > 0 && !diedOf(sheet);
   const intent: HpIntent = ui.intent === "heal" ? "heal" : "hit";
 
   function setAmount(next: string) {
@@ -324,18 +344,16 @@ export function DamageAdjuster({
   }
 
   function takeDamage() {
+    if (!canTakeDamage) return;
     const finalDamage = preview;
     const before = { hp: sheet.hp, tempHp: sheet.tempHp };
-    const after = previewHit(sheet, finalDamage, gary.hpMax, zeroCrit);
+    const after = landing;
     const { massive, failuresAdded } = after;
     setSheet((s) => commitHit(s, after));
 
     let title = "Damage applied";
     let tone: "info" | "warning" = "info";
-    if (resolved === "immune") {
-      title = "Immune — no damage";
-      tone = "warning";
-    } else if (resolved === "resistant") {
+    if (resolved === "resistant") {
       title = "Resistant — half damage";
       tone = "info";
     } else if (resolved === "vulnerable") {
@@ -377,7 +395,7 @@ export function DamageAdjuster({
       tone = "warning";
     }
 
-    if (after.hp === 0) setUi((u) => ({ ...u, intent: "heal" }));
+    if (after.hp === 0) setUi((u) => ({ ...u, intent: "heal", amount: "0" }));
     setOutcome({ tone, title, detail: bits.join(" · ") });
   }
 
@@ -388,7 +406,7 @@ export function DamageAdjuster({
         title: "Healing doesn’t restore the dead",
         detail:
           diedOf(sheet) === "exhaustion"
-            ? "Exhaustion 6 is death. Lower it on Conds if the DM revives him."
+            ? "Exhaustion 6 is death. Lower it on Status if the DM revives him."
             : "Three death saves failed. Brought back is for a spell that restores life.",
       });
       return;
@@ -414,18 +432,29 @@ export function DamageAdjuster({
   const effHint =
     ui.effectiveness === "auto"
       ? autoReason
-        ? `${autoReason} → resistant`
+        ? `${autoReason} halves damage`
         : "Normal"
       : ui.effectiveness;
   const healedHp = clamp(sheet.hp + raw, 0, gary.hpMax);
 
   function setIntent(next: HpIntent) {
-    setUi((u) => ({ ...u, intent: next }));
+    if (next === intent) return;
+    setUi((u) => ({ ...u, intent: next, amount: "0" }));
     setOutcome(null);
   }
 
   return (
-    <Stack gap={14}>
+    <Stack gap={10}>
+      {(sheet.hp <= 0 || sheet.deathFailures >= 3) && diedOf(sheet) !== "exhaustion" ? (
+        <DeathSaves
+          sheet={sheet}
+          setSheet={setSheet}
+          amount={intent === "heal" ? raw : 0}
+          hpMax={gary.hpMax}
+          onNote={setOutcome}
+          outcome={outcome}
+        />
+      ) : null}
       <Segmented
         label="Hit points"
         columns={2}
@@ -437,31 +466,31 @@ export function DamageAdjuster({
         ]}
       />
 
-      <Text tone="secondary">
-        {intent === "hit"
-          ? "Type the total, pick the type, then Take damage. Enter applies."
-          : "Type the hit points coming back, then Heal. Enter applies. Temporary hit points are separate."}
-      </Text>
-
-      <div className={cx("grid grid-cols-1 gap-3", intent === "hit" && "sm:grid-cols-2")}>
+      <div
+        className={cx(
+          "grid gap-2",
+          intent === "hit" ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-1",
+        )}
+      >
         <label className="flex flex-col gap-1.5">
           <FieldLabel icon={Hash}>Amount</FieldLabel>
           <input
-            className={cx(fieldClass, "py-2.5 text-2xl font-semibold tabular-nums")}
+            className={cx(fieldClass, "h-12 text-lg! font-semibold tabular-nums")}
             inputMode="numeric"
             pattern="[0-9]*"
             value={ui.amount}
             onChange={(e) => setAmount(e.target.value)}
             onKeyDown={onAmountKeyDown}
             aria-label={intent === "hit" ? "Damage amount" : "Healing amount"}
-            autoFocus
+            onFocus={(event) => event.target.select()}
           />
         </label>
         {intent === "hit" ? (
           <label className="flex flex-col gap-1.5">
             <FieldLabel icon={Flame}>Type</FieldLabel>
             <Select
-              className="min-h-[3.25rem] capitalize"
+              aria-label="Damage type"
+              className="h-12 pl-2! pr-6! capitalize"
               value={ui.type}
               onChange={(e) =>
                 setUi((u) => ({ ...u, type: e.target.value as DamageType }))
@@ -479,61 +508,77 @@ export function DamageAdjuster({
 
       {intent === "hit" ? (
         <>
-          <button
-            type="button"
-            aria-pressed={magical}
-            disabled={!physical}
-            onClick={() => setUi((u) => ({ ...u, magical: !u.magical }))}
-            className={cx(
-              "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-              magical
-                ? "border-gold/70 bg-gold/10 text-gold-soft"
-                : "border-line bg-well/60 text-ink hover:border-gold/50",
-            )}
-          >
-            {magical ? (
-              <CircleCheck className="size-4 shrink-0" aria-hidden />
-            ) : (
-              <Circle className="size-4 shrink-0 text-faint" aria-hidden />
-            )}
-            <WandSparkles
-              className={cx("size-4 shrink-0", magical ? "text-gold" : "text-gold/70")}
-              aria-hidden
-            />
-            <span className="flex-1 text-sm font-medium">Magical</span>
-            <span className="text-xs text-faint">
-              {physical ? "noted on the hit" : "B/P/S only"}
-            </span>
-          </button>
-
-          <div className="flex flex-col gap-1.5">
-            <FieldLabel icon={ShieldHalf}>How this hit lands</FieldLabel>
-            <div
-              className="grid grid-cols-5 gap-1"
-              role="group"
-              aria-label="How this hit lands"
-            >
-              {HIT_MODES.map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  aria-pressed={ui.effectiveness === mode.id}
-                  className={cx(
-                    "min-h-10 cursor-pointer rounded-lg border text-xs font-semibold",
-                    ui.effectiveness === mode.id
-                      ? "border-gold/70 bg-gold/15 text-gold-soft"
-                      : "border-line bg-well/70 text-muted hover:border-gold/40 hover:text-ink",
-                  )}
-                  onClick={() => setUi((u) => ({ ...u, effectiveness: mode.id }))}
+          <details className="group rounded-lg border border-line bg-well/40">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-1 px-3 py-2 text-sm font-medium text-ink">
+              <span>
+                {ui.effectiveness === "auto" ? "Auto" : "Override"} · {effHint}
+                {magical ? " · magical" : ""}
+              </span>
+              <ChevronDown
+                className="size-4 shrink-0 text-gold group-open:rotate-180"
+                aria-hidden
+              />
+            </summary>
+            <div className="flex flex-col gap-2 p-2">
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel icon={ShieldHalf}>How this hit lands</FieldLabel>
+                <div
+                  className="grid grid-cols-5 gap-1"
+                  role="group"
+                  aria-label="How this hit lands"
                 >
-                  {mode.label}
-                </button>
-              ))}
+                  {HIT_MODES.map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      aria-pressed={ui.effectiveness === mode.id}
+                      className={cx(
+                        "min-h-11 cursor-pointer rounded-lg border text-[0.8rem] font-semibold",
+                        ui.effectiveness === mode.id
+                          ? "border-gold/70 bg-gold/15 text-gold-soft"
+                          : "border-line bg-well/70 text-muted hover:border-gold/40 hover:text-ink",
+                      )}
+                      onClick={() => setUi((u) => ({ ...u, effectiveness: mode.id }))}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="min-h-10 text-[0.8125rem] leading-5 text-faint">
+                  {HIT_MODES.find((mode) => mode.id === ui.effectiveness)?.hint}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-pressed={magical}
+                disabled={!physical}
+                onClick={() => setUi((u) => ({ ...u, magical: !u.magical }))}
+                className={cx(
+                  "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                  magical
+                    ? "border-gold/70 bg-gold/10 text-gold-soft"
+                    : "border-line bg-well/60 text-ink hover:border-gold/50",
+                )}
+              >
+                {magical ? (
+                  <CircleCheck className="size-4 shrink-0" aria-hidden />
+                ) : (
+                  <Circle className="size-4 shrink-0 text-faint" aria-hidden />
+                )}
+                <WandSparkles
+                  className={cx(
+                    "size-4 shrink-0",
+                    magical ? "text-gold" : "text-gold/70",
+                  )}
+                  aria-hidden
+                />
+                <span className="flex-1 text-sm font-medium">Magical</span>
+                <span className="text-xs text-faint">
+                  {physical ? "noted on the hit" : "B/P/S only"}
+                </span>
+              </button>
             </div>
-            <p className="min-h-10 text-xs leading-5 text-faint">
-              {HIT_MODES.find((mode) => mode.id === ui.effectiveness)?.hint}
-            </p>
-          </div>
+          </details>
           {sheet.hp <= 0 && sheet.deathFailures < 3 ? (
             <button
               type="button"
@@ -556,15 +601,6 @@ export function DamageAdjuster({
         </>
       ) : (
         <>
-          {sheet.hp <= 0 || sheet.deathFailures >= 3 ? (
-            <DeathSaves
-              sheet={sheet}
-              setSheet={setSheet}
-              amount={raw}
-              hpMax={gary.hpMax}
-              onNote={setOutcome}
-            />
-          ) : null}
           <div className="flex flex-col gap-2 rounded-lg border border-line bg-well/40 p-3">
             <div className="flex h-7 items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm text-muted">
@@ -577,7 +613,6 @@ export function DamageAdjuster({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button
-                size="sm"
                 variant="secondary"
                 icon={ShieldPlus}
                 disabled={raw <= 0}
@@ -594,7 +629,6 @@ export function DamageAdjuster({
                 Add amount
               </Button>
               <Button
-                size="sm"
                 variant="ghost"
                 icon={ShieldOff}
                 disabled={sheet.tempHp <= 0}
@@ -615,33 +649,58 @@ export function DamageAdjuster({
         </>
       )}
 
-      <div className="flex min-h-14 items-center gap-2 rounded-lg border border-line bg-well/60 px-3 py-2 text-sm text-muted tabular-nums">
-        <Calculator className="size-4 shrink-0 text-gold/80" aria-hidden />
-        <span>
-          {intent === "hit" ? (
-            <>
-              {raw} → <strong className="text-ink">{preview}</strong> {typeLabel} (
-              {effHint}){sheet.tempHp > 0 ? ` · temp ${sheet.tempHp} first` : ""}
-            </>
-          ) : (
-            <>
-              HP {sheet.hp} → <strong className="text-ink">{healedHp}</strong>
-              {healedHp === sheet.hp && raw > 0 ? " · already full" : ""}
-            </>
-          )}
-        </span>
+      <div
+        className="flex h-[4.5rem] items-center gap-2 rounded-lg border border-line bg-well/60 px-3 text-sm text-muted tabular-nums"
+        aria-live="polite"
+      >
+        <Calculator className="size-4 shrink-0 text-gold" aria-hidden />
+        {intent === "hit" ? (
+          <div>
+            <div>
+              {raw} {typeLabel}{" "}
+              {resolved === "resistant"
+                ? "÷ 2"
+                : resolved === "vulnerable"
+                  ? "× 2"
+                  : resolved === "immune"
+                    ? "× 0"
+                    : ""}{" "}
+              = <strong className="text-ink">{preview}</strong>
+            </div>
+            <div>
+              Temp HP {sheet.tempHp} → {landing.tempHp}
+            </div>
+            <div className="font-semibold text-ink">
+              HP {sheet.hp} → {landing.hp}
+              {landing.massive
+                ? " · lethal"
+                : landing.failuresAdded
+                  ? ` · +${landing.failuresAdded} failed`
+                  : ""}
+            </div>
+          </div>
+        ) : (
+          <span>
+            HP {sheet.hp} → <strong className="text-ink">{healedHp}</strong>
+            {healedHp === sheet.hp && raw > 0 ? " · already full" : ""}
+          </span>
+        )}
       </div>
-
       {intent === "hit" ? (
-        <Button variant="danger" icon={HeartCrack} onClick={takeDamage}>
-          Take damage
+        <Button
+          variant="danger"
+          icon={HeartCrack}
+          disabled={!canTakeDamage}
+          onClick={takeDamage}
+        >
+          Take {preview} damage
         </Button>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant="secondary"
             icon={HeartPulse}
-            disabled={diedOf(sheet) != null}
+            disabled={diedOf(sheet) != null || !raw || sheet.hp >= gary.hpMax}
             onClick={heal}
           >
             Heal
@@ -649,6 +708,7 @@ export function DamageAdjuster({
           <Button
             variant="secondary"
             icon={Heart}
+            disabled={diedOf(sheet) != null || sheet.hp >= gary.hpMax}
             onClick={() => {
               if (diedOf(sheet)) {
                 setOutcome({

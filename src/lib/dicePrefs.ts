@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { storeGet, storeSet } from "./kv";
 
-/** Shortest time the dice linger after they land. Stay waits for a tap instead. */
+/** Shortest time the dice linger after they land. Stay waits for dismissal or the next throw. */
 export const DICE_HOLD_MIN = 3;
 /** Long enough to read a result; Stay covers anything past this. */
 export const DICE_HOLD_MAX = 600;

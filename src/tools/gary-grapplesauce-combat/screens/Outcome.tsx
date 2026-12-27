@@ -22,9 +22,9 @@ function Rider({
         variant="secondary"
         disabled={disabled}
         onClick={onClick}
-        className="min-w-0 flex-1 px-2"
+        className="min-w-0 flex-1 px-1! text-sm!"
       >
-        <span className="truncate">{children}</span>
+        <span>{children}</span>
       </Button>
       <Explain label={label} text={text} size="md" iconOnly />
     </div>
@@ -102,7 +102,7 @@ export function HitFollowup({
           Miss
         </Button>
       </div>
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-1 gap-1.5 min-[460px]:grid-cols-2">
         <Rider
           label="Hard Knocks"
           text={ON_HIT_RULES.knocks}
@@ -152,7 +152,9 @@ export function HitFollowup({
           {shoved ? "Shoved" : "Shove"}
         </Rider>
       </div>
-      <p className="m-0 min-h-10 text-[0.75rem] leading-snug text-faint">{note}</p>
+      <p className="m-0 h-16 overflow-y-auto text-[0.8125rem] leading-snug text-faint">
+        {note}
+      </p>
     </div>
   );
 }

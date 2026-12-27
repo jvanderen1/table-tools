@@ -1,5 +1,6 @@
 import {
-  useEffect,
+  useLayoutEffect,
+  useRef,
   type ButtonHTMLAttributes,
   type CSSProperties,
   type ReactNode,
@@ -344,36 +345,32 @@ export function Drawer({
   icon?: LucideIcon;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, [open, onClose]);
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [open]);
 
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <button
-        type="button"
-        aria-label="Close panel"
-        className="absolute inset-0 animate-fade-in cursor-default bg-void/70 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="relative flex h-full w-full max-w-md animate-drawer-in flex-col border-l border-gold/25 bg-surface shadow-2xl"
-      >
+    <dialog
+      ref={ref}
+      aria-label={title}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-ink backdrop:bg-void/70 backdrop:backdrop-blur-[2px]"
+      onCancel={(event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="ml-auto flex h-full w-full max-w-md animate-drawer-in flex-col border-l border-gold/25 bg-surface shadow-2xl">
         <header className="flex items-center gap-2 border-b border-line bg-well/60 px-4 py-3">
           {Icon ? <Icon className="size-5 text-gold" aria-hidden /> : null}
           <h2 className="flex-1 text-base font-semibold tracking-[0.08em] text-gold-soft">
@@ -382,15 +379,17 @@ export function Drawer({
           <button
             type="button"
             aria-label="Close"
-            className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+            className="grid size-11 cursor-pointer place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
             onClick={onClose}
           >
             <X className="size-5" aria-hidden />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto px-4 py-4">{children}</div>
-      </aside>
-    </div>,
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {children}
+        </div>
+      </div>
+    </dialog>,
     document.body,
   );
 }

@@ -1,65 +1,56 @@
-import { ChevronsDown, ChevronsUp, Minus } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cx } from "../../../lib/cx";
-import { useRollLog } from "../rules/rollLog";
+import { useRollLog, type RollEdge } from "../rules/rollLog";
+import type { RollEffect } from "../rules/conditions";
+import { modeNote, shownMode } from "../rules/advantage";
 
-const EDGE_OPTIONS = [
-  { id: "disadvantage", label: "Disadvantage", icon: ChevronsDown },
-  { id: "normal", label: "Straight", icon: Minus },
-  { id: "advantage", label: "Advantage", icon: ChevronsUp },
-] as const;
+const names = {
+  normal: "Straight",
+  advantage: "Advantage",
+  disadvantage: "Disadvantage",
+};
 
-/** Three-way switch for one d20. Each control keeps its own setting. */
+/** Show the effective mode. A manual source can cancel an automatic one. */
 export function EdgeSwitch({
   id,
   label,
-  compact = false,
+  effect,
 }: {
   id: string;
   label: string;
-  compact?: boolean;
+  effect?: RollEffect;
 }) {
   const { edgeFor, setEdge } = useRollLog();
-  const edge = edgeFor(id);
+  const manual = edgeFor(id);
+  const mode = effect ? shownMode(effect, manual) : manual;
+  const reason = effect ? modeNote(effect, manual) : "";
+  const natural = effect ? shownMode(effect, "normal") : "normal";
   return (
-    <div
-      role="group"
-      aria-label={label}
+    <label
       className={cx(
-        "inline-flex shrink-0 rounded-md bg-void/45",
-        compact ? "h-6" : "h-7",
+        "relative flex h-11 w-[7.75rem] shrink-0 cursor-pointer items-center justify-between gap-0.5 rounded-md bg-void/60 px-1.5 text-[0.8125rem] font-medium",
+        mode === "advantage"
+          ? "text-verdant"
+          : mode === "disadvantage"
+            ? "text-crimson-soft"
+            : "text-ink",
+        manual !== "normal" && "ring-1 ring-inset ring-gold/70",
+        "focus-within:outline-2 focus-within:outline-gold",
       )}
+      title={reason || undefined}
     >
-      {EDGE_OPTIONS.map((option, index) => {
-        const selected = edge === option.id;
-        const Icon = option.icon;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={selected}
-            aria-label={option.label}
-            title={option.label}
-            className={cx(
-              "group relative grid place-items-center",
-              compact ? "w-6" : "w-7",
-              index === 0 && "rounded-l-md",
-              index === EDGE_OPTIONS.length - 1 && "rounded-r-md",
-              selected && option.id === "advantage" && "bg-verdant/30 text-verdant",
-              selected &&
-                option.id === "disadvantage" &&
-                "bg-crimson/40 text-crimson-soft",
-              selected && option.id === "normal" && "bg-surface text-ink",
-              !selected && "text-faint hover:text-ink",
-            )}
-            onClick={() => setEdge(id, option.id)}
-          >
-            <Icon className={compact ? "size-3" : "size-3.5"} aria-hidden />
-            <span className="pointer-events-none absolute bottom-[calc(100%+4px)] left-1/2 z-20 hidden -translate-x-1/2 rounded bg-surface px-1.5 py-0.5 text-[0.65rem] font-medium whitespace-nowrap text-ink shadow group-hover:block group-focus-visible:block">
-              {option.label}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+      <span aria-hidden>{names[mode]}</span>
+      <ChevronDown className="size-4 shrink-0" aria-hidden />
+      <select
+        className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"
+        aria-label={`${label} mode, ${names[mode]}${reason ? ". " + reason : ""}`}
+        value={manual}
+        onChange={(event) => setEdge(id, event.target.value as RollEdge)}
+      >
+        <option value="normal">{names[natural]} (automatic)</option>
+        <option value="advantage">Add advantage</option>
+        <option value="disadvantage">Add disadvantage</option>
+      </select>
+    </label>
   );
 }

@@ -8,7 +8,7 @@
   --color-line: #2e3a49;
   --color-ink: #e7e2d6;
   --color-muted: #a3abb5;
-  --color-faint: #6f7a87;
+  --color-faint: #98a4b2;
   --color-gold: #c5a059;
   --color-gold-soft: #dcc08a;
   --color-gold-deep: #8a6d33;
@@ -107,5 +107,36 @@
 
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-gold;
+  }
+}
+
+:root {
+  --toolbar-height: calc(3.75rem + env(safe-area-inset-bottom));
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+body:has([data-combat-toolbar]) #root {
+  min-height: 0;
+  height: calc(100dvh - var(--toolbar-height));
+  overflow-y: auto;
+  scroll-padding-top: 4rem;
+}
+body:has(dialog[open]) #root {
+  overflow: hidden;
+}
+
+/* Keep the three core stats above the mode tabs. The status line scrolls away. */
+@media (max-width: 63.999rem) and (min-height: 35rem) {
+  .mobile-stats {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+  }
+  .combat-nav {
+    top: 4.3rem;
+  }
+  body:has([data-combat-toolbar]) #root {
+    scroll-padding-top: 8.75rem;
   }
 }

@@ -7,7 +7,6 @@ import {
   diedOf,
   effectsFor,
   normalizeSheet,
-  revertSnap,
   wake,
   type Sheet,
 } from "./sheet";
@@ -63,28 +62,13 @@ describe("sheet", () => {
     );
   });
 
-  it("puts back only the fields one play tap changed", () => {
-    const before = { ...DEFAULT_SHEET, hp: 100, moxie: 5, digDeep: true };
-    const after = { ...DEFAULT_SHEET, hp: 90, moxie: 4, digDeep: false };
-    const current = { ...after, hp: 80, tempHp: 12 };
-    const reverted = revertSnap(current, { id: "play", before, after });
-    expect(reverted.hp).toBe(90);
-    expect(reverted.moxie).toBe(5);
-    expect(reverted.digDeep).toBe(true);
-    expect(reverted.tempHp).toBe(12);
-  });
-
-  it("leaves a condition alone once a later tap already changed it", () => {
-    const after = {
-      ...DEFAULT_SHEET,
-      conditions: { ...DEFAULT_SHEET.conditions, poisoned: true },
-    };
-    const reverted = revertSnap(DEFAULT_SHEET, {
-      id: "cond",
-      before: DEFAULT_SHEET,
-      after,
+  it("bounds invalid saved resources and tracks manual turn changes", () => {
+    expect(normalizeSheet({ ...DEFAULT_SHEET, moxie: 6, tempHp: -1 })).toMatchObject({
+      moxie: 5,
+      tempHp: 0,
     });
-    expect(reverted.conditions.poisoned).toBe(false);
+    const after = { ...DEFAULT_SHEET, turn: { ...DEFAULT_SHEET.turn, action: true } };
+    expect(describeSheetChange(DEFAULT_SHEET, after)?.label).toBe("Action used");
   });
 
   it("clears death saves only when healing raises him off 0", () => {

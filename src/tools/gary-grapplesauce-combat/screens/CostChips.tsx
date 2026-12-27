@@ -8,7 +8,7 @@ export function CostChips({ labels }: { labels: Array<string | CostChip> }) {
       : item,
   );
   return (
-    <span className="flex shrink-0 flex-nowrap items-center gap-1">
+    <span className="flex min-w-0 flex-wrap items-center gap-1">
       {chips.map((chip) => (
         <Chip key={chip.label} tone={chip.tone as ChipTone}>
           {chip.label}

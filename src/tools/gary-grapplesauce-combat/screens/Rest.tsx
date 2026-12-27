@@ -249,6 +249,9 @@ export function RestPanel({
             setSheet((s) => ({
               ...normalizeSheet(s),
               moxie: MOXIE_MAX,
+              turn: DEFAULT_SHEET.turn,
+              swings: [],
+              crit: false,
               bloodiedUnbowed: true,
               swagger: true,
               guardedMind: true,
@@ -267,6 +270,7 @@ export function RestPanel({
           onClick={() =>
             setSheet((s) => ({
               ...DEFAULT_SHEET,
+              hp: gary.hpMax,
               exhaustion: Math.max(0, (normalizeSheet(s).exhaustion || 0) - 1),
             }))
           }
@@ -294,7 +298,7 @@ export function RestPanel({
         {armReset
           ? "Tap Reset sheet again. Full HP, Moxie, uses, no conditions, no exhaustion, and death saves cleared. Gear and biography stay. Undo can take it back."
           : diedOf(sheet) === "saves"
-            ? "Gary is dead from three failed death saves. Brought back is on Heal. Reset sheet restores the fresh sheet."
+            ? "Gary is dead from three failed death saves. Brought back is on the HP tab. Reset sheet restores the fresh sheet."
             : sheet.exhaustion >= EXHAUSTION_DEATH
               ? "Gary is dead at Exhaustion 6 — no long rest. Reset sheet restores the fresh sheet, including Exhaustion 0."
               : "Spend hit dice during a short rest, then tap Short rest. Short restores Moxie, Bloodied, Swagger, and Guarded Mind. Long restores HP, hit dice, and uses, clears conditions, and reduces Exhaustion by 1. Reset sheet puts everything back to the start."}

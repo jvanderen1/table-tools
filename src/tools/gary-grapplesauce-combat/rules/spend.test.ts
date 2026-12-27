@@ -101,8 +101,15 @@ describe("using a move from the list", () => {
     );
   });
 
+  it.each(["attack", "dodge", "help"])(
+    "tracks the action cost of %s with no Moxie cost",
+    (id) => {
+      expect(blockReason(action(id), ready, open)).toBeNull();
+    },
+  );
+
   it("leaves reminder moves alone", () => {
-    expect(blockReason(action("dodge"), ready, open)).toBe(
+    expect(blockReason(action("stop-and-drop"), ready, open)).toBe(
       "Nothing on the sheet changes.",
     );
   });

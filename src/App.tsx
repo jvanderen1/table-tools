@@ -1,12 +1,19 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { DatabaseBackup, Dices, SlidersHorizontal, TriangleAlert } from "lucide-react";
-import { Link, Navigate, Route, Routes, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  Ellipsis,
+  DatabaseBackup,
+  Dices,
+  SlidersHorizontal,
+  TriangleAlert,
+} from "lucide-react";
+import { Link, Navigate, Route, Routes, useParams, useMatch } from "react-router-dom";
 import { BackupDrawer } from "./BackupDrawer";
 import { SettingsDrawer } from "./SettingsDrawer";
 import { UpdatePrompt } from "./UpdatePrompt";
 import { loadStore, saveFailed, subscribeSaves } from "./lib/kv";
 import { getTool, tools } from "./tools/registry";
-import { BackLink, Button, Stack, Text, ToolCard } from "./ui";
+import { BackLink, Button, Drawer, Stack, Text, ToolCard } from "./ui";
 
 function Home() {
   return (
@@ -39,7 +46,9 @@ function ToolPage() {
   const { Component, meta } = tool;
   return (
     <Stack gap={16}>
-      <BackLink to="/">All tools</BackLink>
+      <div className="hidden lg:block">
+        <BackLink to="/">All tools</BackLink>
+      </div>
       <Component key={meta.id} />
     </Stack>
   );
@@ -65,6 +74,9 @@ function SaveBanner({ onBackup }: { onBackup: () => void }) {
 }
 
 export default function App() {
+  const match = useMatch("/tools/:toolId");
+  const meta = getTool(match?.params.toolId ?? "")?.meta;
+  const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -73,9 +85,60 @@ export default function App() {
   }, []);
   if (!ready) return null;
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-5 pb-28">
+    <div className="mx-auto max-w-5xl px-3 pb-6 sm:px-4 lg:pt-5">
       <SaveBanner onBackup={() => setBackupOpen(true)} />
-      <header className="mb-5 flex items-center justify-between gap-3 border-b border-line/70 pb-3">
+      <header className="mb-2 grid h-12 grid-cols-[44px_1fr_44px] items-center lg:hidden">
+        <Link
+          to="/"
+          aria-label="All tools"
+          className="grid size-11 place-items-center text-gold"
+        >
+          {meta ? (
+            <ArrowLeft className="size-5" aria-hidden />
+          ) : (
+            <Dices className="size-5" aria-hidden />
+          )}
+        </Link>
+        {meta ? (
+          <h1 className="text-center text-[clamp(0.9rem,4.8vw,1.15rem)] font-semibold text-gold-soft">
+            {meta.shortTitle ?? meta.title}
+          </h1>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Settings and backup"
+          className="grid size-11 place-items-center rounded-lg text-ink hover:bg-raised"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Ellipsis className="size-6" aria-hidden />
+        </button>
+      </header>
+      <Drawer open={menuOpen} title="Table Tools" onClose={() => setMenuOpen(false)}>
+        <Stack>
+          <Button
+            icon={SlidersHorizontal}
+            onClick={() => {
+              setMenuOpen(false);
+              setSettingsOpen(true);
+            }}
+          >
+            Settings
+          </Button>
+          <Button
+            icon={DatabaseBackup}
+            onClick={() => {
+              setMenuOpen(false);
+              setBackupOpen(true);
+            }}
+          >
+            Backup
+          </Button>
+        </Stack>
+      </Drawer>
+      <header className="mb-5 hidden lg:flex items-center justify-between gap-3 border-b border-line/70 pb-3">
         <Link
           to="/"
           className="inline-flex items-center gap-2 text-ink no-underline hover:no-underline"
@@ -86,9 +149,6 @@ export default function App() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <Text tone="tertiary">
-            {tools.length} {tools.length === 1 ? "tool" : "tools"}
-          </Text>
           <Button
             size="sm"
             variant="secondary"

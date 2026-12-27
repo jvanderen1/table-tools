@@ -16,6 +16,11 @@ export type TurnTrack = {
   reaction: boolean;
   hardKnocks: HardKnocks | null;
   push: boolean;
+  /** Which paid moves may still roll without spending again. */
+  moves: Partial<Record<Economy, string>>;
+  haymaker: boolean;
+  /** Roll id of the check waiting for a Swagger decision. */
+  swagger: string | null;
 };
 
 export const FRESH_TURN: TurnTrack = {
@@ -24,6 +29,9 @@ export const FRESH_TURN: TurnTrack = {
   reaction: false,
   hardKnocks: null,
   push: false,
+  moves: {},
+  haymaker: false,
+  swagger: null,
 };
 
 const KNOCKS = new Set<HardKnocks>(["damage", "endanger", "provoke"]);
@@ -37,6 +45,13 @@ export function normalizeTurn(raw: unknown): TurnTrack {
     reaction: row.reaction === true,
     hardKnocks: row.hardKnocks && KNOCKS.has(row.hardKnocks) ? row.hardKnocks : null,
     push: row.push === true,
+    moves: Object.fromEntries(
+      (["action", "bonus", "reaction"] as const)
+        .filter((part) => row[part] && typeof row.moves?.[part] === "string")
+        .map((part) => [part, row.moves![part]]),
+    ),
+    haymaker: row.haymaker === true,
+    swagger: typeof row.swagger === "string" ? row.swagger : null,
   };
 }
 
@@ -52,6 +67,7 @@ export type Swing = {
   id: string;
   part: Economy | null;
   choiceId: string;
+  call?: "hit" | "miss";
   /** This is the roll that spent the Action, Bonus, or Reaction. */
   spends: boolean;
 };
@@ -76,6 +92,7 @@ export function normalizeSwings(raw: unknown): Swing[] {
       id: row.id,
       part,
       choiceId: row.choiceId,
+      ...(row.call === "hit" || row.call === "miss" ? { call: row.call } : {}),
       spends: row.spends === true,
     });
   }
@@ -95,9 +112,7 @@ export function economyLabel(part: Economy): string {
 export type TurnApi = {
   turn: TurnTrack;
   setTurn: (next: TurnTrack | ((prev: TurnTrack) => TurnTrack)) => void;
-  mark: (part: Economy) => void;
   toggle: (part: Economy) => void;
-  reset: () => void;
 };
 
 export const TurnContext = createContext<TurnApi | null>(null);

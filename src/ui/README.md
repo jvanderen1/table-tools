@@ -38,7 +38,7 @@ Cinzel (`font-display`) is for the page title and card headers. Inter is for eve
 | `Button`                         | An action. `primary` is the one next step, `secondary` is the rest, `danger` destroys |
 | `IconButton`                     | One icon, no word (stepper, close-sized action)                                       |
 | `ToggleButton`                   | On/off. Layout classes are yours; the gold selected state is not                      |
-| `Segmented`                      | A few mutually exclusive modes (Damage/Heal, Play/Hit/Roll)                           |
+| `Segmented`                      | A few mutually exclusive modes (Damage/Heal, Play/HP/Roll)                            |
 | `Choice`                         | A row in a list. `quiet` inside a scroller                                            |
 | `Chip`                           | A dense cost or count. `Pill` is the larger status word                               |
 | `Eyebrow`                        | The label above a field or a status group                                             |

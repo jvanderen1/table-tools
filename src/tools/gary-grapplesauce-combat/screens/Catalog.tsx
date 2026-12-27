@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { BookOpen, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, Plus, Trash2 } from "lucide-react";
 import {
   ACTION_PARTS,
   ACTIONS,
@@ -12,24 +12,8 @@ import {
 import { PLAYBOOKS, type CustomPlaybook, type PlaybookWhen } from "../rules/playbooks";
 import { CostChips } from "./CostChips";
 import { actionChips, type UsageSheet } from "../rules/cost";
-import { blockReason, toSpendTarget, type SpendFields } from "../rules/spend";
-import { useRollLog } from "../rules/rollLog";
-import { economyKey, economyLabel, useTurn } from "../rules/turn";
-import {
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  Choice,
-  Drawer,
-  Eyebrow,
-  Reserved,
-  Segmented,
-  Stack,
-  Text,
-  fieldClass,
-} from "../../../ui";
-import { Explain, RuleChips } from "./Tip";
+import { Button, Drawer, Eyebrow, Stack, Text, fieldClass } from "../../../ui";
+import { Explain } from "./Tip";
 
 function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -52,213 +36,62 @@ const BROWSER_PARTS: { id: ActionPart; label: string }[] = [
 export function ActionBrowser({
   customActions,
   sheet,
-  cantAct,
-  bloodied,
-  note,
-  rollHold,
-  canUndo,
-  follow,
-  onUse,
-  onUndo,
-  onHit,
-  onMiss,
-  onSwaggerFailed,
-  onSwaggerKept,
-  rolls,
+  onPick,
+  onEdit,
 }: {
   customActions: CustomAction[];
-  sheet?: UsageSheet & Pick<SpendFields, "exhaustion">;
-  cantAct: boolean;
-  bloodied: boolean;
-  note: string | null;
-  /** When set, the note names a die that is still on screen. */
-  rollHold: { id: string; hold: string } | null;
-  canUndo: boolean;
-  /** A Haymaker or Swagger spend is waiting for the second tap. */
-  follow: "haymaker" | "swagger" | null;
-  onUse: (action: GameAction | CustomAction) => void;
-  onUndo: () => void;
-  onHit: () => void;
-  onMiss: () => void;
-  onSwaggerFailed: () => void;
-  onSwaggerKept: () => void;
-  rolls?: (action: GameAction | CustomAction) => ReactNode;
+  sheet: UsageSheet;
+  onPick: (action: GameAction | CustomAction) => void;
+  onEdit: () => void;
 }) {
-  const [part, setPart] = useState<ActionPart>("action");
-  const [picked, setPicked] = useState<string | null>(null);
-  const items = [...ACTIONS, ...customActions].filter((action) => action.part === part);
-  const current = items.find((action) => action.id === picked) ?? null;
-  const pendingSame =
-    (follow === "haymaker" && current?.id === "haymaker") ||
-    (follow === "swagger" && current?.id === "swagger");
-  const { turn } = useTurn();
-  const economy = current ? economyKey(current.part) : null;
-  const economyBlock =
-    economy && turn[economy] ? `${economyLabel(economy)} already used this turn.` : null;
-  const blocked =
-    current && sheet
-      ? pendingSame
-        ? follow === "haymaker"
-          ? "Say whether it hit."
-          : "Say whether the check still failed."
-        : (economyBlock ??
-          blockReason(toSpendTarget(current), readyFlags(sheet), { cantAct, bloodied }))
-      : null;
-  const { pendingId } = useRollLog();
-  const shown =
-    follow && note
-      ? note
-      : (blocked ?? note ?? "Tap a move, then Use. Undo puts the last one back.");
-  const holding = rollHold != null && rollHold.id === pendingId && shown === note;
-  const followMode =
-    follow ??
-    (current?.id === "haymaker" || current?.id === "swagger" ? current.id : null);
-
-  return (
-    <Card>
-      <CardHeader icon={BookOpen}>What you can do</CardHeader>
-      <CardBody>
-        <Stack gap={10}>
-          <Segmented
-            label="Action type"
-            columns={4}
-            value={part}
-            onChange={(id) => {
-              setPart(id);
-              setPicked(null);
-            }}
-            options={BROWSER_PARTS}
-          />
-          <ul className="m-0 flex h-52 list-none flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-well/30 p-1">
-            {items.map((action) => {
-              const on = current?.id === action.id;
-              const bits = ruleBits(action);
-              return (
-                <li key={action.id} className="flex items-center gap-1">
-                  <Choice
-                    quiet
-                    selected={on}
-                    className="min-w-0 flex-1 px-2"
-                    onClick={() => setPicked(action.id)}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{action.name}</span>
-                    <CostChips labels={actionChips(action, sheet)} />
-                  </Choice>
-                  <Explain
-                    label={action.name}
-                    text={bits.map((bit) => `${bit.label}. ${bit.text}`).join("\n")}
-                    iconOnly
-                  />
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex max-h-16 min-h-11 items-center overflow-y-auto rounded-lg border border-dashed border-line px-2 py-1.5">
-            {current ? (
-              <RuleChips bits={ruleBits(current)} />
-            ) : (
-              <span className="px-1 text-sm text-faint">
-                Tap a move. The names open the rules.
-              </span>
-            )}
-          </div>
-          <Reserved
-            active={(follow != null && note != null) || holding}
-            live
-            busy={holding}
-          >
-            {holding && rollHold ? (
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <LoaderCircle
-                  className="size-3.5 shrink-0 animate-spin"
-                  aria-label="Dice still rolling"
-                />
-                <span className="min-w-0">{rollHold.hold}</span>
-              </span>
-            ) : (
-              shown
-            )}
-          </Reserved>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="primary"
-              className="w-full"
-              disabled={!current || blocked != null}
-              aria-label={current ? `Use ${current.name}` : "Use"}
-              onClick={() => {
-                if (current) onUse(current);
-              }}
-            >
-              Use
-            </Button>
-            <Button
-              variant="secondary"
-              className="w-full"
-              disabled={!canUndo}
-              aria-label="Undo last use"
-              onClick={onUndo}
-            >
-              Undo
-            </Button>
-          </div>
-          {followMode === "haymaker" ? (
-            <div className="grid min-h-11 grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                disabled={follow !== "haymaker"}
-                onClick={onHit}
-              >
-                Hit
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={follow !== "haymaker"}
-                onClick={onMiss}
-              >
-                Miss
-              </Button>
-            </div>
-          ) : followMode === "swagger" ? (
-            <div className="grid min-h-11 grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                disabled={follow !== "swagger"}
-                onClick={onSwaggerFailed}
-              >
-                Still failed
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={follow !== "swagger"}
-                onClick={onSwaggerKept}
-              >
-                Succeeded
-              </Button>
-            </div>
-          ) : (
-            <div className="flex min-h-11 items-center rounded-lg border border-dashed border-line px-3 text-sm text-faint">
-              Follow-up, when a move needs one.
-            </div>
-          )}
-          {current && rolls ? rolls(current) : null}
-        </Stack>
-      </CardBody>
-    </Card>
+  const [search, setSearch] = useState("");
+  const items = [...ACTIONS, ...customActions].filter((action) =>
+    action.name.toLowerCase().includes(search.toLowerCase().trim()),
   );
-}
-
-function readyFlags(sheet: UsageSheet & Pick<SpendFields, "exhaustion">): SpendFields {
-  return {
-    moxie: sheet.moxie,
-    tempHp: 0,
-    digDeep: sheet.digDeep,
-    digDeepActive: sheet.digDeepActive,
-    bloodiedUnbowed: sheet.bloodiedUnbowed,
-    swagger: sheet.swagger,
-    guardedMind: sheet.guardedMind,
-    downButNotOut: sheet.downButNotOut,
-    exhaustion: sheet.exhaustion,
-  };
+  return (
+    <Stack gap={12}>
+      <input
+        type="search"
+        className={fieldClass}
+        aria-label="Find a move"
+        placeholder="Find a move"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      {items.length === 0 && <Text>No moves match that name.</Text>}
+      {BROWSER_PARTS.map((part) => {
+        const matches = items.filter((action) => action.part === part.id);
+        if (!matches.length) return null;
+        return (
+          <Stack key={part.id} gap={6}>
+            <Eyebrow>{part.label}</Eyebrow>
+            {matches.map((action) => (
+              <div key={action.id} className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-between gap-1 rounded-lg border border-line bg-well/60 px-3 py-2 text-left text-sm font-semibold hover:border-gold"
+                  onClick={() => onPick(action)}
+                >
+                  {action.name}
+                  <CostChips labels={actionChips(action, sheet)} />
+                </button>
+                <Explain
+                  label={action.name}
+                  text={ruleBits(action)
+                    .map((bit) => `${bit.label}. ${bit.text}`)
+                    .join("\n")}
+                  iconOnly
+                />
+              </div>
+            ))}
+          </Stack>
+        );
+      })}
+      <Button icon={Plus} onClick={onEdit}>
+        Manage moves and playbooks
+      </Button>
+    </Stack>
+  );
 }
 
 export function ActionCatalog({

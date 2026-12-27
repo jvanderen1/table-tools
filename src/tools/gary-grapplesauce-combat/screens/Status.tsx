@@ -23,7 +23,7 @@ import {
   Flame,
 } from "lucide-react";
 import { cx } from "../../../lib/cx";
-import { Button, Card, Drawer, Stack, Text, Eyebrow, Row } from "../../../ui";
+import { Button, Card, Drawer, Stack, Text, Eyebrow } from "../../../ui";
 import {
   buffName,
   buffRules,
@@ -66,7 +66,7 @@ const TONE_CHIP = {
 } as const;
 
 const CHIP =
-  "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.75rem] leading-snug";
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.8125rem] leading-snug";
 
 type EffectChip = { text: string; tone: "bad" | "good" };
 
@@ -148,7 +148,7 @@ function ReadyTile({
   return (
     <div
       className={cx(
-        "flex h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-[0.78rem] font-medium transition-colors",
+        "flex h-11 min-w-0 items-center gap-1 rounded-lg border px-1 text-[0.8125rem] font-medium transition-colors",
         READY_TILE[state],
       )}
     >
@@ -162,7 +162,7 @@ function ReadyTile({
       />
       <span
         className={cx(
-          "min-w-0 flex-1",
+          "h-full min-w-0 flex-1",
           state === "used" && "line-through decoration-faint/60",
         )}
       >
@@ -177,7 +177,7 @@ function ReadyTile({
 
 /** Equal-width chip slot; fixed height so a grid of them never reflows. */
 const SLOT_CHIP =
-  "flex h-6 min-w-0 animate-pop-in items-center rounded-full border px-2 text-[0.75rem] leading-none";
+  "flex h-11 min-w-0 animate-pop-in items-center rounded-full border px-2 text-[0.8125rem] leading-none";
 
 const NOW_CHIP = {
   bad: cx(SLOT_CHIP, TONE_CHIP.bad),
@@ -229,7 +229,7 @@ function SlotGrid({
   return (
     <div
       className={cx(
-        "grid h-[3.25rem] content-start gap-1",
+        "grid h-[5.75rem] content-start gap-1",
         columns === 3 ? "grid-cols-3" : "grid-cols-2",
       )}
     >
@@ -322,7 +322,7 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
   return (
     <>
       <StatusSection icon={Sparkles} label="Ready">
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-3 gap-1 max-[359px]:[&_svg]:hidden max-[359px]:[&_button]:justify-center">
           <ReadyTile
             state={sheet.bloodiedUnbowed ? "ready" : "used"}
             tip="bloodied-but-unbowed"
@@ -338,7 +338,7 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
         </div>
       </StatusSection>
       <StatusSection icon={CircleDot} label="Now">
-        <SlotGrid items={now} columns={3} empty="Nothing active" onMore={onDetails} />
+        <SlotGrid items={now} columns={2} empty="Nothing active" onMore={onDetails} />
       </StatusSection>
       <StatusSection
         icon={Activity}
@@ -346,7 +346,7 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
         trailing={
           <button
             type="button"
-            className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded text-[0.75rem] font-medium text-gold-soft hover:text-gold"
+            className="inline-flex h-11 cursor-pointer items-center gap-0.5 rounded text-[0.8125rem] font-medium text-gold-soft hover:text-gold"
             onClick={onDetails}
           >
             Details
@@ -584,7 +584,7 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
           label="Damage"
           icon={ShieldCheck}
           value="Resist all"
-          detail={`${reasonText(e.resistAll)} — the Hit tab halves damage automatically`}
+          detail={`${reasonText(e.resistAll)} — the HP tab halves damage automatically`}
         />
       ) : null}
       {sheet.holdingGrapple ? (
@@ -602,6 +602,194 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
   );
 }
 
+function MoxiePicker({
+  value,
+  onChange,
+  compact = false,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Set Moxie, ${value} of ${MOXIE_MAX}`}
+        aria-haspopup="dialog"
+        className={cx(
+          "flex min-h-11 items-center justify-center text-gold-soft hover:bg-raised",
+          compact ? "flex-col" : "gap-2 rounded-lg border border-line bg-well/60 px-3",
+        )}
+        onClick={() => setOpen(true)}
+      >
+        {compact && (
+          <span className="text-[0.8125rem] font-medium text-muted">Moxie</span>
+        )}
+        <span
+          className={cx(
+            "font-semibold tabular-nums",
+            compact && "text-xl",
+            value === 0 && "text-crimson-soft",
+          )}
+        >
+          {value}/{MOXIE_MAX}
+        </span>
+        <span aria-hidden className="flex gap-1">
+          {Array.from({ length: MOXIE_MAX }, (_, i) => (
+            <span
+              key={i}
+              className={cx(
+                "size-2 rounded-full border",
+                i < value ? "border-gold bg-gold" : "border-faint",
+              )}
+            />
+          ))}
+        </span>
+      </button>
+      <Drawer open={open} onClose={() => setOpen(false)} title="Set Moxie" icon={Flame}>
+        <div className="mb-4 grid grid-cols-3 gap-2">
+          {Array.from({ length: MOXIE_MAX + 1 }, (_, i) => (
+            <Button
+              key={i}
+              aria-pressed={i === value}
+              aria-label={`Set Moxie to ${i}`}
+              variant={i === value ? "primary" : "secondary"}
+              onClick={() => {
+                onChange(i);
+                setOpen(false);
+              }}
+            >
+              {i}
+            </Button>
+          ))}
+        </div>
+        <Tip id="moxie">How Moxie works</Tip>
+      </Drawer>
+    </>
+  );
+}
+
+export function CompactStatus({
+  sheet,
+  ac,
+  onHp,
+  onStatus,
+  onMoxie,
+}: {
+  sheet: Sheet;
+  ac: number;
+  onHp: () => void;
+  onStatus: () => void;
+  onMoxie: (moxie: number) => void;
+}) {
+  const gary = useGary();
+  const bloodied = isBloodied(sheet.hp, gary);
+  const dead = diedOf(sheet);
+  const issues = dead
+    ? ["Dead", dead === "saves" ? "Three failed saves" : "Exhaustion 6"]
+    : sheet.hp === 0
+      ? [sheet.stable ? "Stable" : "Dying", "Unconscious"]
+      : [
+          ...activeConditions(sheet).map((c) => c.label),
+          ...(bloodied ? ["Bloodied"] : []),
+          ...(sheet.exhaustion ? [`Exhaustion ${sheet.exhaustion}`] : []),
+        ];
+  const active = [
+    ...issues,
+    ...(sheet.digDeepActive ? ["Dig Deep active"] : []),
+    ...(sheet.holdingGrapple ? ["Half cover +2"] : []),
+    ...sheet.buffs.map(buffName),
+  ];
+  const ready = [
+    sheet.bloodiedUnbowed && "Unbowed",
+    sheet.swagger && "Swagger",
+    sheet.digDeep && "Dig Deep",
+  ].filter(Boolean);
+  const visible = active.slice(0, active.slice(0, 2).join(" · ").length > 26 ? 1 : 2);
+  const more = active.length - visible.length;
+  const label = active.length
+    ? visible.join(" · ")
+    : ready.join(" · ") || "No limited uses ready";
+  const Icon = issues.length ? Activity : active.length ? Sparkles : CircleCheck;
+  return (
+    <section
+      className="mobile-stats overflow-hidden rounded-xl border border-line bg-surface lg:hidden"
+      aria-label="Gary’s stats"
+    >
+      <div className="grid h-[4.25rem] grid-cols-[1.3fr_0.85fr_1fr] divide-x divide-line text-center">
+        <button
+          type="button"
+          className="flex flex-col items-center justify-center hover:bg-raised"
+          onClick={onHp}
+        >
+          <span className="text-[0.8125rem] font-medium text-muted">
+            HP
+            {sheet.tempHp > 0 && (
+              <span className="text-gold-soft"> +{sheet.tempHp} temp</span>
+            )}
+          </span>
+          <span
+            className={cx(
+              "text-xl font-semibold tabular-nums",
+              bloodied && "text-crimson-soft",
+            )}
+          >
+            {sheet.hp}
+            <span className="text-sm text-muted"> / {gary.hpMax}</span>
+          </span>
+          <span
+            role="meter"
+            aria-label="Hit points"
+            aria-valuenow={sheet.hp}
+            aria-valuemin={0}
+            aria-valuemax={gary.hpMax}
+            className="my-0.5 h-1 w-3/4 overflow-hidden rounded bg-well"
+          >
+            <span
+              className={cx(
+                "block h-full rounded",
+                bloodied ? "bg-crimson-soft" : "bg-verdant",
+              )}
+              style={{ width: `${(100 * sheet.hp) / gary.hpMax}%` }}
+            />
+          </span>
+        </button>
+        <button
+          type="button"
+          className="flex flex-col items-center justify-center pb-2 hover:bg-raised"
+          onClick={onStatus}
+        >
+          <span className="text-[0.8125rem] font-medium text-muted">AC</span>
+          <span className="flex items-center gap-1 text-xl font-semibold tabular-nums">
+            <ShieldHalf className="size-4 text-gold" aria-hidden />
+            {ac}
+          </span>
+        </button>
+        <MoxiePicker compact value={sheet.moxie} onChange={onMoxie} />
+      </div>
+      <button
+        type="button"
+        className={cx(
+          "flex h-11 w-full items-center justify-center gap-1.5 border-t border-line bg-well/60 px-2 text-[0.8125rem] font-medium hover:bg-raised",
+          issues.length
+            ? "text-crimson-soft"
+            : active.length
+              ? "text-gold-soft"
+              : "text-verdant",
+        )}
+        onClick={onStatus}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">{label}</span>
+        {more > 0 && <span className="shrink-0">+{more} more</span>}
+        <ChevronRight className="size-4 shrink-0" aria-hidden />
+      </button>
+    </section>
+  );
+}
+
 export function StatusBar({
   sheet,
   setSheet,
@@ -616,7 +804,7 @@ export function StatusBar({
   return (
     <Card>
       <div className="flex flex-col gap-4 p-4">
-        <div className="min-w-0">
+        <div className="hidden min-w-0 lg:block">
           <div className="flex flex-nowrap items-end gap-2 whitespace-nowrap">
             <Heart
               className={cx(
@@ -658,33 +846,15 @@ export function StatusBar({
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex flex-col gap-0.5">
-            <div className="inline-flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted">
-              <Flame className="size-3.5 text-gold" aria-hidden />
-              <Tip id="moxie">Moxie</Tip>
-            </div>
-            <Text tone="tertiary" className="tabular-nums">
-              {sheet.moxie}/{MOXIE_MAX}
-              {sheet.moxie === 0 ? " · spends locked" : ""}
-            </Text>
+        <div className="hidden items-center justify-between gap-2 lg:flex">
+          <div className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted">
+            <Flame className="size-4 text-gold" aria-hidden />
+            <Tip id="moxie">Moxie</Tip>
           </div>
-          <Row gap={6} wrap>
-            {Array.from({ length: MOXIE_MAX }, (_, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Set Moxie to ${i + 1}`}
-                className={cx(
-                  "size-7 cursor-pointer rounded-full border p-0 transition-colors",
-                  i < sheet.moxie
-                    ? "border-gold bg-gradient-to-b from-gold-soft to-gold shadow-[0_0_10px_-2px_rgba(197,160,89,0.8)]"
-                    : "border-line bg-well hover:border-gold/50",
-                )}
-                onClick={() => setSheet((s) => ({ ...s, moxie: i + 1 }))}
-              />
-            ))}
-          </Row>
+          <MoxiePicker
+            value={sheet.moxie}
+            onChange={(moxie) => setSheet((s) => ({ ...s, moxie }))}
+          />
         </div>
         <button
           type="button"

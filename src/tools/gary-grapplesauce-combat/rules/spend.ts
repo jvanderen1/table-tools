@@ -1,3 +1,7 @@
+import type { Sheet } from "./sheet";
+import type { PlanChoice } from "./plan";
+import type { ActiveBuff } from "./buffs";
+import { economyKey, type Swing } from "./turn";
 import { EXHAUSTION_DEATH } from "./conditions";
 import { MOXIE_MAX } from "./cost";
 import {
@@ -42,7 +46,7 @@ export function toSpendTarget(action: GameAction | CustomAction): SpendTarget {
 export function changesSheet(target: SpendTarget) {
   if (target.auto) return true;
   if (target.apply !== "moxie") return true;
-  return target.moxie > 0;
+  return target.part !== "free" || target.moxie > 0;
 }
 
 /**
@@ -122,4 +126,44 @@ export function applySpend<T extends SpendFields>(
 
 function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
+}
+
+/** A move and its first roll are one undo step, including every consumed buff. */
+export function recordMove(
+  sheet: Sheet,
+  choice: PlanChoice,
+  ctx: {
+    bloodied: boolean;
+    braceTemp?: number;
+    swaggerRoll?: string;
+    swing?: Swing;
+    buffs?: ActiveBuff[];
+    critical?: boolean;
+  },
+): Sheet {
+  const part = economyKey(choice.part);
+  const turn = { ...sheet.turn };
+  if (part && !ctx.swing) {
+    turn[part] = true;
+    turn.moves = { ...turn.moves, [part]: choice.id };
+  }
+  if (choice.id === "haymaker") turn.haymaker = true;
+  if (choice.apply === "swagger" && ctx.swaggerRoll) turn.swagger = ctx.swaggerRoll;
+  return {
+    ...applySpend(sheet, choice, ctx),
+    turn,
+    buffs: ctx.buffs ?? sheet.buffs,
+    crit: ctx.swing ? !!ctx.critical : sheet.crit,
+    swings: ctx.swing ? [...sheet.swings, ctx.swing] : sheet.swings,
+  };
+}
+
+export function resolveSwagger(sheet: Sheet, rollId: string, failed: boolean): Sheet {
+  if (sheet.turn.swagger !== rollId) return sheet;
+  return {
+    ...sheet,
+    moxie: Math.min(MOXIE_MAX, sheet.moxie + Number(failed)),
+    swagger: !failed,
+    turn: { ...sheet.turn, swagger: null },
+  };
 }

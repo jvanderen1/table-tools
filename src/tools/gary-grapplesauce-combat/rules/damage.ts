@@ -99,7 +99,11 @@ export function previewHit(
   const massive = after.toHp >= hpMax && after.toHp > 0;
   const alreadyDown = sheet.hp <= 0;
   const failuresAdded =
-    after.hp === 0 && !massive && alreadyDown && sheet.deathFailures < 3
+    finalDamage > 0 &&
+    after.hp === 0 &&
+    !massive &&
+    alreadyDown &&
+    sheet.deathFailures < 3
       ? critWhileDown
         ? 2
         : 1
@@ -109,6 +113,7 @@ export function previewHit(
 
 /** Write a landing onto the latest sheet. A hit that leaves him up clears nothing extra. */
 export function commitHit(sheet: Sheet, landing: HitLanding): Sheet {
+  if (landing.toHp === 0 && landing.absorbedByTemp === 0) return sheet;
   const next: Sheet = { ...sheet, hp: landing.hp, tempHp: landing.tempHp };
   if (landing.hp > 0) return wake(next, landing.hp);
   next.conditions = { ...sheet.conditions, unconscious: true };

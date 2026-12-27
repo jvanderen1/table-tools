@@ -134,11 +134,11 @@ function StatTile({ tile, gary }: { tile: Tile; gary: GaryStats }) {
     <div
       title={from.length > 0 ? from.join("\n") : "No gear bonus"}
       className={cx(
-        "flex h-[4.25rem] flex-col items-center justify-center rounded-lg border px-1 text-center",
+        "flex h-[4.75rem] flex-col items-center justify-center rounded-lg border px-1 text-center",
         delta !== 0 ? "border-gold/40 bg-gold/[0.06]" : "border-line bg-well/60",
       )}
     >
-      <span className="text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-faint">
+      <span className="text-[0.75rem] font-semibold uppercase tracking-wide text-faint">
         {tile.label}
       </span>
       <span
@@ -149,7 +149,7 @@ function StatTile({ tile, gary }: { tile: Tile; gary: GaryStats }) {
       </span>
       <span
         className={cx(
-          "text-[0.65rem] tabular-nums",
+          "text-[0.8125rem] tabular-nums",
           delta > 0 ? "text-verdant" : delta < 0 ? "text-crimson-soft" : "text-faint",
         )}
       >
@@ -172,7 +172,7 @@ function GearStats() {
               <StatTile key={tile.label} tile={tile} gary={gary} />
             ))}
           </div>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 min-[440px]:grid-cols-4">
             {COMBAT_TILES.map((tile) => (
               <StatTile key={tile.label} tile={tile} gary={gary} />
             ))}

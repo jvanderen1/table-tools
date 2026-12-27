@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { type ActiveBuff } from "../rules/buffs";
 import { GLOSSARY } from "../rules/glossary";
 import {
@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Sparkles,
   Swords,
-  Undo2,
   Zap,
   type LucideIcon,
   Lightbulb,
@@ -21,7 +20,6 @@ import {
   Target,
   CircleCheck,
   Flame,
-  Pickaxe,
   TriangleAlert,
   Check,
   Lock,
@@ -45,7 +43,6 @@ import {
 import {
   ACTIONS,
   PART_LABEL,
-  actionAvailable,
   actionCue,
   cueHeading,
   cueHint,
@@ -53,37 +50,24 @@ import {
   type GameAction,
   ruleBits,
 } from "../rules/actions";
-import { applySpend, blockReason, toSpendTarget } from "../rules/spend";
+import { recordMove, resolveSwagger, blockReason, changesSheet } from "../rules/spend";
 import { PLAYBOOKS, type CustomPlaybook } from "../rules/playbooks";
 import { rollDie } from "../rules/d20";
 import { dieFaces, useRollLog } from "../rules/rollLog";
-import { withModifier, reasonText } from "../rules/format";
+import { withModifier, reasonText, signed } from "../rules/format";
 import { EXHAUSTION_DEATH, PUGILIST_POST_URL } from "../rules/conditions";
 import { actionChips } from "../rules/cost";
 import { CostChips } from "./CostChips";
 import { Explain, GlossaryList, RuleChips, Tip } from "./Tip";
 import { ActionBrowser, ActionCatalog } from "./Catalog";
 import {
-  GOAL_OPTIONS,
-  headerChips,
-  planFor,
   reactionPlan,
-  type Goal,
   type Plan,
   type PlanChoice,
   type PlanPart,
   type ReactionKind,
 } from "../rules/plan";
-import {
-  MOXIE_MAX,
-  canDigDeepAgain,
-  clamp,
-  effectsFor,
-  isBloodied,
-  revertSnap,
-  type PlaySnap,
-  type Sheet,
-} from "../rules/sheet";
+import { MOXIE_MAX, effectsFor, isBloodied, type Sheet } from "../rules/sheet";
 import { useGary } from "../rules/stats";
 import {
   FRESH_TURN,
@@ -99,20 +83,6 @@ type Phase = "timing" | "reaction" | "goal" | "result";
 type Timing = "turn" | "reaction" | "check-fail";
 
 type HeldRoll = { id: string; hold: string } | null;
-
-type LineDie = "attack" | "damage" | "brace" | "swagger";
-
-/** Dice buttons that belong on one Action / Bonus / Reaction line. */
-function lineDice(text: string): LineDie[] {
-  const dice: LineDie[] = [];
-  const noAction = /^(no action|no forced|—)/i.test(text.trim());
-  if (!noAction && /unarmed|attack|punch/i.test(text)) {
-    dice.push("attack", "damage");
-  }
-  if (/brace up/i.test(text) && !/locked/i.test(text)) dice.push("brace");
-  if (/add 1d10/i.test(text)) dice.push("swagger");
-  return dice;
-}
 
 function PlanTips({ plan }: { plan: Plan }) {
   const ids: (keyof typeof GLOSSARY)[] = [];
@@ -157,30 +127,28 @@ function planSections(plan: Plan) {
   const sections: {
     heading: PlanPart;
     text: string;
-    dice: LineDie[];
     cue?: "open" | "on-hit" | "prompted";
   }[] = [];
   const hasCue = (cue: "open" | "on-hit" | "prompted") =>
     free.some((choice) => (choice.cue ?? "open") === cue);
   if (hasCue("open")) {
-    sections.push({ heading: "No action", text: "", dice: [], cue: "open" });
+    sections.push({ heading: "No action", text: "", cue: "open" });
   }
   sections.push(
-    { heading: "Action", text: plan.action, dice: lineDice(plan.action) },
-    { heading: "Bonus Action", text: plan.bonus, dice: lineDice(plan.bonus) },
+    { heading: "Action", text: plan.action },
+    { heading: "Bonus Action", text: plan.bonus },
   );
   if (plan.reaction || plan.choices?.some((choice) => choice.part === "Reaction")) {
     sections.push({
       heading: "Reaction",
       text: plan.reaction ?? "",
-      dice: lineDice(plan.reaction ?? ""),
     });
   }
   if (hasCue("on-hit")) {
-    sections.push({ heading: "No action", text: "", dice: [], cue: "on-hit" });
+    sections.push({ heading: "No action", text: "", cue: "on-hit" });
   }
   if (hasCue("prompted")) {
-    sections.push({ heading: "No action", text: "", dice: [], cue: "prompted" });
+    sections.push({ heading: "No action", text: "", cue: "prompted" });
   }
   return sections;
 }
@@ -198,15 +166,6 @@ function planChoiceFrom(action: GameAction | CustomAction): PlanChoice {
     auto: "auto" in action ? action.auto : undefined,
     cue: actionCue(action.id),
   };
-}
-
-function replaceLastSnap(list: PlaySnap[], id: string, after: Sheet): PlaySnap[] {
-  for (let i = list.length - 1; i >= 0; i--) {
-    if (list[i]?.id === id) {
-      return list.map((snap, index) => (index === i ? { ...snap, after } : snap));
-    }
-  }
-  return list;
 }
 
 function moveLine(ids: string[], custom: { id: string; name: string }[]) {
@@ -254,7 +213,15 @@ function PlayPick({
   );
 }
 
-function TurnStrip({ swings, onNewTurn }: { swings: Swing[]; onNewTurn: () => void }) {
+function TurnStrip({
+  swings,
+  canAct,
+  onNewTurn,
+}: {
+  swings: Swing[];
+  canAct: boolean;
+  onNewTurn: () => void;
+}) {
   const { turn, toggle } = useTurn();
   const parts: { id: Economy; label: string }[] = [
     { id: "action", label: "Action" },
@@ -264,26 +231,34 @@ function TurnStrip({ swings, onNewTurn }: { swings: Swing[]; onNewTurn: () => vo
   return (
     <div className="grid grid-cols-4 gap-1" aria-label="This turn">
       {parts.map((part) => {
-        const fromRoll = swingSpends(swings, part.id);
+        const fromRoll = swings.some((swing) => swing.part === part.id);
         const used = turn[part.id] || fromRoll;
         return (
           <button
             key={part.id}
             type="button"
             aria-pressed={used}
+            disabled={fromRoll || !canAct}
+            title={fromRoll ? "Undo the attack to restore this action" : undefined}
             className={cx(
               "flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg border px-1 text-sm font-semibold",
               used
                 ? "border-line bg-well/40 text-faint"
-                : "border-gold/40 bg-gold/10 text-gold-soft",
+                : "border-line bg-surface text-ink",
             )}
             onClick={() => {
               if (!fromRoll) toggle(part.id);
             }}
           >
             {part.label}
-            <span className="text-[0.62rem] font-medium tracking-wide uppercase">
-              {used ? "Used" : "Ready"}
+            <span
+              className={cx(
+                "text-[0.8rem] font-medium",
+                !used && canAct && "text-verdant",
+                !canAct && "text-crimson-soft",
+              )}
+            >
+              {used ? "Used" : canAct ? "Ready" : "Blocked"}
             </span>
           </button>
         );
@@ -311,33 +286,23 @@ export function Play({
   setSheet,
   hidden,
   onBind,
+  initiative,
 }: {
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
   hidden: boolean;
+  initiative: ReactNode;
   onBind: (api: { reset: () => void; onUndo: () => void }) => void;
 }) {
   const gary = useGary();
   const rollApi = useRollLog();
-  const { turn: turnTrack, setTurn, mark } = useTurn();
+  const turn = sheet.turn;
+  const [browser, setBrowser] = useState(false);
   const [reference, setReference] = useState<"cheat" | "glossary" | null>(null);
 
   const [phase, setPhase] = useState<Phase>("timing");
   const [timing, setTiming] = useState<Timing | null>(null);
-  const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null);
   const [staticPlan, setStaticPlan] = useState<Plan | null>(null);
-
-  const [usedIds, setUsedIds] = useState<string[]>([]);
-  const [snaps, setSnaps] = useState<PlaySnap[]>([]);
-  const [listSnaps, setListSnaps] = useState<PlaySnap[]>([]);
-  const [listNote, setListNote] = useState<string | null>(null);
-  const [listRoll, setListRoll] = useState<HeldRoll>(null);
-  const [listHaymaker, setListHaymaker] = useState<"pending" | "hit" | "miss" | null>(
-    null,
-  );
-  const [listSwagger, setListSwagger] = useState<
-    "pending" | "failed" | "succeeded" | null
-  >(null);
   const [playbookId, setPlaybookId] = useState<string | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [customActions, setCustomActions] = usePersistentState<CustomAction[]>(
@@ -350,158 +315,51 @@ export function Play({
   );
   const [receipt, setReceipt] = useState<string | null>(null);
   const [receiptRoll, setReceiptRoll] = useState<HeldRoll>(null);
-  const [haymakerCall, setHaymakerCall] = useState<"pending" | "hit" | "miss" | null>(
-    null,
-  );
-  const [swaggerCall, setSwaggerCall] = useState<
-    "pending" | "failed" | "succeeded" | null
-  >(null);
-
-  const swingKey = (sheet.swings ?? [])
-    .filter((swing) => swing.spends)
-    .map((swing) => swing.choiceId)
-    .join("|");
-  const swingSpentIds = useRef(swingKey);
-  useEffect(() => {
-    const now = new Set(swingKey.split("|").filter(Boolean));
-    const before = new Set(swingSpentIds.current.split("|").filter(Boolean));
-    swingSpentIds.current = swingKey;
-    const dropped = [...before].filter((id) => !now.has(id));
-    if (dropped.length === 0) return;
-    setUsedIds((ids) => ids.filter((id) => !dropped.includes(id)));
-  }, [swingKey]);
-
-  const liveGoalPlan = useMemo(() => {
-    if (!selectedGoal) return null;
-    const option = GOAL_OPTIONS.find((g) => g.id === selectedGoal);
-    if (!option || (usedIds.length === 0 && option.cost > sheet.moxie)) return null;
-    // Keep the "you had Moxie" plan on screen after the tap spends the last point.
-    const forPlan =
-      usedIds.length > 0 ? { ...sheet, moxie: Math.max(sheet.moxie, 1) } : sheet;
-    return planFor(selectedGoal, forPlan, gary);
-  }, [selectedGoal, sheet, gary, usedIds.length]);
+  const [receiptFor, setReceiptFor] = useState("");
+  const [historyVersion, setHistoryVersion] = useState(0);
 
   const activePlaybook = [...customPlaybooks, ...PLAYBOOKS].find(
     (book) => book.id === playbookId,
   );
-  const playbookPlan = useMemo(() => {
-    if (!activePlaybook) return null;
-    const choices: PlanChoice[] = [];
-    for (const id of activePlaybook.actionIds) {
-      const builtin = ACTIONS.find((action) => action.id === id);
-      const custom = customActions.find((action) => action.id === id);
-      if (builtin) {
-        if (!usedIds.includes(builtin.id) && !actionAvailable(builtin, sheet)) continue;
-        choices.push({
-          id: builtin.id,
-          label: builtin.name,
-          detail: builtin.summary,
-          part: PART_LABEL[builtin.part],
-          cost: builtin.moxie,
-          apply: builtin.apply,
-          dice: builtin.dice ? [...builtin.dice] : undefined,
-          auto: builtin.auto,
-          group: builtin.group,
-          cue: actionCue(builtin.id),
-        });
-      } else if (custom) {
-        choices.push({
-          id: custom.id,
-          label: custom.name,
-          detail: custom.summary || "Custom action.",
-          part: PART_LABEL[custom.part],
-          cost: custom.moxie,
-          apply: "moxie",
-          group:
-            custom.part === "bonus"
-              ? "bonus"
-              : custom.part === "reaction"
-                ? "reaction"
-                : undefined,
-        });
+  const actions = [...ACTIONS, ...customActions];
+  const plan: Plan | null = activePlaybook
+    ? {
+        title: activePlaybook.title,
+        action: "",
+        bonus: "",
+        cost: 0,
+        costLabel: "",
+        why: activePlaybook.blurb,
+        gym:
+          PLAYBOOKS.find((book) => book.id === playbookId)?.gym ?? activePlaybook.blurb,
+        choices: activePlaybook.actionIds.flatMap((id) => {
+          const action = actions.find((item) => item.id === id);
+          return action ? [planChoiceFrom(action)] : [];
+        }),
       }
-    }
-    const builtinBook = PLAYBOOKS.find((book) => book.id === activePlaybook.id);
-    return {
-      title: activePlaybook.title,
-      action: "",
-      bonus: "",
-      reaction: "",
-      cost: 0,
-      costLabel: builtinBook?.tag ?? "Yours",
-      why: activePlaybook.blurb,
-      gym: builtinBook?.gym ?? activePlaybook.blurb,
-      apply: "none" as const,
-      choices,
-    };
-  }, [activePlaybook, customActions, sheet, usedIds]);
+    : staticPlan;
 
-  const plan = playbookPlan ?? (selectedGoal ? liveGoalPlan : staticPlan);
-
-  const selectedOption = GOAL_OPTIONS.find((g) => g.id === selectedGoal);
-  const goalUnaffordable =
-    phase === "result" &&
-    selectedGoal != null &&
-    usedIds.length === 0 &&
-    (selectedOption == null || selectedOption.cost > sheet.moxie);
-  if (goalUnaffordable) {
-    setSelectedGoal(null);
-    setUsedIds([]);
-    clearPlayReceipt();
-    setHaymakerCall(null);
-    setSwaggerCall(null);
-    setSnaps([]);
-    setPhase("goal");
-  }
-
-  const planTitle = plan?.title ?? "";
-  const [trackedTitle, setTrackedTitle] = useState(planTitle);
-  if (planTitle !== trackedTitle) {
-    setTrackedTitle(planTitle);
-    setUsedIds([]);
-    clearPlayReceipt();
-    setHaymakerCall(null);
-    setSwaggerCall(null);
-    setSnaps([]);
+  function clearPlayReceipt() {
+    setReceipt(null);
+    setReceiptRoll(null);
+    setReceiptFor("");
   }
 
   function resetDecision() {
     setPhase("timing");
     setTiming(null);
-    setSelectedGoal(null);
-    setStaticPlan(null);
     setPlaybookId(null);
-    setUsedIds([]);
+    setStaticPlan(null);
     clearPlayReceipt();
-    setHaymakerCall(null);
-    setSwaggerCall(null);
-    setSnaps([]);
   }
 
   function goBack() {
-    if (phase === "result" && timing === "turn") {
-      setPhase("goal");
+    if (phase === "result" && (timing === "turn" || timing === "reaction")) {
+      setPhase(timing === "turn" ? "goal" : "reaction");
       setPlaybookId(null);
       setStaticPlan(null);
-      setUsedIds([]);
       clearPlayReceipt();
-      setHaymakerCall(null);
-      setSwaggerCall(null);
-      setSnaps([]);
-      return;
-    }
-    if (phase === "result" && timing === "reaction") {
-      setPhase("reaction");
-      setPlaybookId(null);
-      setStaticPlan(null);
-      setUsedIds([]);
-      clearPlayReceipt();
-      setHaymakerCall(null);
-      setSwaggerCall(null);
-      setSnaps([]);
-      return;
-    }
-    resetDecision();
+    } else resetDecision();
   }
 
   function rollAuto(choice: PlanChoice, tempBefore: number) {
@@ -545,126 +403,94 @@ export function Play({
     return { rolled, nextTemp, held };
   }
 
-  function clearPlayReceipt() {
-    setReceipt(null);
-    setReceiptRoll(null);
-  }
-
-  function releaseEconomy(id: string) {
-    const part =
-      ACTIONS.find((action) => action.id === id)?.part ??
-      customActions.find((action) => action.id === id)?.part;
-    const key = economyKey(part);
-    if (key) setTurn((current) => ({ ...current, [key]: false }));
-  }
-
-  function undoLastMove() {
-    const snap = snaps[snaps.length - 1];
-    if (!snap) return;
-    releaseEconomy(snap.id);
-    setSheet((current) => ({
-      ...revertSnap(current, snap),
-      swings: (current.swings ?? []).filter((swing) => swing.choiceId !== snap.id),
-    }));
-    setSnaps((list) => list.slice(0, -1));
-    setUsedIds((ids) => ids.filter((id) => id !== snap.id));
-    if (snap.id === "haymaker") setHaymakerCall(null);
-    if (snap.id === "swagger") setSwaggerCall(null);
-    clearPlayReceipt();
-  }
-
   function pickTiming(next: Timing) {
+    resetDecision();
     setTiming(next);
-    setSelectedGoal(null);
-    setStaticPlan(null);
     setPlaybookId(next === "check-fail" ? "failed-roll" : null);
-    setUsedIds([]);
-    clearPlayReceipt();
-    setHaymakerCall(null);
-    setSwaggerCall(null);
-    setSnaps([]);
-    if (next === "check-fail") {
-      setPhase("result");
-      return;
-    }
-    if (next === "reaction") {
-      setPhase("reaction");
-      return;
-    }
-    setPhase("goal");
+    setPhase(next === "check-fail" ? "result" : next === "turn" ? "goal" : "reaction");
   }
 
   function pickPlaybook(id: string) {
     setPlaybookId(id);
-    setSelectedGoal(null);
-    setStaticPlan(null);
-    setUsedIds([]);
-    clearPlayReceipt();
-    setHaymakerCall(null);
-    setSwaggerCall(null);
-    setSnaps([]);
     setPhase("result");
   }
 
   function pickReaction(kind: ReactionKind) {
-    setPlaybookId(null);
-    setSelectedGoal(null);
     setStaticPlan(reactionPlan(kind, gary));
-    setUsedIds([]);
-    clearPlayReceipt();
-    setHaymakerCall(null);
-    setSwaggerCall(null);
-    setSnaps([]);
     setPhase("result");
   }
 
-  function commitChoice(choice: PlanChoice, swing?: Swing, buffs?: ActiveBuff[]) {
-    if (usedIds.includes(choice.id)) return;
-    if (
-      choice.group &&
-      usedIds.some(
-        (id) => plan?.choices?.find((c) => c.id === id)?.group === choice.group,
-      )
-    ) {
-      return;
-    }
-    const spent = economyKey(choice.part);
-    if (spent && turnTrack[spent]) return;
-    if (choice.apply === "moxie" && sheet.moxie < choice.cost) return;
-    if (choice.apply === "dig-deep" && !sheet.digDeep) return;
-    if (choice.apply === "dig-deep-exhaustion" && !canDigDeepAgain(sheet.exhaustion))
-      return;
-    if (choice.apply === "swagger" && (!sheet.swagger || sheet.moxie < 1)) return;
-    if (choice.apply === "bloodied-unbowed" && !sheet.bloodiedUnbowed) return;
-    if (choice.apply === "guarded-mind" && !sheet.guardedMind) return;
-    if (
-      choice.apply === "down-but-not-out" &&
-      (!sheet.downButNotOut || !isBloodied(sheet.hp, gary))
-    ) {
-      return;
-    }
+  function pickMove(action: GameAction | CustomAction) {
+    resetDecision();
+    setBrowser(false);
+    setStaticPlan({
+      title: action.name,
+      action: "",
+      bonus: "",
+      cost: action.moxie,
+      costLabel: "",
+      why: "",
+      gym: "",
+      choices: [planChoiceFrom(action)],
+    });
+    setPhase("result");
+  }
 
+  function availability(choice: PlanChoice) {
+    const part = economyKey(choice.part);
+    const target = {
+      id: choice.id,
+      part: part ?? ("free" as const),
+      moxie: choice.cost,
+      apply: choice.apply,
+      auto: choice.auto,
+    };
+    const paid =
+      !!part &&
+      (turn.moves[part] === choice.id ||
+        sheet.swings.some((swing) => swing.choiceId === choice.id && swing.spends));
+    const pending =
+      (choice.id === "haymaker" && turn.haymaker) ||
+      (choice.id === "swagger" && !!turn.swagger);
+    const tracked = changesSheet(target);
+    const blocked =
+      part && (turn[part] || swingSpends(sheet.swings, part))
+        ? `${choice.part} already used`
+        : pending
+          ? "Choose the outcome below"
+          : tracked
+            ? blockReason(target, sheet, {
+                cantAct,
+                bloodied: isBloodied(sheet.hp, gary),
+              })
+            : null;
+    return { part, paid, pending, tracked, blocked };
+  }
+
+  function commitChoice(
+    choice: PlanChoice,
+    swing?: Swing,
+    buffs?: ActiveBuff[],
+    critical = false,
+  ) {
+    const { blocked, tracked } = availability(choice);
+    if (blocked || !tracked) return;
     const moxieBefore = sheet.moxie;
     const tempBefore = sheet.tempHp;
     const auto = rollAuto(choice, tempBefore);
 
-    const nextSheet = applySpend(sheet, choice, {
+    const nextSheet = recordMove(sheet, choice, {
       bloodied: isBloodied(sheet.hp, gary),
       braceTemp: choice.auto === "brace" ? auto.nextTemp : undefined,
+      swaggerRoll: auto.held?.id,
+      swing,
+      buffs,
+      critical,
     });
-    if (swing) nextSheet.swings = [...(sheet.swings ?? []), swing];
-    if (buffs) nextSheet.buffs = buffs;
     setSheet(nextSheet);
-    setSnaps((list) => [
-      ...list.filter((snap) => snap.id !== choice.id),
-      { id: choice.id, before: sheet, after: nextSheet },
-    ]);
+    setReceiptFor(choice.id);
 
-    const moxieAfter = clamp(
-      moxieBefore - Math.max(choice.cost, choice.apply === "swagger" ? 1 : 0),
-      0,
-      MOXIE_MAX,
-    );
+    const moxieAfter = nextSheet.moxie;
     const bloodiedNow = isBloodied(sheet.hp, gary);
     const paid =
       choice.id === "haymaker"
@@ -688,213 +514,88 @@ export function Play({
                     : `Moxie ${moxieBefore} → ${moxieAfter}. If the check still fails, tap Still failed. If it succeeds, tap Succeeded.`;
     setReceipt([choice.label, auto.rolled, paid].filter(Boolean).join(" "));
     setReceiptRoll(auto.held);
-    setUsedIds((ids) => (ids.includes(choice.id) ? ids : [...ids, choice.id]));
-    if (spent && !swing) mark(spent);
-    if (choice.id === "haymaker") setHaymakerCall("pending");
-    if (choice.id === "swagger") setSwaggerCall("pending");
   }
 
   function settleHaymaker(hit: boolean) {
-    if (haymakerCall !== "pending") return;
-    if (hit) {
-      const next = { ...sheet, moxie: clamp(sheet.moxie + 1, 0, MOXIE_MAX) };
-      setSheet(next);
-      setSnaps((list) =>
-        list.map((snap) => (snap.id === "haymaker" ? { ...snap, after: next } : snap)),
-      );
-      setReceipt(
-        "Haymaker hit. The Moxie point is back, and that attack deals maximum damage.",
-      );
-    } else {
-      setReceipt("Haymaker missed. The Moxie point stays spent.");
-    }
-    setHaymakerCall(hit ? "hit" : "miss");
+    if (!turn.haymaker) return;
+    setSheet({
+      ...sheet,
+      moxie: sheet.moxie + Number(hit),
+      turn: { ...turn, haymaker: false },
+    });
+    setReceiptFor("haymaker");
+    setReceiptRoll(null);
+    setReceipt(
+      hit ? "Hit. Moxie refunded. Deal maximum damage." : "Miss. The Moxie stays spent.",
+    );
   }
 
   function settleSwagger(kind: "failed" | "succeeded") {
-    if (swaggerCall !== "pending") return;
-    if (kind === "failed") {
-      const next = {
-        ...sheet,
-        moxie: clamp(sheet.moxie + 1, 0, MOXIE_MAX),
-        swagger: false,
-      };
-      setSheet(next);
-      setSnaps((list) =>
-        list.map((snap) => (snap.id === "swagger" ? { ...snap, after: next } : snap)),
-      );
-      setReceipt(
-        "The check still failed. The Moxie point is back, and Swagger is used until a rest.",
-      );
-    } else {
-      setReceipt(
-        "The check succeeded. The Moxie point stays spent, and Swagger is still ready.",
-      );
-    }
-    setSwaggerCall(kind);
-  }
-
-  function spendFromList(
-    action: GameAction | CustomAction,
-    swing?: Swing,
-    buffs?: ActiveBuff[],
-  ) {
-    const choice = planChoiceFrom(action);
-    if (listHaymaker === "pending" && choice.id === "haymaker") return;
-    if (listSwagger === "pending" && choice.id === "swagger") return;
-    const spent = economyKey(choice.part);
-    if (spent && turnTrack[spent]) return;
-    if (
-      blockReason(toSpendTarget(action), sheet, {
-        cantAct: effectsFor(sheet, gary).cantAct.length > 0,
-        bloodied: isBloodied(sheet.hp, gary),
-      })
-    ) {
-      return;
-    }
-
-    const moxieBefore = sheet.moxie;
-    const tempBefore = sheet.tempHp;
-    const auto = rollAuto(choice, tempBefore);
-
-    const nextSheet = applySpend(sheet, choice, {
-      bloodied: isBloodied(sheet.hp, gary),
-      braceTemp: choice.auto === "brace" ? auto.nextTemp : undefined,
-    });
-    if (swing) nextSheet.swings = [...(sheet.swings ?? []), swing];
-    if (buffs) nextSheet.buffs = buffs;
-    setSheet(nextSheet);
-    setListSnaps((list) => [...list, { id: choice.id, before: sheet, after: nextSheet }]);
-
-    const moxieAfter = clamp(
-      moxieBefore - Math.max(choice.cost, choice.apply === "swagger" ? 1 : 0),
-      0,
-      MOXIE_MAX,
+    if (!turn.swagger) return;
+    const failed = kind === "failed";
+    const id = turn.swagger;
+    setSheet((current) => resolveSwagger(current, id, failed));
+    setReceiptFor("swagger");
+    setReceiptRoll(null);
+    setReceipt(
+      failed
+        ? "Moxie refunded. Swagger returns after a rest."
+        : "Success. Swagger stays ready.",
     );
-    const bloodiedNow = isBloodied(sheet.hp, gary);
-    const paid =
-      choice.id === "haymaker"
-        ? `Moxie ${moxieBefore} → ${moxieAfter}. On a hit, tap Hit and the point comes back. On a miss, tap Miss.`
-        : choice.apply === "moxie"
-          ? choice.cost > 0
-            ? `Moxie ${moxieBefore} → ${moxieAfter}.`
-            : ""
-          : choice.apply === "bloodied-unbowed"
-            ? bloodiedNow
-              ? `Moxie ${moxieBefore} → ${MOXIE_MAX}. Temp HP ${tempBefore} → ${Math.max(tempBefore, 36)}.`
-              : `Moxie ${moxieBefore} → ${MOXIE_MAX}. Not bloodied, so no temporary hit points.`
-            : choice.apply === "dig-deep"
-              ? "Dig Deep is on for 10 minutes: resist bludgeoning, piercing, and slashing, and ignore Exhaustion below 6."
-              : choice.apply === "dig-deep-exhaustion"
-                ? `Exhaustion ${sheet.exhaustion} → ${sheet.exhaustion + 1}. The use is restored. Turning it on is a Bonus Action.`
-                : choice.apply === "guarded-mind"
-                  ? "Guarded Mind: the save succeeds. Spent until a short rest."
-                  : choice.apply === "down-but-not-out"
-                    ? `Down But Not Out: unarmed damage +${3 + sheet.exhaustion} for 1 minute.`
-                    : `Moxie ${moxieBefore} → ${moxieAfter}. If the check still fails, tap Still failed. If it succeeds, tap Succeeded.`;
-    setListNote([choice.label, auto.rolled, paid].filter(Boolean).join(" "));
-    setListRoll(auto.held);
-    if (spent && !swing) mark(spent);
-    if (choice.id === "haymaker") setListHaymaker("pending");
-    if (choice.id === "swagger") setListSwagger("pending");
-  }
-
-  function undoListUse() {
-    const snap = listSnaps[listSnaps.length - 1];
-    if (!snap) return;
-    releaseEconomy(snap.id);
-    setSheet((current) => revertSnap(current, snap));
-    setListSnaps((list) => list.slice(0, -1));
-    if (snap.id === "haymaker") setListHaymaker(null);
-    if (snap.id === "swagger") setListSwagger(null);
-    const name =
-      ACTIONS.find((item) => item.id === snap.id)?.name ??
-      customActions.find((item) => item.id === snap.id)?.name ??
-      "that move";
-    setListNote(`Undid ${name}.`);
-    setListRoll(null);
-  }
-
-  function settleListHaymaker(hit: boolean) {
-    if (listHaymaker !== "pending") return;
-    if (hit) {
-      const next = { ...sheet, moxie: clamp(sheet.moxie + 1, 0, MOXIE_MAX) };
-      setSheet(next);
-      setListSnaps((list) => replaceLastSnap(list, "haymaker", next));
-      setListNote(
-        "Haymaker hit. The Moxie point is back, and that attack deals maximum damage.",
-      );
-    } else {
-      setListNote("Haymaker missed. The Moxie point stays spent.");
-    }
-    setListHaymaker(hit ? "hit" : "miss");
-  }
-
-  function settleListSwagger(kind: "failed" | "succeeded") {
-    if (listSwagger !== "pending") return;
-    if (kind === "failed") {
-      const next = {
-        ...sheet,
-        moxie: clamp(sheet.moxie + 1, 0, MOXIE_MAX),
-        swagger: false,
-      };
-      setSheet(next);
-      setListSnaps((list) => replaceLastSnap(list, "swagger", next));
-      setListNote(
-        "The check still failed. The Moxie point is back, and Swagger is used until a rest.",
-      );
-    } else {
-      setListNote(
-        "The check succeeded. The Moxie point stays spent, and Swagger is still ready.",
-      );
-    }
-    setListSwagger(kind);
   }
 
   const effects = effectsFor(sheet, gary);
   const cantAct = effects.cantAct.length > 0;
+  const attackCount = sheet.swings.filter((swing) => swing.choiceId === "attack").length;
+  const attackCost = cantAct
+    ? "Blocked"
+    : attackCount === 1
+      ? "1 strike left"
+      : turn.action || swingSpends(sheet.swings, "action")
+        ? "Action used"
+        : "1 Action";
   const bloodiedBlockedReason = cantAct
     ? `Can’t take Reactions (${reasonText(effects.cantAct)})`
     : !sheet.bloodiedUnbowed
       ? "Already used this short rest"
       : null;
 
+  useLayoutEffect(() => {
+    if (!hidden) document.getElementById("root")?.scrollTo({ top: 0 });
+  }, [phase, hidden]);
+
   useEffect(() => {
     onBind({
       reset: resetDecision,
       onUndo: () => {
         clearPlayReceipt();
-        setHaymakerCall(null);
-        setSwaggerCall(null);
+        setHistoryVersion((value) => value + 1);
       },
     });
   });
 
   return (
     <div hidden={hidden}>
-      <Stack gap={12}>
+      <Stack gap={8}>
         {!effects.dead ? (
           <TurnStrip
-            swings={sheet.swings ?? []}
+            swings={sheet.swings}
+            canAct={!cantAct}
             onNewTurn={() => {
-              setTurn({ ...FRESH_TURN });
-              setSheet((current) =>
-                (current.swings ?? []).length === 0
-                  ? current
-                  : { ...current, swings: [] },
-              );
+              setSheet((current) => ({
+                ...current,
+                turn: FRESH_TURN,
+                swings: [],
+                crit: false,
+              }));
+              clearPlayReceipt();
+              setHistoryVersion((value) => value + 1);
             }}
           />
         ) : null}
         {!effects.dead && phase !== "timing" ? (
-          <div
-            className={cx(
-              "sticky top-0 z-20 grid gap-2 rounded-xl border border-line bg-void/95 p-1.5 backdrop-blur",
-              phase === "result" ? "grid-cols-3" : "grid-cols-2",
-            )}
-          >
+          <div className="grid grid-cols-2 gap-2">
             <Button
-              size="sm"
               variant="secondary"
               icon={ArrowLeft}
               className="w-full px-2"
@@ -902,20 +603,7 @@ export function Play({
             >
               Back
             </Button>
-            {phase === "result" ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={Undo2}
-                className="w-full px-2"
-                disabled={snaps.length === 0}
-                onClick={undoLastMove}
-              >
-                Undo
-              </Button>
-            ) : null}
             <Button
-              size="sm"
               variant="ghost"
               icon={RotateCcw}
               className="w-full px-2"
@@ -926,34 +614,60 @@ export function Play({
           </div>
         ) : null}
         {!effects.dead && phase === "timing" && (
-          <Card>
-            <CardHeader icon={Compass}>What just happened?</CardHeader>
-            <CardBody>
-              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
-                <Button
-                  variant="primary"
-                  icon={Swords}
-                  onClick={() => pickTiming("turn")}
-                >
-                  My turn
-                </Button>
-                <Button
-                  variant="secondary"
-                  icon={Zap}
-                  onClick={() => pickTiming("reaction")}
-                >
-                  Reaction
-                </Button>
-                <Button
-                  variant="secondary"
-                  icon={RotateCcw}
-                  onClick={() => pickTiming("check-fail")}
-                >
-                  Failed check
-                </Button>
-              </div>
-            </CardBody>
-          </Card>
+          <Stack gap={6}>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-gold-soft">
+              <Compass className="size-4" aria-hidden />
+              What just happened?
+            </h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <Button
+                variant="primary"
+                className="col-span-2 sm:col-span-1"
+                icon={Swords}
+                onClick={() => pickTiming("turn")}
+              >
+                My turn
+              </Button>
+              <Button
+                variant="secondary"
+                icon={Zap}
+                className="px-1! text-sm!"
+                onClick={() => pickTiming("reaction")}
+              >
+                Reaction
+              </Button>
+              <Button
+                variant="secondary"
+                icon={RotateCcw}
+                className="px-1! text-sm!"
+                onClick={() => pickTiming("check-fail")}
+              >
+                Failed check
+              </Button>
+            </div>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-gold-soft">Quick actions</h2>
+              <button
+                type="button"
+                className="min-h-11 px-2 text-sm font-semibold text-gold hover:underline"
+                onClick={() => setBrowser(true)}
+              >
+                All moves →
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => pickMove(ACTIONS.find((a) => a.id === "attack")!)}
+              className="flex min-h-12 items-center gap-2 rounded-lg border border-gold/40 bg-surface px-3 text-left font-semibold text-ink hover:border-gold"
+            >
+              <Swords className="size-4 text-gold" aria-hidden />
+              Attack {signed(gary.attack - effects.d20Penalty)}
+              <span className="ml-auto text-sm font-medium text-muted">
+                {attackCost} ›
+              </span>
+            </button>
+            {initiative}
+          </Stack>
         )}
 
         {!effects.dead && sheet.holdingGrapple && phase === "timing" ? (
@@ -980,65 +694,22 @@ export function Play({
           </Card>
         ) : null}
 
-        {!effects.dead && phase === "timing" ? (
+        <Drawer
+          open={browser}
+          title="All moves"
+          icon={BookOpen}
+          onClose={() => setBrowser(false)}
+        >
           <ActionBrowser
-            customActions={customActions}
             sheet={sheet}
-            cantAct={cantAct}
-            bloodied={isBloodied(sheet.hp, gary)}
-            note={listNote}
-            rollHold={listRoll}
-            canUndo={listSnaps.length > 0}
-            follow={
-              listHaymaker === "pending"
-                ? "haymaker"
-                : listSwagger === "pending"
-                  ? "swagger"
-                  : null
-            }
-            onUse={spendFromList}
-            onUndo={undoListUse}
-            onHit={() => settleListHaymaker(true)}
-            onMiss={() => settleListHaymaker(false)}
-            onSwaggerFailed={() => settleListSwagger("failed")}
-            onSwaggerKept={() => settleListSwagger("succeeded")}
-            rolls={(action) => {
-              const dice =
-                "dice" in action
-                  ? action.dice?.filter(
-                      (die): die is "attack" | "damage" =>
-                        die === "attack" || die === "damage",
-                    )
-                  : undefined;
-              if (!dice || dice.length === 0) return null;
-              const spentRoll = listSnaps.some((snap) => snap.id === action.id);
-              const reason = blockReason(toSpendTarget(action), sheet, {
-                cantAct,
-                bloodied: isBloodied(sheet.hp, gary),
-              });
-              const part = economyKey(action.part);
-              const costsSheet = reason !== "Nothing on the sheet changes.";
-              const locked =
-                !spentRoll &&
-                ((reason != null && costsSheet) ||
-                  (costsSheet &&
-                    part != null &&
-                    (turnTrack[part] || swingSpends(sheet.swings ?? [], part))));
-              return (
-                <ActionRolls
-                  dice={dice}
-                  sheet={sheet}
-                  setSheet={setSheet}
-                  economy={economyKey(action.part)}
-                  spent={spentRoll}
-                  locked={locked}
-                  choiceId={action.id}
-                  onSpend={(swing, buffs) => spendFromList(action, swing, buffs)}
-                />
-              );
+            customActions={customActions}
+            onPick={pickMove}
+            onEdit={() => {
+              setBrowser(false);
+              setCatalogOpen(true);
             }}
           />
-        ) : null}
+        </Drawer>
 
         {!effects.dead && phase === "reaction" && (
           <Card>
@@ -1222,117 +893,155 @@ export function Play({
 
         {!effects.dead && phase === "result" && plan && (
           <Card>
-            <CardHeader
-              icon={ScrollText}
-              trailing={<CostChips labels={headerChips(plan)} />}
-            >
-              {plan.title}
-            </CardHeader>
+            <CardHeader icon={ScrollText}>{plan.title}</CardHeader>
             <CardBody>
               <Stack gap={14}>
                 {planSections(plan).map((section, index) => {
+                  const singleMove = plan.choices?.length === 1 && !activePlaybook;
                   const Icon = SECTION_ICONS[section.heading] ?? Swords;
                   const choices = (plan.choices ?? []).filter((choice) => {
                     if (choice.part !== section.heading) return false;
                     if (section.heading !== "No action") return true;
                     return (choice.cue ?? "open") === section.cue;
                   });
-                  const sectionUsed = choices.some((choice) =>
-                    usedIds.includes(choice.id),
-                  );
-                  if (
-                    !section.text &&
-                    section.dice.length === 0 &&
-                    choices.length === 0
-                  ) {
+                  if (!section.text && choices.length === 0) {
                     return null;
                   }
                   return (
                     <Stack key={`${section.heading}-${section.cue ?? ""}`} gap={6}>
-                      {index > 0 ? <Divider /> : null}
-                      <h3 className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
-                        <Icon className="size-3.5 text-gold" aria-hidden />
-                        {section.heading === "No action" && section.cue
-                          ? cueHeading(section.cue)
-                          : section.heading}
-                      </h3>
+                      {!singleMove && index > 0 ? <Divider /> : null}
+                      {!singleMove && (
+                        <h3 className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
+                          <Icon className="size-3.5 text-gold" aria-hidden />
+                          {section.heading === "No action" && section.cue
+                            ? cueHeading(section.cue)
+                            : section.heading}
+                        </h3>
+                      )}
                       {section.heading === "No action" && section.cue ? (
                         <Text tone="tertiary">{cueHint(section.cue)}</Text>
                       ) : null}
                       {section.text ? <Text>{section.text}</Text> : null}
-                      {section.dice.length > 0 ? (
-                        <ActionRolls
-                          dice={section.dice}
-                          sheet={sheet}
-                          setSheet={setSheet}
-                          economy={economyKey(section.heading)}
-                          choiceId={`section-${section.heading}`}
-                        />
-                      ) : null}
                       {choices.map((choice) => {
-                        const used = usedIds.includes(choice.id);
-                        const groupTaken =
-                          !!choice.group &&
-                          choices.some(
-                            (other) =>
-                              other.group === choice.group &&
-                              other.id !== choice.id &&
-                              usedIds.includes(other.id),
-                          );
-                        const cantAfford =
-                          choice.apply === "moxie" && sheet.moxie < choice.cost;
-                        const partKey = economyKey(choice.part);
-                        const partSpent =
-                          partKey != null &&
-                          (turnTrack[partKey] ||
-                            swingSpends(sheet.swings ?? [], partKey));
+                        const { part, paid, pending, tracked, blocked } =
+                          availability(choice);
+                        const swing = choice.dice?.includes("attack");
+                        const label =
+                          choice.auto === "brace"
+                            ? "Roll Brace Up"
+                            : choice.auto === "swagger"
+                              ? "Roll Swagger"
+                              : choice.cost > 0
+                                ? `Use ${choice.label}`
+                                : `Mark ${choice.label} used`;
                         return (
                           <div
                             key={choice.id}
-                            className={cx(
-                              "flex flex-col gap-1 rounded-lg border px-3 py-2.5",
-                              used
-                                ? "border-gold/50 bg-gold/[0.07]"
-                                : "border-line bg-well/40",
-                            )}
+                            className="flex min-w-0 flex-col gap-2 border-t border-line py-2 first:border-0"
                           >
-                            <Button
-                              variant={used ? "primary" : "secondary"}
-                              icon={used ? CircleCheck : choice.cost > 0 ? Flame : Check}
-                              className="w-full"
-                              disabled={
-                                used ||
-                                groupTaken ||
-                                (partSpent && !used) ||
-                                cantAfford ||
-                                (choice.apply === "dig-deep" && !sheet.digDeep) ||
-                                (choice.apply === "dig-deep-exhaustion" &&
-                                  !canDigDeepAgain(sheet.exhaustion)) ||
-                                (choice.apply === "swagger" &&
-                                  (!sheet.swagger || sheet.moxie < 1)) ||
-                                (choice.apply === "bloodied-unbowed" &&
-                                  !sheet.bloodiedUnbowed) ||
-                                (choice.apply === "guarded-mind" && !sheet.guardedMind) ||
-                                (choice.apply === "down-but-not-out" &&
-                                  (!sheet.downButNotOut || !isBloodied(sheet.hp, gary)))
-                              }
-                              onClick={() => commitChoice(choice)}
-                            >
-                              <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                                <span className="truncate">{choice.label}</span>
-                                <CostChips
-                                  labels={actionChips(
-                                    {
-                                      id: choice.id,
-                                      part: choice.part,
-                                      moxie: choice.cost,
-                                      apply: choice.apply,
-                                    },
-                                    sheet,
-                                  )}
-                                />
-                              </span>
-                            </Button>
+                            {(plan.choices?.length ?? 0) > 1 && (
+                              <h4 className="font-semibold text-ink">{choice.label}</h4>
+                            )}
+                            <CostChips
+                              labels={actionChips(
+                                {
+                                  id: choice.id,
+                                  part: choice.part,
+                                  moxie: choice.cost,
+                                  apply: choice.apply,
+                                },
+                                sheet,
+                              )}
+                            />
+                            {choice.dice && (
+                              <ActionRolls
+                                key={historyVersion}
+                                dice={choice.dice}
+                                sheet={sheet}
+                                setSheet={setSheet}
+                                economy={part}
+                                spent={paid}
+                                locked={!paid && !!blocked}
+                                choiceId={choice.id}
+                                onSpend={
+                                  tracked
+                                    ? (roll, buffs, critical) =>
+                                        commitChoice(choice, roll, buffs, critical)
+                                    : undefined
+                                }
+                              />
+                            )}
+                            {tracked && (
+                              <Button
+                                variant={swing ? "ghost" : "secondary"}
+                                icon={
+                                  paid || pending
+                                    ? CircleCheck
+                                    : choice.cost
+                                      ? Flame
+                                      : Check
+                                }
+                                disabled={!!blocked}
+                                onClick={() => commitChoice(choice)}
+                              >
+                                {swing ? `Mark ${choice.label} used` : label}
+                                {choice.cost ? ` · ${choice.cost} Moxie` : ""}
+                              </Button>
+                            )}
+                            {choice.id === "haymaker" && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  aria-label="Haymaker hit"
+                                  disabled={!turn.haymaker}
+                                  onClick={() => settleHaymaker(true)}
+                                >
+                                  Hit
+                                </Button>
+                                <Button
+                                  aria-label="Haymaker miss"
+                                  disabled={!turn.haymaker}
+                                  onClick={() => settleHaymaker(false)}
+                                >
+                                  Miss
+                                </Button>
+                              </div>
+                            )}
+                            {choice.id === "swagger" && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  disabled={!turn.swagger}
+                                  onClick={() => settleSwagger("failed")}
+                                >
+                                  Still failed
+                                </Button>
+                                <Button
+                                  disabled={!turn.swagger}
+                                  onClick={() => settleSwagger("succeeded")}
+                                >
+                                  Succeeded
+                                </Button>
+                              </div>
+                            )}
+                            {tracked && (
+                              <div
+                                aria-live="polite"
+                                className="h-12 overflow-y-auto text-sm leading-5 text-muted"
+                              >
+                                {receiptFor === choice.id && receipt ? (
+                                  <RollHold
+                                    rollId={receiptRoll?.id}
+                                    hold={receiptRoll?.hold ?? receipt}
+                                  >
+                                    {receipt}
+                                  </RollHold>
+                                ) : (
+                                  (blocked ??
+                                  (swing
+                                    ? "Roll here or mark it used if you rolled at the table."
+                                    : choice.detail))
+                                )}
+                              </div>
+                            )}
                             <RuleChips
                               bits={ruleBits({
                                 id: choice.id,
@@ -1340,127 +1049,15 @@ export function Play({
                                 summary: choice.detail,
                               })}
                             />
-                            {choice.id === "haymaker" ? (
-                              <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                  variant="secondary"
-                                  disabled={!used || haymakerCall !== "pending"}
-                                  onClick={() => settleHaymaker(true)}
-                                >
-                                  Hit
-                                </Button>
-                                <Button
-                                  variant="secondary"
-                                  disabled={!used || haymakerCall !== "pending"}
-                                  onClick={() => settleHaymaker(false)}
-                                >
-                                  Miss
-                                </Button>
-                              </div>
-                            ) : null}
-                            {choice.id === "swagger" ? (
-                              <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                  variant="secondary"
-                                  disabled={!used || swaggerCall !== "pending"}
-                                  onClick={() => settleSwagger("failed")}
-                                >
-                                  Still failed
-                                </Button>
-                                <Button
-                                  variant="secondary"
-                                  disabled={!used || swaggerCall !== "pending"}
-                                  onClick={() => settleSwagger("succeeded")}
-                                >
-                                  Succeeded
-                                </Button>
-                              </div>
-                            ) : null}
-                            {choice.dice ? (
-                              <ActionRolls
-                                dice={choice.dice}
-                                sheet={sheet}
-                                setSheet={setSheet}
-                                economy={economyKey(choice.part)}
-                                spent={used}
-                                locked={
-                                  !used &&
-                                  (groupTaken ||
-                                    partSpent ||
-                                    cantAfford ||
-                                    (choice.apply === "dig-deep" && !sheet.digDeep) ||
-                                    (choice.apply === "dig-deep-exhaustion" &&
-                                      !canDigDeepAgain(sheet.exhaustion)) ||
-                                    (choice.apply === "swagger" &&
-                                      (!sheet.swagger || sheet.moxie < 1)) ||
-                                    (choice.apply === "bloodied-unbowed" &&
-                                      !sheet.bloodiedUnbowed) ||
-                                    (choice.apply === "guarded-mind" &&
-                                      !sheet.guardedMind) ||
-                                    (choice.apply === "down-but-not-out" &&
-                                      (!sheet.downButNotOut ||
-                                        !isBloodied(sheet.hp, gary))))
-                                }
-                                choiceId={choice.id}
-                                onSpend={(swing, nextBuffs) =>
-                                  commitChoice(choice, swing, nextBuffs)
-                                }
-                              />
-                            ) : null}
                           </div>
                         );
                       })}
-                      {section.heading === "Bonus Action" &&
-                      selectedGoal === "survive" &&
-                      plan.apply === "moxie" ? (
-                        <Button
-                          variant="secondary"
-                          icon={sheet.digDeep ? Pickaxe : CircleCheck}
-                          disabled={!sheet.digDeep}
-                          onClick={() => {
-                            setSheet((s) => ({
-                              ...s,
-                              digDeep: false,
-                              digDeepActive: true,
-                            }));
-                            setReceipt((current) =>
-                              current
-                                ? `${current} Dig Deep is also on.`
-                                : "Dig Deep is on: bludgeoning, piercing, and slashing are resisted.",
-                            );
-                          }}
-                        >
-                          {sheet.digDeep ? "Also Dig Deep" : "Dig Deep used"}
-                        </Button>
-                      ) : null}
-                      {choices.length > 0 ? (
-                        <div
-                          className={cx(
-                            "flex min-h-11 items-center rounded-lg border px-3 py-2 text-sm",
-                            sectionUsed && receipt
-                              ? "border-gold/30 bg-gold/[0.06] text-gold-soft"
-                              : "border-dashed border-line text-faint",
-                          )}
-                          aria-live="polite"
-                        >
-                          {sectionUsed && receipt ? (
-                            <RollHold
-                              rollId={receiptRoll?.id}
-                              hold={receiptRoll?.hold ?? receipt}
-                            >
-                              {receipt}
-                            </RollHold>
-                          ) : (
-                            "Tap a move. The cost comes off immediately and the result shows here."
-                          )}
-                        </div>
-                      ) : null}
                     </Stack>
                   );
                 })}
-                <div className="rounded-lg border-l-2 border-gold/60 bg-well/50 px-3 py-2 text-sm text-muted italic">
-                  {plan.gym}
-                </div>
+                {plan.gym && (
+                  <div className="py-2 text-sm text-gold-soft italic">{plan.gym}</div>
+                )}
                 <PlanTips plan={plan} />
               </Stack>
             </CardBody>
@@ -1485,14 +1082,14 @@ export function Play({
             icon={ListOrdered}
             onClick={() => setReference("cheat")}
           >
-            Priority cheat sheet
+            Cheat sheet
           </Button>
           <Button
             variant="secondary"
             icon={BookOpen}
             onClick={() => setReference("glossary")}
           >
-            Rules glossary
+            Rules
           </Button>
         </div>
       </Stack>

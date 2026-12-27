@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { History, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { cx } from "../lib/cx";
+
 import { clockTime, timeAgo, useNow } from "../lib/time";
 import { Button, Drawer, Stack, Text } from "./index";
 
@@ -32,14 +32,16 @@ function isTyping(target: EventTarget | null) {
 }
 
 /**
- * Floating Undo / Redo / History control. Merges several timelines (e.g. sheet
+ * Persistent Undo / Redo / History control. Merges several timelines (e.g. sheet
  * and inventory) into one, ordered by when each change happened.
  */
 export function UndoBar({
   tracks,
   onTravel,
+  children,
 }: {
   tracks: Track[];
+  children?: ReactNode;
   /** Called after any undo/redo, e.g. to re-enable an "Apply" button. */
   onTravel?: () => void;
 }) {
@@ -114,7 +116,12 @@ export function UndoBar({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (!(e.metaKey || e.ctrlKey) || isTyping(e.target)) return;
+      if (
+        !(e.metaKey || e.ctrlKey) ||
+        isTyping(e.target) ||
+        document.querySelector("dialog[open]")
+      )
+        return;
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) {
         e.preventDefault();
@@ -133,25 +140,32 @@ export function UndoBar({
 
   const now = useNow(open);
   const PILL_BTN =
-    "inline-flex h-full cursor-pointer items-center gap-1.5 px-3 text-sm font-medium text-ink transition-colors hover:bg-raised/70 hover:text-gold-soft disabled:cursor-not-allowed disabled:text-faint disabled:hover:bg-transparent";
+    "inline-flex h-full min-w-11 cursor-pointer items-center justify-center gap-1 px-1 sm:px-4 text-sm font-medium text-ink transition-colors hover:bg-raised/70 hover:text-gold-soft disabled:cursor-not-allowed disabled:text-faint disabled:hover:bg-transparent";
 
   return (
     <>
       {createPortal(
-        <div className="pointer-events-none fixed bottom-3 left-3 z-30 flex flex-col items-start gap-2">
+        <div
+          data-combat-toolbar
+          className="fixed inset-x-0 bottom-0 z-30 h-[var(--toolbar-height)] border-t border-line bg-well px-2 pt-1.5"
+        >
           {toast ? (
             <div
               key={toast.id}
               role="status"
-              className="pointer-events-auto max-w-[min(18rem,calc(100vw-7rem))] animate-pop-in truncate rounded-lg border border-gold/40 bg-surface px-3 py-2 text-[0.8rem] text-gold-soft shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)]"
+              className="pointer-events-none absolute bottom-full left-1/2 mb-2 w-max max-w-[90vw] -translate-x-1/2 animate-pop-in rounded-lg border border-gold/40 bg-surface px-3 py-2 text-[0.8rem] text-gold-soft shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)]"
             >
               {toast.text}
             </div>
           ) : null}
-          <div className="pointer-events-auto flex h-12 items-stretch divide-x divide-line overflow-hidden rounded-full border border-line bg-surface/95 shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)] backdrop-blur">
+          <div
+            role="group"
+            aria-label="History and dice"
+            className="relative mx-auto grid h-12 max-w-2xl grid-cols-[1fr_44px_1.1fr_1.55fr] items-stretch divide-x divide-line sm:grid-cols-4"
+          >
             <button
               type="button"
-              className={cx(PILL_BTN, "pl-4")}
+              className={PILL_BTN}
               disabled={past.length === 0}
               title={past[0] ? `Undo: ${past[0].label}` : "Nothing to undo"}
               onClick={undoLatest}
@@ -163,21 +177,24 @@ export function UndoBar({
               type="button"
               className={PILL_BTN}
               disabled={future.length === 0}
-              aria-label={future[0] ? `Redo: ${future[0].label}` : "Nothing to redo"}
+              aria-label={future[0] ? `Redo: ${future[0].label}` : "Redo"}
               title={future[0] ? `Redo: ${future[0].label}` : "Nothing to redo"}
               onClick={redoNext}
             >
               <Redo2 className="size-4" aria-hidden />
+              <span className="hidden sm:inline">Redo</span>
             </button>
             <button
               type="button"
-              className={cx(PILL_BTN, "pr-4")}
+              className={PILL_BTN}
               aria-label="History"
               title="History"
               onClick={() => setOpen(true)}
             >
               <History className="size-4" aria-hidden />
+              History
             </button>
+            {children}
           </div>
         </div>,
         document.body,

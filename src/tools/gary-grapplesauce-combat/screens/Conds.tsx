@@ -84,7 +84,7 @@ export function ConditionsPanel({
                       : `Exhaustion ${level}`
                 }
                 className={cx(
-                  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg text-sm font-medium tabular-nums transition-colors",
+                  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg text-sm font-medium tabular-nums transition-colors",
                   on
                     ? dead
                       ? "bg-crimson text-ink"
@@ -119,14 +119,14 @@ export function ConditionsPanel({
         </Text>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-1.5 min-[430px]:grid-cols-2 sm:grid-cols-3">
         {CONDITION_DEFS.map((c) => {
           const on = Boolean(conditions[c.id]);
           return (
             <div
               key={c.id}
               className={cx(
-                "flex min-h-11 items-center gap-1 rounded-lg border pr-1.5 pl-2",
+                "flex min-h-11 items-center gap-1 rounded-lg border pl-2 [&>button:last-child]:size-11 [&>button:last-child]:justify-center",
                 on
                   ? "border-gold/70 bg-gold/12 text-gold-soft"
                   : "border-line bg-well/60 text-muted",
@@ -134,7 +134,7 @@ export function ConditionsPanel({
             >
               <button
                 type="button"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 text-left text-sm"
+                className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 text-left text-sm"
                 aria-pressed={on}
                 onClick={() => toggle(c.id)}
               >
@@ -143,7 +143,7 @@ export function ConditionsPanel({
                 ) : (
                   <Circle className="size-4 shrink-0 text-faint" aria-hidden />
                 )}
-                <span className="min-w-0 truncate">{c.label}</span>
+                <span className="min-w-0">{c.label}</span>
               </button>
               <Tip id={`cond-${c.id}` as keyof typeof GLOSSARY}>{null}</Tip>
             </div>

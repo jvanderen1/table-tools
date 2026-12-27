@@ -13,6 +13,18 @@ import { DEFAULT_SHEET, type Sheet } from "./sheet";
 const sheet = DEFAULT_SHEET;
 
 describe("damage", () => {
+  it.each([0, modifyDamage(1, "resistant"), modifyDamage(12, "immune")])(
+    "ignores %i damage at zero HP, even for a critical hit",
+    (damage) => {
+      for (const stable of [false, true]) {
+        const down = { ...sheet, hp: 0, stable, deathFailures: stable ? 0 : 2 };
+        const landing = previewHit(down, damage, 103, true);
+        expect(landing.failuresAdded).toBe(0);
+        expect(commitHit(down, landing)).toBe(down);
+      }
+    },
+  );
+
   it("halves, doubles, or drops a hit", () => {
     expect(modifyDamage(5, "resistant")).toBe(2);
     expect(modifyDamage(5, "vulnerable")).toBe(10);

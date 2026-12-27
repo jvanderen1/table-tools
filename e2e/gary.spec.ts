@@ -15,12 +15,12 @@ test("walks into a turn and back to the start", async ({ page }) => {
 });
 
 test("keeps damage and healing apart", async ({ page }) => {
-  await page.getByRole("tab", { name: "Hit" }).click();
-  await expect(page.getByRole("button", { name: "Take damage" })).toBeVisible();
+  await page.getByRole("tab", { name: "HP", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Take \d+ damage$/ })).toBeVisible();
   await page.getByRole("tab", { name: "Heal" }).click();
   await expect(page.getByRole("button", { name: "Heal", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Full HP" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Take damage" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Take \d+ damage$/ })).toHaveCount(0);
 });
 
 test("offers a hit die and a two-tap sheet reset", async ({ page }) => {
@@ -41,14 +41,14 @@ test("takes damage, drops to 0, and healing clears the death saves", async ({ pa
   const hp = page.getByRole("meter", { name: "Hit points" });
   await expect(hp).toHaveAttribute("aria-valuenow", "103");
 
-  await page.getByRole("tab", { name: "Hit" }).click();
+  await page.getByRole("tab", { name: "HP", exact: true }).click();
   await page.getByRole("textbox", { name: "Damage amount" }).fill("102");
-  await page.getByRole("button", { name: "Take damage" }).click();
+  await page.getByRole("button", { name: /^Take \d+ damage$/ }).click();
   await expect(hp).toHaveAttribute("aria-valuenow", "1");
 
   await page.getByRole("textbox", { name: "Damage amount" }).fill("1");
-  await page.getByRole("button", { name: "Take damage" }).click();
-  await expect(page.getByRole("button", { name: "Roll save" })).toBeVisible();
+  await page.getByRole("button", { name: /^Take \d+ damage$/ }).click();
+  await expect(page.getByRole("button", { name: "Roll death save" })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Now" }).getByText("Dying"),
   ).toBeVisible();
@@ -56,13 +56,13 @@ test("takes damage, drops to 0, and healing clears the death saves", async ({ pa
   await page.getByRole("textbox", { name: "Healing amount" }).fill("10");
   await page.getByRole("button", { name: "Heal", exact: true }).click();
   await expect(hp).toHaveAttribute("aria-valuenow", "10");
-  await expect(page.getByRole("button", { name: "Roll save" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Roll death save" })).toHaveCount(0);
 });
 
 test("spends a hit die after Gary is hurt", async ({ page }) => {
-  await page.getByRole("tab", { name: "Hit" }).click();
+  await page.getByRole("tab", { name: "HP", exact: true }).click();
   await page.getByRole("textbox", { name: "Damage amount" }).fill("20");
-  await page.getByRole("button", { name: "Take damage" }).click();
+  await page.getByRole("button", { name: /^Take \d+ damage$/ }).click();
   await expect(page.getByRole("meter", { name: "Hit points" })).toHaveAttribute(
     "aria-valuenow",
     "83",
@@ -81,13 +81,19 @@ test("spends a hit die after Gary is hurt", async ({ page }) => {
 test("spends Haymaker and undoes it from the plan", async ({ page }) => {
   await page.getByRole("button", { name: "My turn" }).click();
   await page.getByRole("button", { name: "Deal damage", exact: true }).click();
-  await page.getByRole("button", { name: "Haymaker" }).click();
+  await page.getByRole("button", { name: /^Use Haymaker/ }).click();
   const moxie = (left: number) =>
-    page.getByRole("paragraph").filter({ hasText: new RegExp(`^${left}/5$`) });
+    page.getByRole("button", { name: `Set Moxie, ${left} of 5` });
   await expect(moxie(4)).toBeVisible();
-  await page.locator(".sticky").getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await expect(moxie(5)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Haymaker" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Use Haymaker/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: /^Redo/ }).click();
+  await expect(moxie(4)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Use Haymaker/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Haymaker hit", exact: true }).click();
+  await expect(moxie(5)).toBeVisible();
 });
 
 test("taking off the lifting belt lowers the punch", async ({ page }) => {
@@ -100,9 +106,9 @@ test("taking off the lifting belt lowers the punch", async ({ page }) => {
 });
 
 test("a condition changes what Gary can do", async ({ page }) => {
-  await page.getByRole("tab", { name: "Conds" }).click();
+  await page.getByRole("tab", { name: "Status" }).click();
   await page.getByRole("button", { name: "Blinded", exact: true }).click();
-  await expect(page.getByText("Attack +9 Dis")).toBeVisible();
+  await expect(page.getByText("Attack +9 Dis").filter({ visible: true })).toBeVisible();
 });
 
 test("the dice tray rolls a die into the log", async ({ page }) => {
@@ -131,8 +137,8 @@ test("clicks pass through the dice", async ({ page }) => {
   await tray.getByRole("button", { name: "Roll 1d20" }).click();
   const show = page.locator("[data-dice-show]");
   await expect(show).toBeVisible();
-  await page.getByRole("tab", { name: "Hit" }).click();
-  await expect(page.getByRole("button", { name: "Take damage" })).toBeVisible();
+  await page.getByRole("tab", { name: "HP", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Take \d+ damage$/ })).toBeVisible();
   await expect(show).toBeVisible();
   await expect(tray.getByText("1d20").first()).toBeVisible();
 });
@@ -145,4 +151,76 @@ test("the dashboard initiative tile rolls into the dice tray", async ({ page }) 
   await expect(
     tray.getByRole("listitem").filter({ hasText: "Initiative" }),
   ).toBeVisible();
+});
+
+test("a narrow phone can start combat and set Moxie to zero without scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  for (const name of ["My turn", "Reaction", "Failed check", /^Attack \+9/]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+  }
+  await expect(page.getByRole("tab", { name: "More" })).toBeVisible();
+  await page.getByRole("button", { name: "Set Moxie, 5 of 5" }).click();
+  await page.getByRole("button", { name: "Set Moxie to 0" }).click();
+  await expect(page.getByRole("button", { name: "Set Moxie, 0 of 5" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Set Moxie, 5 of 5" })).toBeVisible();
+});
+
+test("the attack shortcut spends only on a roll and restores a turn with Undo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const action = page.getByRole("button", { name: /^Action (Ready|Used)$/ });
+  await page.getByRole("button", { name: /^Attack \+9/ }).click();
+  await expect(action).toHaveAttribute("aria-pressed", "false");
+  const attack = page.getByRole("button", { name: /Roll to hit/ });
+  await attack.click();
+  await expect(action).toHaveAttribute("aria-pressed", "true");
+  await attack.click();
+  await expect(attack).toBeDisabled();
+  await page.getByRole("button", { name: "Clear dice", exact: true }).click();
+  await expect(page.locator("[data-dice-show]")).toHaveCount(0);
+  await page.getByRole("button", { name: "New turn" }).click();
+  await expect(action).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(attack).toBeDisabled();
+  await expect(action).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a zero or immune hit cannot add a death save failure by button or Enter", async ({
+  page,
+}) => {
+  await page.getByRole("tab", { name: "HP", exact: true }).click();
+  const amount = page.getByRole("textbox", { name: "Damage amount" });
+  for (const n of [102, 1]) {
+    await amount.fill(String(n));
+    await amount.press("Enter");
+  }
+  await page.getByRole("tab", { name: "Damage", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Take 0 damage" })).toBeDisabled();
+  await amount.press("Enter");
+  await expect(page.getByText("Failures 0/3")).toBeVisible();
+  await amount.fill("12");
+  await page.locator("summary").filter({ hasText: "Auto" }).click();
+  await page.getByRole("button", { name: "None", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Take 0 damage" })).toBeDisabled();
+  await amount.press("Enter");
+  await expect(page.getByText("Failures 0/3")).toBeVisible();
+});
+
+test("shows full roll names and resets an added disadvantage", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.getByRole("tab", { name: "Roll", exact: true }).click();
+  await page.getByRole("tab", { name: "Checks" }).click();
+  const mode = page.getByRole("combobox", { name: /Constitution check mode/ });
+  await mode.selectOption("disadvantage");
+  await expect(mode).toHaveValue("disadvantage");
+  await page.getByRole("button", { name: /Roll Constitution check/ }).click();
+  await expect(mode).toHaveValue("normal");
+  await page.getByRole("tab", { name: "Skills" }).click();
+  await expect(page.getByRole("button", { name: /Roll Athletics/ })).toBeVisible();
 });

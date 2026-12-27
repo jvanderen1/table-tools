@@ -4,23 +4,23 @@ Phone, dark, one hand. Colors and type live in `src/styles.css` (`@theme`). Comp
 
 ## Color
 
-| Token                     | Use                                           |
-| ------------------------- | --------------------------------------------- |
-| `void`                    | Page background                               |
-| `well`                    | Inputs, recessed rows, segmented shell        |
-| `surface`                 | Cards, selected tab                           |
-| `raised`                  | Hover on a recessed control                   |
-| `line`                    | Borders                                       |
-| `ink` / `muted` / `faint` | Primary, secondary, and tertiary text         |
-| `gold` / `gold-soft`      | Selection, titles, the thing you can tap next |
-| `crimson`                 | Danger, a bad number                          |
-| `verdant`                 | A use that is ready or currently on           |
+| Token                     | Use                                    |
+| ------------------------- | -------------------------------------- |
+| `void`                    | Page background                        |
+| `well`                    | Inputs, recessed rows, segmented shell |
+| `surface`                 | Cards and grouped content              |
+| `raised`                  | Selected segments and hover states     |
+| `line`                    | Borders                                |
+| `ink` / `muted` / `faint` | Primary, secondary, and tertiary text  |
+| `gold` / `gold-soft`      | Titles, tab underline, primary action  |
+| `crimson`                 | Danger, a bad number                   |
+| `verdant`                 | Ready, active, or successful           |
 
-Gold means selected or available. Crimson means danger. Verdant means a resource is ready. Do not invent a new accent for one screen.
+Reserve a solid gold fill for the next recommended action. Use an underline for the active main tab and a raised background for a selected segment. Pair color with text or an icon so players can identify the state at a glance.
 
 ## Type
 
-Cinzel (`font-display`) is for the page title and card headers. Inter is for everything else. `Eyebrow` is the small caps label above a control. `Text` carries body copy: default, `secondary`, or `tertiary`.
+Use Cinzel (`font-display`) for names and major headings. Use Inter for card labels, controls and body text. `Eyebrow` sets small caps above a control. `Text` supports the default, `secondary` and `tertiary` tones.
 
 ## Space and targets
 
@@ -37,7 +37,7 @@ Cinzel (`font-display`) is for the page title and card headers. Inter is for eve
 | `Card`, `CardHeader`, `CardBody` | A grouped block on the page                                                           |
 | `Button`                         | An action. `primary` is the one next step, `secondary` is the rest, `danger` destroys |
 | `IconButton`                     | One icon, no word (stepper, close-sized action)                                       |
-| `ToggleButton`                   | On/off. Layout classes are yours; the gold selected state is not                      |
+| `ToggleButton`                   | On/off. The component supplies the active state in green.                             |
 | `Segmented`                      | A few mutually exclusive modes (Damage/Heal, Play/HP/Roll)                            |
 | `Choice`                         | A row in a list. `quiet` inside a scroller                                            |
 | `Chip`                           | A dense cost or count. `Pill` is the larger status word                               |

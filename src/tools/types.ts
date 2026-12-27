@@ -5,6 +5,8 @@ export type ToolMeta = {
   id: string;
   title: string;
   shortTitle?: string;
+  portrait?: string;
+  subtitle?: string;
   summary: string;
   /** Character / campaign label shown on the home card */
   tags: string[];

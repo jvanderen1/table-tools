@@ -71,9 +71,9 @@ On phones, the four main tabs are **Play**, **HP**, **Roll** and **Status**. Ope
 
 On phones, tap HP to edit hit points, Moxie to set a value from 0 to 5, or the status line to see details. Conditions take priority over ready abilities. The full panel lives under **Status** on phones and beside the tabs on desktop.
 
-- **Ready** — three permanent tiles (Unbowed, Swagger, Dig Deep): green check = ready, dim + struck = used, gold = Dig Deep on. Tap for the rules.
+- **Limited uses** shows Unbowed, Swagger and Dig Deep. A check means ready, a strike through the name means used, and a shield means Dig Deep is active. Tap a name for the rules.
 - **Now** shows Bloodied, Exhaustion and conditions. If more than four apply, the fourth slot opens the full list.
-- **Effects** — what those mean for Gary’s numbers, 2 × 2 slots, same “+N more” rule, plus **Details**.
+- **Effects** shows up to four changes to Gary’s numbers. On a phone, expand **Active conditions & effects** to see both grids or open **Full breakdown** for the details.
 
 Open **Auto** on the Damage screen to override resistance or mark a magical hit. **Heal** includes temporary HP and Full HP.
 
@@ -94,9 +94,12 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 
 ### Decision tree behavior
 
-- **Abilities** (`rules/ability.ts`) are one record per move: cost, trigger, effects, chips, and the glossary line. `rules/actions.ts` re-exports that catalog. A trigger of `choose` or `as-you-attack` is “Before you swing.” `on-hit` is “When you hit.” Anything else is “When it comes up.” Haymaker is called as you attack, before you know the result. Hard Knocks, the push, and Stop and Drop wait for a hit. Dig Deep can be taken with nothing having happened. The glossary copies those records, and keeps separate entries only for things that are not buttons (Moxie, Iron Chin, Bloodied, Squared Circle). Every move is in at least one plan. **All actions** on the Play tab adds custom moves.
-- **Playbooks** (`rules/playbooks.ts`) are situations that only name those action ids. My turn lists them (including Meat Shield, caster shutdown, comeback). Reaction and Failed roll use the same list. Custom playbooks show up beside the built-in ones.
-- Open **All moves** on Play to search by name or browse Action, Bonus, Reaction and Anytime. Each move shows short named chips; tap one for the rules. The same ⓘ sits on Hard Knocks, Endanger, Provoke, Push, Grapple, and Shove after a hit, and on every move in the list, even when the button is off. Playbook buttons are the situation name, with ⓘ for what is inside. Meat Shield’s half cover is free while **Holding a grapple** is on (status card): +2 AC and +2 Dex saves against anyone you are not grappling. The Meat Shield button only spends 1 Moxie to redirect a miss. Rolling a move’s dice the first time spends that move (Moxie included). Another swing of the same move does not spend it again. Undo puts Action, Bonus, or Reaction back only when the undone step is that first roll. Attack and One-Two allow two to-hit rolls; after the second is called, To hit and Hit stay off until New turn.
+- **Abilities** (`rules/ability.ts`) are one record per move: cost, trigger, effects, chips, and the glossary line. `rules/actions.ts` re-exports that catalog. A trigger of `choose` or `as-you-attack` is “Before you swing.” `on-hit` is “When you hit.” Anything else is “When it comes up.” Haymaker is called as you attack, before you know the result. Hard Knocks, the push, and Stop and Drop wait for a hit. Dig Deep can be taken with nothing having happened. The glossary copies those records, and keeps separate entries only for things that are not buttons (Moxie, Iron Chin, Bloodied, Squared Circle). Every move is in at least one plan. To add custom moves, open **Choose a move → Manage moves**.
+- **Choose a move** lists the turn plans from `rules/playbooks.ts` alongside custom plans. **Reaction options** and **Failed check** use the same catalog.
+- **All moves** lets you search by name or browse by action type. Tap ⓘ to read a rule, even if the move is unavailable.
+- **Attack** and **Deal damage** show one strike at a time. Call **Haymaker** before rolling. It costs 1 Moxie. A hit refunds the point and deals maximum damage. A miss spends it.
+- **Roll to hit** and **Use my dice** both spend the move on the first strike. If you roll at the table, call **Hit** or **Miss** and mark **Damage at table** after a hit. Attack and One-Two Punch each allow two strikes for one payment. Open **Other strikes** for bonus or reaction choices in the plan.
+- While **Holding a grapple** is active, the AC display separates the held target from everyone else. Half cover adds 2 to AC and Dexterity saves against others. Choose **Held target** before a Dexterity save against the creature Gary is holding. The Meat Shield reaction costs 1 Moxie to redirect a miss.
 - For physical dice, use **Mark … used** to spend the action without rolling. Brace Up and Swagger roll and apply their costs immediately.
 - An unavailable move stays in place with the reason it’s blocked.
 
@@ -135,17 +138,17 @@ Buttons use the same condition math as the effects card (Exhaustion −2 per lev
 | Ability checks | Str +5, Dex +3, Con +3, Int +0, Wis +2, Cha +1                   |
 | Skills         | Athletics +13, Perception +6, Insight +6                         |
 
-Roll **Initiative** from Play or Status on a phone, or below AC and Speed on desktop. The mode selector shows how conditions, buffs and your manual choice combine. Each manual choice lasts one roll. Attack, damage and critical hits are on Play.
+Tap **Roll initiative** on Play or Status on a phone, or under the stats on desktop. The mode selector shows the effect of conditions, buffs and your manual choice. A manual choice lasts one roll.
 
 Open **Dice** in the toolbar. Use − and + to remove or add dice, up to 20 of each size from d4 through d100. Set a modifier and roll. **Reset** empties the pool. **Clear log** removes past rolls and leaves HP alone.
 
-On phones, open the top menu for Settings and Backup. **Settings** remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`) and the timer (`dice-hold`, at least 3 seconds, default 5). Taps pass through the dice to the sheet. Tap **Clear** beside Dice or press Escape to dismiss a throw. **Stay** keeps the dice visible until you dismiss them or roll again.
+On phones, open the top menu for Settings and Backup. **Settings** remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`) and the timer (`dice-hold`, at least 3 seconds, default 5). Reduced motion turns dice animation off by default. An explicit **Show dice** setting takes priority. Taps pass through the dice to the sheet. Tap **Clear** beside Dice or press Escape to dismiss a throw. **Stay** keeps the dice visible until you dismiss them or roll again.
 
 `src/ui/DiceShow.tsx` uses `@3d-dice/dice-box-threejs` to land on the faces from the same `crypto.getRandomValues` roll saved in the log (`faces`). The other build, `@3d-dice/dice-box`, lets physics pick the result. `src/ui/diceSound.ts` synthesizes the clatter. While the dice move, the sheet holds the total until they settle. Advantage shows both d20s. A d100 uses a tens die (00–90) and a ones die (0–9). Together, 00 and 0 mean 100. The roll log works offline even with animation and sound off.
 
 **Every roll is logged in one place.** Roll tab saves/checks/skills/Swagger, the Play-plan dice (to-hit, damage, Brace Up, Swagger), and the tray all write to the shared log in `rules/rollLog.ts` (React context provided by `GaryCombatTool`, persisted under `roll-log`, last 50). The tray’s **Latest roll** box shows the newest roll from anywhere with how long ago it was. The **Roll log** under it lists every roll including that one (gold-outlined, tagged “Latest”), each with its time ago; hover or long-press a row for the exact time. Crits are gold, misses and auto-fails red.
 
-**Crit toggle.** One shared flag (migrated from `crit` to the sheet) shown as a **Crit** button next to every Damage button. A natural 20 on an attack turns it on, any other attack roll turns it off, and a damage roll uses it (2d10+5) and then turns it off. Tap it to set it by hand (e.g. hitting a Paralyzed target within 5 ft).
+**Critical hits.** A natural 20 automatically marks the strike as critical. Tap **Crit** to change it by hand before damage, including when using physical dice. A critical hit doubles the damage dice for that strike, normally to 2d10+5.
 
 On a Play plan, to-hit, damage, Brace Up, and Swagger sit under the action they belong to.
 
@@ -155,7 +158,9 @@ Open **Status** for the effects on Gary’s rolls and movement. Athletics is und
 
 **Buffs** (the row under the grapple switch) are spells other people put on Gary: Guidance, Resistance, Bless, Bardic Inspiration, advantage on one ability’s checks, and Shield of Faith (+2 AC). Armed buffs are added on the roll they match: Guidance on a check or initiative, Resistance on a save (including a death save), Bless on an attack or save, Bardic Inspiration on any of those, advantage on checks with that ability. One-shot dice then drop off. Pause a chip first if that roll should not spend it. A natural 1 or natural 20 on an attack or death save does not spend a one-shot die. Bless and Shield of Faith stay until removed. A short or long rest clears them.
 
-**This turn** on the Play tab is Action / Bonus / Reaction, each Ready or Used. Tap a chip to mark it yourself. Using a move marks its part, and **New turn** clears the three plus Hard Knocks and the tavern push. The sheet does not know a target’s AC or a check’s DC. After an attack roll, a natural 20 counts as a hit and a natural 1 as a miss; otherwise tap Hit or Miss. A hit unlocks Hard Knocks (once), Push 5 ft (once), Grapple, and Shove.
+**This turn** shows whether Gary’s Action, Bonus and Reaction are ready, used or blocked. Tap the pencil to record table actions. Use **Undo** to restore a move you rolled here. **Reset turn** clears all three, the strikes, Hard Knocks and the tavern push.
+
+On an attack roll the app calls a natural 20 a hit and a natural 1 a miss. For any other result, compare the total with the target’s AC and tap **Hit** or **Miss**. Open **On-hit options** for Hard Knocks, Push 5 ft, Grapple and Shove.
 
 ## Limited uses (track in Rest)
 
@@ -185,10 +190,10 @@ Gary-specific math (e.g. Brace Up `1d10+12`, Bloodied temp HP 36) is annotated i
 
 `Tool.tsx` is the front door: the sheet, the gear, the open tab, and the roll log. It renders the header and one screen.
 
-| Folder     | What lives there                                                                                                                                                                                                                                                                                      |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rules/`   | No markup. The sheet, damage, plans, abilities, playbooks, conditions, buffs, dice, the turn, spending, costs, stats, gear numbers, and the glossary. Tests sit next to the file. `rules/stats.ts`, `rules/turn.ts`, and `rules/rollLog.ts` also hold the React context the screens read.             |
-| `screens/` | One file per thing on the phone. `Play.tsx` is the timing and goal flow. `Hit.tsx`, `Roll.tsx`, `Status.tsx`, `Conds.tsx`, `Rest.tsx`, `Gear.tsx`, and `Bio.tsx` are the other tabs and the header. `advantage.tsx` is the roll mode selector for initiative, death saves, attacks, saves and checks. |
+| Folder     | What lives there                                                                                                                                                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rules/`   | No markup. The sheet, damage, plans, abilities, playbooks, conditions, buffs, dice, the turn, spending, costs, stats, gear numbers, and the glossary. Tests sit next to the file. `rules/stats.ts`, `rules/turn.ts`, and `rules/rollLog.ts` also hold the React context the screens read.                                                  |
+| `screens/` | One file per thing on the phone. `Play.tsx` handles timing and goals. `Strike.tsx` handles the active strike. `Hit.tsx`, `Roll.tsx`, `Status.tsx`, `Conds.tsx`, `Rest.tsx`, `Gear.tsx`, and `Bio.tsx` are the other tabs and the header. `advantage.tsx` is the roll mode selector for initiative, death saves, attacks, saves and checks. |
 
 - Home card: `meta.ts`
 - Shared chrome: `src/ui` (Card, Button, Stat, Accordion, Drawer…), persistence: `src/lib/usePersistentState.ts`

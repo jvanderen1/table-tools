@@ -45,7 +45,9 @@ describe("sheet", () => {
       swings: [swing("a", true), swing("b", false)],
     };
     expect(describeSheetChange(first, extra)?.label).toBe("Extra attack");
-    expect(describeSheetChange(extra, { ...extra, swings: [] })?.label).toBe("New turn");
+    expect(describeSheetChange(extra, { ...extra, swings: [] })?.label).toBe(
+      "Reset turn",
+    );
     expect(describeSheetChange(DEFAULT_SHEET, DEFAULT_SHEET)).toBeNull();
   });
 

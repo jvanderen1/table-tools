@@ -44,13 +44,13 @@ import {
   Text,
   fieldClass,
 } from "../../../ui";
+import { Select } from "./fields";
 
 const FIELD = fieldClass;
 const STEP =
-  "grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-well/70 text-ink hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-40";
-const LABEL = "text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint";
-const CHECK_ROW =
-  "flex min-h-10 items-center gap-2 rounded-lg border border-line bg-well/60 px-3 text-sm";
+  "grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg bg-well/70 text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40";
+const LABEL = "text-xs font-semibold uppercase tracking-[0.06em] text-muted";
+const CHECK_ROW = "flex min-h-11 items-center gap-2 border-b border-line text-sm";
 
 function itemId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -81,7 +81,7 @@ const SCORE_TILES: Tile[] = ABILITIES.map(({ id, label }) => ({
 }));
 
 const COMBAT_TILES: Tile[] = [
-  { from: ["ac", "con"], label: "AC", value: (g) => `${g.ac}`, delta: (g) => g.ac },
+  { from: ["ac", "con"], label: "Base AC", value: (g) => `${g.ac}`, delta: (g) => g.ac },
   {
     from: ["attack", "str"],
     label: "To hit",
@@ -133,18 +133,12 @@ function StatTile({ tile, gary }: { tile: Tile; gary: GaryStats }) {
   return (
     <div
       title={from.length > 0 ? from.join("\n") : "No gear bonus"}
-      className={cx(
-        "flex h-[4.75rem] flex-col items-center justify-center rounded-lg border px-1 text-center",
-        delta !== 0 ? "border-gold/40 bg-gold/[0.06]" : "border-line bg-well/60",
-      )}
+      className="flex h-[4.75rem] flex-col items-center justify-center px-1 text-center"
     >
       <span className="text-[0.75rem] font-semibold uppercase tracking-wide text-faint">
         {tile.label}
       </span>
-      <span
-        key={shown}
-        className="animate-pop-in text-[0.95rem] font-semibold tabular-nums text-ink"
-      >
+      <span key={shown} className="text-base font-semibold tabular-nums text-ink">
         {shown}
       </span>
       <span
@@ -172,15 +166,14 @@ function GearStats() {
               <StatTile key={tile.label} tile={tile} gary={gary} />
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-1.5 min-[440px]:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1.5 border-t border-line pt-2 min-[440px]:grid-cols-4">
             {COMBAT_TILES.map((tile) => (
               <StatTile key={tile.label} tile={tile} gary={gary} />
             ))}
           </div>
           <Text tone="tertiary">
-            Flip a switch on an item to wear it or take it off. Gold tiles are above
-            Gary’s base (Str 8, Con 17, proficiency +4). Header, rolls, and plans all
-            follow these.
+            Switch an item on to equip it. The values under each stat show what gear adds
+            to Gary’s base (Str 8, Con 17, proficiency +4).
           </Text>
         </Stack>
       </CardBody>
@@ -314,7 +307,7 @@ export function InventoryPanel({
                 {COINS.map((coin) => (
                   <label
                     key={coin}
-                    className="flex flex-col items-center gap-0.5 rounded-lg border border-line bg-well/60 px-1 pt-1 pb-1.5"
+                    className="flex flex-col items-center gap-0.5 rounded-lg border border-line bg-well px-1 pt-1 pb-1.5 focus-within:border-gold"
                   >
                     <span className="text-[0.68rem] font-semibold uppercase text-faint">
                       {coin}
@@ -352,7 +345,7 @@ export function InventoryPanel({
               />
               <Button
                 type="submit"
-                variant="primary"
+                variant={editing ? "secondary" : "primary"}
                 icon={Plus}
                 className="shrink-0"
                 disabled={draft.trim() === ""}
@@ -368,7 +361,7 @@ export function InventoryPanel({
 
             <ul
               ref={listRef}
-              className="m-0 flex h-[26rem] list-none flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-xl border border-line bg-well/30 p-1.5"
+              className="m-0 flex h-[26rem] list-none flex-col divide-y divide-line overflow-y-auto overscroll-contain p-0"
               aria-label={`${items.length} items`}
             >
               {items.length === 0 ? (
@@ -396,12 +389,11 @@ export function InventoryPanel({
                   <li
                     key={item.id}
                     className={cx(
-                      "flex min-h-14 shrink-0 animate-pop-in items-center gap-2 rounded-lg border bg-surface/80 px-2 py-1.5",
-                      active ? "border-gold/50" : "border-line",
+                      "flex min-h-14 shrink-0 items-center gap-1 py-1.5",
                       item.qty === 0 && "opacity-50",
                     )}
                   >
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center">
                       <button
                         type="button"
                         className={STEP}
@@ -426,7 +418,7 @@ export function InventoryPanel({
                     </div>
                     <button
                       type="button"
-                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-raised/50"
+                      className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-raised/50"
                       onClick={() => setEditing(item.id)}
                     >
                       <span className="flex min-w-0 flex-1 flex-col items-start">
@@ -444,11 +436,7 @@ export function InventoryPanel({
                         <span
                           className={cx(
                             "w-full truncate text-xs",
-                            status
-                              ? active
-                                ? "text-gold-soft"
-                                : "text-faint"
-                              : "text-faint",
+                            active ? "text-verdant" : "text-faint",
                           )}
                         >
                           {status
@@ -457,7 +445,10 @@ export function InventoryPanel({
                               "Tap to add details"}
                         </span>
                       </span>
-                      <Pencil className="size-3.5 shrink-0 text-faint" aria-hidden />
+                      <Pencil
+                        className="hidden size-3.5 shrink-0 text-faint min-[400px]:block"
+                        aria-hidden
+                      />
                     </button>
                     {item.effects.length > 0 ? (
                       <button
@@ -466,14 +457,14 @@ export function InventoryPanel({
                         aria-checked={item.equipped}
                         aria-label={`Equip ${item.name}`}
                         title={item.equipped ? "Equipped" : "Not equipped"}
-                        className="flex h-10 w-11 shrink-0 cursor-pointer items-center justify-center"
+                        className="flex size-11 shrink-0 cursor-pointer items-center justify-center"
                         onClick={() => toggleEquip(item.id)}
                       >
                         <span
                           className={cx(
                             "relative h-6 w-10 rounded-full border transition-colors",
                             item.equipped
-                              ? "border-gold bg-gold/80"
+                              ? "border-verdant bg-verdant"
                               : "border-line bg-well",
                           )}
                         >
@@ -587,7 +578,7 @@ function ItemEditor({
                 </span>
                 <button
                   type="button"
-                  className={cx(STEP, "size-9")}
+                  className={STEP}
                   aria-label={`Remove ${effectLabel(effect)}`}
                   onClick={() =>
                     onChange({ effects: item.effects.filter((_, i) => i !== index) })
@@ -596,8 +587,7 @@ function ItemEditor({
                   <X className="size-4" aria-hidden />
                 </button>
               </div>
-              <select
-                className={cx(FIELD, "py-1.5")}
+              <Select
                 aria-label="Effect"
                 value={effect.target}
                 onChange={(e) => changeTarget(index, e.target.value as EffectTarget)}
@@ -607,7 +597,7 @@ function ItemEditor({
                     {t.label}
                   </option>
                 ))}
-              </select>
+              </Select>
               <label className="flex items-center gap-2">
                 <span className={cx(LABEL, "w-14 shrink-0")}>Amount</span>
                 <input
@@ -652,7 +642,7 @@ function ItemEditor({
       <label className={cx(CHECK_ROW, "cursor-pointer")}>
         <input
           type="checkbox"
-          className="size-4 accent-gold"
+          className="size-4 accent-verdant"
           checked={item.needsAttunement}
           onChange={(e) => onChange({ needsAttunement: e.target.checked })}
         />
@@ -666,7 +656,7 @@ function ItemEditor({
       >
         <input
           type="checkbox"
-          className="size-4 accent-gold"
+          className="size-4 accent-verdant"
           checked={item.attuned}
           disabled={!canAttune}
           onChange={(e) => onChange({ attuned: e.target.checked })}

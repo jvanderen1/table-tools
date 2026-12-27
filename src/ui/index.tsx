@@ -79,12 +79,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section
-      className={cx(
-        "overflow-hidden rounded-xl border border-line bg-surface/85 shadow-[0_1px_0_0_rgba(197,160,89,0.06)_inset,0_12px_32px_-18px_rgba(0,0,0,0.8)]",
-        className,
-      )}
-    >
+    <section className={cx("overflow-hidden rounded-xl bg-surface/80", className)}>
       {children}
     </section>
   );
@@ -100,18 +95,18 @@ export function CardHeader({
   icon?: LucideIcon;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-line/80 bg-well/40 px-4 py-2.5">
-      <div className="flex min-w-0 items-center gap-2 font-display text-[0.82rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
-        {Icon ? <Icon className="size-4 shrink-0 text-gold" aria-hidden /> : null}
+    <div className="flex items-center justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
+      <h2 className="flex min-w-0 items-center gap-2 font-sans text-base leading-snug font-semibold">
+        {Icon ? <Icon className="size-4 shrink-0 text-gold-soft" aria-hidden /> : null}
         <span className="min-w-0">{children}</span>
-      </div>
+      </h2>
       {trailing}
     </div>
   );
 }
 
 export function CardBody({ children }: { children: ReactNode }) {
-  return <div className="p-4">{children}</div>;
+  return <div className="p-3 sm:p-4">{children}</div>;
 }
 
 export function Text({
@@ -159,8 +154,8 @@ export function Stat({
 }) {
   const body = (
     <>
-      <div className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint">
-        {Icon ? <Icon className="size-3.5 text-gold/80" aria-hidden /> : null}
+      <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
+        {Icon ? <Icon className="size-3.5" aria-hidden /> : null}
         {label}
       </div>
       <div
@@ -177,10 +172,10 @@ export function Stat({
   );
   const className = cx(
     "min-w-0 px-3 py-2 text-left",
-    !plain && "rounded-lg border border-line bg-well/70",
+    !plain && "rounded-lg bg-well/70",
     onClick && !extraClass && "w-full cursor-pointer",
     onClick && extraClass && "cursor-pointer",
-    !plain && onClick && "hover:border-gold/50",
+    !plain && onClick && "hover:bg-raised",
     extraClass,
   );
   if (!onClick) return <div className={className}>{body}</div>;
@@ -201,10 +196,8 @@ export function Pill({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[0.78rem] leading-snug",
-        active
-          ? "border-gold/60 bg-gold/10 text-gold-soft"
-          : "border-line bg-well/70 text-muted",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[0.8125rem] leading-snug",
+        active ? "bg-verdant/10 text-verdant" : "bg-well/70 text-muted",
       )}
     >
       {children}
@@ -214,11 +207,12 @@ export function Pill({
 
 const BUTTON_VARIANTS = {
   primary:
-    "border-gold/70 bg-gradient-to-b from-gold-soft to-gold text-void shadow-[0_6px_18px_-8px_rgba(197,160,89,0.7)] hover:from-gold-soft hover:to-gold-soft",
-  secondary: "border-line bg-raised/70 text-ink hover:border-gold/50 hover:bg-raised",
-  ghost: "border-transparent bg-transparent text-muted hover:bg-raised/50 hover:text-ink",
-  danger:
-    "border-crimson/70 bg-crimson/85 text-ink shadow-[0_6px_18px_-8px_rgba(155,35,53,0.8)] hover:bg-crimson",
+    "border-transparent enabled:bg-gradient-to-b from-gold-soft to-gold text-void hover:to-gold-soft",
+  secondary:
+    "border-line bg-raised/85 text-ink enabled:hover:border-gold/50 enabled:hover:bg-raised",
+  ghost:
+    "border-transparent bg-transparent text-muted enabled:hover:bg-raised/50 enabled:hover:text-ink",
+  danger: "border-crimson/70 bg-crimson/85 text-ink enabled:hover:bg-crimson",
 } as const;
 
 export function Button({
@@ -237,9 +231,9 @@ export function Button({
     <button
       type="button"
       className={cx(
-        "inline-flex cursor-pointer select-none items-center justify-center gap-2 rounded-lg border font-medium transition-colors",
-        "disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none",
-        size === "md" ? "min-h-11 px-3.5 text-[0.95rem]" : "min-h-9 px-2.5 text-sm",
+        "inline-flex min-h-11 cursor-pointer select-none items-center justify-center gap-2 rounded-lg border font-semibold transition-colors",
+        "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-well/40 disabled:text-faint",
+        size === "md" ? "px-3.5 text-[0.95rem]" : "px-2.5 text-sm",
         BUTTON_VARIANTS[variant],
         className,
       )}
@@ -260,38 +254,23 @@ export function Callout({
 }: {
   title: string;
   children: ReactNode;
-  tone?: "info" | "warning";
+  tone?: "info" | "warning" | "success";
   icon?: LucideIcon;
   className?: string;
 }) {
   return (
     <div
       className={cx(
-        "flex gap-3 rounded-xl border px-3.5 py-3",
-        tone === "warning"
-          ? "border-crimson/60 bg-crimson/15"
-          : "border-gold/35 bg-gold/[0.07]",
+        "flex gap-3 rounded-xl px-3.5 py-3",
+        tone === "warning" && "bg-crimson/20 text-crimson-soft",
+        tone === "info" && "bg-well/50 text-ink",
+        tone === "success" && "bg-verdant/10 text-verdant",
         className,
       )}
     >
-      {Icon ? (
-        <Icon
-          className={cx(
-            "mt-0.5 size-5 shrink-0",
-            tone === "warning" ? "text-crimson-soft" : "text-gold",
-          )}
-          aria-hidden
-        />
-      ) : null}
+      {Icon ? <Icon className="mt-0.5 size-5 shrink-0" aria-hidden /> : null}
       <div className="min-w-0">
-        <div
-          className={cx(
-            "mb-0.5 font-semibold",
-            tone === "warning" ? "text-crimson-soft" : "text-gold-soft",
-          )}
-        >
-          {title}
-        </div>
+        <div className="mb-0.5 font-semibold">{title}</div>
         <div className="text-[0.92rem] text-ink/90">{children}</div>
       </div>
     </div>
@@ -370,12 +349,10 @@ export function Drawer({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="ml-auto flex h-full w-full max-w-md animate-drawer-in flex-col border-l border-gold/25 bg-surface shadow-2xl">
-        <header className="flex items-center gap-2 border-b border-line bg-well/60 px-4 py-3">
-          {Icon ? <Icon className="size-5 text-gold" aria-hidden /> : null}
-          <h2 className="flex-1 text-base font-semibold tracking-[0.08em] text-gold-soft">
-            {title}
-          </h2>
+      <div className="ml-auto flex h-full w-full max-w-md animate-drawer-in flex-col bg-surface shadow-2xl">
+        <header className="flex items-center gap-2 border-b border-line px-4 py-2">
+          {Icon ? <Icon className="size-5 shrink-0 text-gold-soft" aria-hidden /> : null}
+          <h2 className="flex-1 font-sans text-lg leading-snug font-semibold">{title}</h2>
           <button
             type="button"
             aria-label="Close"
@@ -396,7 +373,7 @@ export function Drawer({
 
 /** Shared styles for native inputs and selects. */
 export const fieldClass =
-  "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
+  "min-h-11 w-full min-w-0 appearance-none rounded-lg border border-line bg-well px-3 py-2 text-base text-ink transition-colors placeholder:text-faint focus:border-gold/70";
 
 export {
   Chip,

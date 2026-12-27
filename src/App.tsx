@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
-  Ellipsis,
   DatabaseBackup,
   Dices,
   SlidersHorizontal,
@@ -100,9 +99,27 @@ export default function App() {
           )}
         </Link>
         {meta ? (
-          <h1 className="text-center text-[clamp(0.9rem,4.8vw,1.15rem)] font-semibold text-gold-soft">
-            {meta.shortTitle ?? meta.title}
-          </h1>
+          <div className="flex min-w-0 items-center justify-center gap-2.5">
+            {meta.portrait && (
+              <img
+                src={meta.portrait}
+                alt=""
+                width={40}
+                height={40}
+                className="size-9 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/30 ring-offset-2 ring-offset-void min-[360px]:size-10"
+              />
+            )}
+            <div className="min-w-0">
+              <h1 className="text-[clamp(0.875rem,4.4vw,1.25rem)] leading-tight font-semibold tracking-tight text-gold-soft">
+                {meta.shortTitle ?? meta.title}
+              </h1>
+              {meta.subtitle && (
+                <div className="mt-0.5 text-xs leading-tight text-muted">
+                  {meta.subtitle}
+                </div>
+              )}
+            </div>
+          </div>
         ) : (
           <span />
         )}
@@ -113,7 +130,7 @@ export default function App() {
           className="grid size-11 place-items-center rounded-lg text-ink hover:bg-raised"
           onClick={() => setMenuOpen(true)}
         >
-          <Ellipsis className="size-6" aria-hidden />
+          <SlidersHorizontal className="size-5" aria-hidden />
         </button>
       </header>
       <Drawer open={menuOpen} title="Table Tools" onClose={() => setMenuOpen(false)}>

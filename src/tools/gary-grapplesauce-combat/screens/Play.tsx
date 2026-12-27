@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { type ActiveBuff } from "../rules/buffs";
 import { GLOSSARY } from "../rules/glossary";
 import {
   ArrowLeft,
   BookOpen,
-  Compass,
+  Pencil,
+  ChevronRight,
   ExternalLink,
   Grab,
   Hand,
@@ -73,11 +73,13 @@ import {
   FRESH_TURN,
   economyKey,
   swingSpends,
+  swingMax,
   useTurn,
   type Swing,
   type Economy,
 } from "../rules/turn";
-import { ActionRolls, RollHold } from "./Roll";
+import { DamageRoll, RollHold } from "./Roll";
+import { Strike } from "./Strike";
 
 type Phase = "timing" | "reaction" | "goal" | "result";
 type Timing = "turn" | "reaction" | "check-fail";
@@ -168,6 +170,8 @@ function planChoiceFrom(action: GameAction | CustomAction): PlanChoice {
   };
 }
 
+const HAYMAKER = planChoiceFrom(ACTIONS.find((action) => action.id === "haymaker")!);
+
 function moveLine(ids: string[], custom: { id: string; name: string }[]) {
   return ids
     .map(
@@ -228,48 +232,63 @@ function TurnStrip({
     { id: "bonus", label: "Bonus" },
     { id: "reaction", label: "Reaction" },
   ];
+  const [editing, setEditing] = useState(false);
+  const fields = parts.map(({ id, label }) => {
+    const rolled = swings.some((swing) => swing.part === id);
+    return { id, label, rolled, used: turn[id] || rolled };
+  });
   return (
-    <div className="grid grid-cols-4 gap-1" aria-label="This turn">
-      {parts.map((part) => {
-        const fromRoll = swings.some((swing) => swing.part === part.id);
-        const used = turn[part.id] || fromRoll;
-        return (
-          <button
-            key={part.id}
-            type="button"
-            aria-pressed={used}
-            disabled={fromRoll || !canAct}
-            title={fromRoll ? "Undo the attack to restore this action" : undefined}
-            className={cx(
-              "flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg border px-1 text-sm font-semibold",
-              used
-                ? "border-line bg-well/40 text-faint"
-                : "border-line bg-surface text-ink",
-            )}
-            onClick={() => {
-              if (!fromRoll) toggle(part.id);
-            }}
-          >
-            {part.label}
+    <div className="flex items-center gap-1" role="group" aria-label="This turn">
+      <button
+        type="button"
+        className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-lg hover:bg-raised/60"
+        aria-haspopup="dialog"
+        aria-label={`Edit turn usage. ${fields.map(({ label, used }) => label + (used ? " used" : canAct ? " ready" : " blocked")).join(", ")}`}
+        onClick={() => setEditing(true)}
+      >
+        {fields.map(({ id, label, used }) => (
+          <span key={id} className="flex flex-1 flex-col text-[0.8125rem] font-medium">
+            {label}
             <span
               className={cx(
-                "text-[0.8rem] font-medium",
-                !used && canAct && "text-verdant",
-                !canAct && "text-crimson-soft",
+                "text-xs",
+                !canAct ? "text-crimson-soft" : used ? "text-muted" : "text-verdant",
               )}
             >
               {used ? "Used" : canAct ? "Ready" : "Blocked"}
             </span>
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        className="min-h-11 cursor-pointer rounded-lg border border-line bg-well/70 text-sm font-semibold text-ink hover:border-gold/50"
-        onClick={onNewTurn}
-      >
-        New turn
+          </span>
+        ))}
+        <Pencil className="mr-1 size-3.5 shrink-0 text-muted" aria-hidden />
       </button>
+      <Button variant="secondary" className="px-2! text-[0.8125rem]!" onClick={onNewTurn}>
+        Reset turn
+      </Button>
+      <Drawer
+        open={editing}
+        title="Edit turn usage"
+        onClose={() => setEditing(false)}
+        icon={Pencil}
+      >
+        <Stack>
+          <Text tone="secondary">
+            Mark moves you made at the table. Use Undo to restore a move you rolled here.
+          </Text>
+          {fields.map(({ id, label, used, rolled }) => (
+            <Button
+              key={id}
+              disabled={rolled || !canAct}
+              className="justify-between!"
+              aria-pressed={used}
+              onClick={() => toggle(id)}
+            >
+              <span>{label}</span>
+              <span>{used ? "Mark ready" : "Mark used"}</span>
+            </Button>
+          ))}
+          <Button onClick={() => setEditing(false)}>Done</Button>
+        </Stack>
+      </Drawer>
     </div>
   );
 }
@@ -316,6 +335,8 @@ export function Play({
   const [receipt, setReceipt] = useState<string | null>(null);
   const [receiptRoll, setReceiptRoll] = useState<HeldRoll>(null);
   const [receiptFor, setReceiptFor] = useState("");
+  const [strikeId, setStrikeId] = useState<string | null>(null);
+  const [showStrikes, setShowStrikes] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
 
   const activePlaybook = [...customPlaybooks, ...PLAYBOOKS].find(
@@ -339,6 +360,17 @@ export function Play({
       }
     : staticPlan;
 
+  const strikes =
+    plan?.choices?.filter((choice) => choice.dice?.includes("attack")) ?? [];
+  const strike = strikes.find((choice) => choice.id === strikeId) ?? strikes[0];
+  const otherChoices = plan?.choices?.filter(
+    (choice) =>
+      !strike ||
+      (!choice.dice?.includes("attack") &&
+        !["haymaker", "hard-knocks", "push", "stop-and-drop"].includes(choice.id)),
+  );
+  const supportingPlan = plan && strike ? { ...plan, choices: otherChoices } : plan;
+
   function clearPlayReceipt() {
     setReceipt(null);
     setReceiptRoll(null);
@@ -346,6 +378,8 @@ export function Play({
   }
 
   function resetDecision() {
+    setStrikeId(null);
+    setShowStrikes(false);
     setPhase("timing");
     setTiming(null);
     setPlaybookId(null);
@@ -411,6 +445,7 @@ export function Play({
   }
 
   function pickPlaybook(id: string) {
+    setStrikeId(null);
     setPlaybookId(id);
     setPhase("result");
   }
@@ -431,7 +466,15 @@ export function Play({
       costLabel: "",
       why: "",
       gym: "",
-      choices: [planChoiceFrom(action)],
+      choices:
+        action.id === "attack"
+          ? [
+              action,
+              ...ACTIONS.filter(
+                (move) => move.id === "one-two" || move.id === "fisticuffs",
+              ),
+            ].map(planChoiceFrom)
+          : [planChoiceFrom(action)],
     });
     setPhase("result");
   }
@@ -467,12 +510,7 @@ export function Play({
     return { part, paid, pending, tracked, blocked };
   }
 
-  function commitChoice(
-    choice: PlanChoice,
-    swing?: Swing,
-    buffs?: ActiveBuff[],
-    critical = false,
-  ) {
+  function commitChoice(choice: PlanChoice) {
     const { blocked, tracked } = availability(choice);
     if (blocked || !tracked) return;
     const moxieBefore = sheet.moxie;
@@ -483,9 +521,6 @@ export function Play({
       bloodied: isBloodied(sheet.hp, gary),
       braceTemp: choice.auto === "brace" ? auto.nextTemp : undefined,
       swaggerRoll: auto.held?.id,
-      swing,
-      buffs,
-      critical,
     });
     setSheet(nextSheet);
     setReceiptFor(choice.id);
@@ -546,14 +581,33 @@ export function Play({
 
   const effects = effectsFor(sheet, gary);
   const cantAct = effects.cantAct.length > 0;
-  const attackCount = sheet.swings.filter((swing) => swing.choiceId === "attack").length;
+  const attacks = sheet.swings.filter((swing) => swing.choiceId === "attack");
+  const lastAttack = attacks.at(-1);
   const attackCost = cantAct
     ? "Blocked"
-    : attackCount === 1
-      ? "1 strike left"
-      : turn.action || swingSpends(sheet.swings, "action")
-        ? "Action used"
-        : "1 Action";
+    : lastAttack && !lastAttack.call
+      ? "Call hit or miss"
+      : lastAttack?.call === "hit" && !lastAttack.damage
+        ? "Damage due"
+        : attacks.length === 1
+          ? "1 strike left"
+          : turn.action || swingSpends(sheet.swings, "action")
+            ? "Action used"
+            : "1 Action";
+  const strikeStatus = strike ? availability(strike) : null;
+  const canSwitch = strikes.length > 1;
+  const canFollowUp = strikes.some((item) => {
+    if (item.id === strike?.id) return false;
+    const { blocked, paid } = availability(item);
+    if (!paid) return !blocked;
+    const moves = sheet.swings.filter((swing) => swing.choiceId === item.id);
+    const last = moves.at(-1);
+    return (
+      moves.length < swingMax(item.id) ||
+      !last?.call ||
+      (last.call === "hit" && !last.damage)
+    );
+  });
   const bloodiedBlockedReason = cantAct
     ? `Can’t take Reactions (${reasonText(effects.cantAct)})`
     : !sheet.bloodiedUnbowed
@@ -562,7 +616,7 @@ export function Play({
 
   useLayoutEffect(() => {
     if (!hidden) document.getElementById("root")?.scrollTo({ top: 0 });
-  }, [phase, hidden]);
+  }, [phase, hidden, strikeId]);
 
   useEffect(() => {
     onBind({
@@ -593,48 +647,51 @@ export function Play({
             }}
           />
         ) : null}
-        {!effects.dead && phase !== "timing" ? (
-          <div className="grid grid-cols-2 gap-2">
+        {!effects.dead && phase !== "timing" && (
+          <div className="flex h-11 items-center justify-between gap-1">
             <Button
-              variant="secondary"
+              variant="ghost"
               icon={ArrowLeft}
-              className="w-full px-2"
+              className="px-1! text-sm!"
               onClick={goBack}
             >
               Back
             </Button>
-            <Button
-              variant="ghost"
-              icon={RotateCcw}
-              className="w-full px-2"
-              onClick={resetDecision}
-            >
-              Start over
-            </Button>
+            {strike && activePlaybook && (
+              <span className="min-w-0 truncate text-sm font-medium text-muted">
+                {activePlaybook.title}
+              </span>
+            )}
+            {phase === "result" && (timing === "turn" || timing === "reaction") && (
+              <Button variant="ghost" className="px-1! text-sm!" onClick={resetDecision}>
+                Play menu
+              </Button>
+            )}
           </div>
-        ) : null}
+        )}
         {!effects.dead && phase === "timing" && (
           <Stack gap={6}>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-gold-soft">
-              <Compass className="size-4" aria-hidden />
-              What just happened?
+              What’s happening?
             </h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <Button
-                variant="primary"
+                variant={cantAct || sheet.holdingGrapple ? "secondary" : "primary"}
+                disabled={cantAct}
                 className="col-span-2 sm:col-span-1"
                 icon={Swords}
                 onClick={() => pickTiming("turn")}
               >
-                My turn
+                Choose a move
               </Button>
               <Button
                 variant="secondary"
                 icon={Zap}
-                className="px-1! text-sm!"
+                disabled={cantAct}
+                className="gap-1! px-1! text-[0.8125rem]!"
                 onClick={() => pickTiming("reaction")}
               >
-                Reaction
+                Reaction options
               </Button>
               <Button
                 variant="secondary"
@@ -646,7 +703,21 @@ export function Play({
               </Button>
             </div>
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-gold-soft">Quick actions</h2>
+              {sheet.holdingGrapple && !cantAct ? (
+                <Button
+                  variant="primary"
+                  icon={Grab}
+                  className="px-2! text-sm!"
+                  onClick={() => {
+                    pickTiming("turn");
+                    pickPlaybook("while-grappling");
+                  }}
+                >
+                  While grappling
+                </Button>
+              ) : (
+                <h2 className="text-base font-semibold text-gold-soft">Quick actions</h2>
+              )}
               <button
                 type="button"
                 className="min-h-11 px-2 text-sm font-semibold text-gold hover:underline"
@@ -658,7 +729,8 @@ export function Play({
             <button
               type="button"
               onClick={() => pickMove(ACTIONS.find((a) => a.id === "attack")!)}
-              className="flex min-h-12 items-center gap-2 rounded-lg border border-gold/40 bg-surface px-3 text-left font-semibold text-ink hover:border-gold"
+              disabled={cantAct}
+              className="flex min-h-12 items-center gap-2 rounded-lg bg-surface px-3 text-left font-semibold text-ink hover:bg-raised disabled:opacity-50"
             >
               <Swords className="size-4 text-gold" aria-hidden />
               Attack {signed(gary.attack - effects.d20Penalty)}
@@ -669,30 +741,6 @@ export function Play({
             {initiative}
           </Stack>
         )}
-
-        {!effects.dead && sheet.holdingGrapple && phase === "timing" ? (
-          <Card>
-            <CardHeader icon={Grab}>You're holding someone</CardHeader>
-            <CardBody>
-              <Stack gap={8}>
-                <Text>
-                  Compression Lock can deal 1d10+5 at the start of this turn. Inescapable
-                  makes the escape harder.
-                </Text>
-                <Button
-                  variant="primary"
-                  icon={Grab}
-                  onClick={() => {
-                    pickTiming("turn");
-                    pickPlaybook("while-grappling");
-                  }}
-                >
-                  While you have them
-                </Button>
-              </Stack>
-            </CardBody>
-          </Card>
-        ) : null}
 
         <Drawer
           open={browser}
@@ -723,7 +771,13 @@ export function Play({
                         id: "react-bloodied",
                         title: "Bloodied + damage",
                         icon: Droplet,
-                        variant: "primary" as const,
+                        variant:
+                          !cantAct &&
+                          !sheet.turn.reaction &&
+                          sheet.bloodiedUnbowed &&
+                          isBloodied(sheet.hp, gary)
+                            ? "primary"
+                            : "secondary",
                         disabled: cantAct || !sheet.bloodiedUnbowed,
                       },
                       {
@@ -790,8 +844,8 @@ export function Play({
                 {sheet.holdingGrapple ? (
                   <div className="flex flex-col gap-2 rounded-lg border border-gold/50 bg-gold/10 p-3">
                     <Text>
-                      You're holding someone. Compression Lock and Inescapable live here,
-                      not in a side menu.
+                      Use Compression Lock at the start of your turn or Inescapable when
+                      they try to escape.
                     </Text>
                     <PlayPick
                       title="While you have them"
@@ -800,7 +854,7 @@ export function Play({
                         ["compression-lock", "inescapable", "stop-and-drop"],
                         customActions,
                       )}
-                      variant="primary"
+                      variant={cantAct ? "secondary" : "primary"}
                       icon={Grab}
                       onClick={() => pickPlaybook("while-grappling")}
                     />
@@ -813,7 +867,7 @@ export function Play({
                     ["haymaker", "dig-deep", "dig-deep-again"],
                     customActions,
                   )}
-                  variant="primary"
+                  variant="secondary"
                   icon={Sparkles}
                   onClick={() => pickPlaybook("before-swing")}
                 />
@@ -853,7 +907,13 @@ export function Play({
                             title={book.title}
                             detail={book.blurb}
                             moves={moveLine(book.actionIds, customActions)}
-                            variant={book.id === "deal-damage" ? "primary" : "secondary"}
+                            variant={
+                              !cantAct &&
+                              !sheet.holdingGrapple &&
+                              book.id === "deal-damage"
+                                ? "primary"
+                                : "secondary"
+                            }
                             icon={Target}
                             onClick={() => pickPlaybook(book.id)}
                           />
@@ -884,185 +944,240 @@ export function Play({
                   className="w-fit"
                   onClick={() => setCatalogOpen(true)}
                 >
-                  All actions
+                  Manage moves
                 </Button>
               </Stack>
             </CardBody>
           </Card>
         )}
 
-        {!effects.dead && phase === "result" && plan && (
-          <Card>
-            <CardHeader icon={ScrollText}>{plan.title}</CardHeader>
-            <CardBody>
-              <Stack gap={14}>
-                {planSections(plan).map((section, index) => {
-                  const singleMove = plan.choices?.length === 1 && !activePlaybook;
-                  const Icon = SECTION_ICONS[section.heading] ?? Swords;
-                  const choices = (plan.choices ?? []).filter((choice) => {
-                    if (choice.part !== section.heading) return false;
-                    if (section.heading !== "No action") return true;
-                    return (choice.cue ?? "open") === section.cue;
-                  });
-                  if (!section.text && choices.length === 0) {
-                    return null;
-                  }
+        {!effects.dead && phase === "result" && strike && strikeStatus && (
+          <>
+            <Strike
+              key={`${strike.id}-${historyVersion}`}
+              choice={strike}
+              sheet={sheet}
+              setSheet={setSheet}
+              spent={strikeStatus.paid}
+              blocked={strikeStatus.blocked}
+              useHaymaker={() => commitChoice(HAYMAKER)}
+              finish={canFollowUp ? () => setShowStrikes(true) : resetDecision}
+              finishLabel={canFollowUp ? "Choose follow-up" : "Finish attack"}
+            />
+            {canSwitch && (
+              <Button
+                variant="secondary"
+                className="justify-between!"
+                onClick={() => setShowStrikes(true)}
+                aria-haspopup="dialog"
+              >
+                Other strikes <ChevronRight className="size-4" aria-hidden />
+              </Button>
+            )}
+            <Drawer
+              open={showStrikes}
+              title="Choose a strike"
+              icon={Swords}
+              onClose={() => setShowStrikes(false)}
+            >
+              <Stack>
+                {strikes.map((item) => {
+                  const status = availability(item);
+                  const made = sheet.swings.filter(
+                    (swing) => swing.choiceId === item.id,
+                  ).length;
+                  const count = swingMax(item.id);
+                  const cost = status.paid
+                    ? `${made} of ${count} used`
+                    : (status.blocked ??
+                      `${item.part}${item.cost ? " · " + item.cost + " Moxie" : ""}`);
                   return (
-                    <Stack key={`${section.heading}-${section.cue ?? ""}`} gap={6}>
-                      {!singleMove && index > 0 ? <Divider /> : null}
-                      {!singleMove && (
-                        <h3 className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
-                          <Icon className="size-3.5 text-gold" aria-hidden />
-                          {section.heading === "No action" && section.cue
-                            ? cueHeading(section.cue)
-                            : section.heading}
-                        </h3>
-                      )}
-                      {section.heading === "No action" && section.cue ? (
-                        <Text tone="tertiary">{cueHint(section.cue)}</Text>
-                      ) : null}
-                      {section.text ? <Text>{section.text}</Text> : null}
-                      {choices.map((choice) => {
-                        const { part, paid, pending, tracked, blocked } =
-                          availability(choice);
-                        const swing = choice.dice?.includes("attack");
-                        const label =
-                          choice.auto === "brace"
-                            ? "Roll Brace Up"
-                            : choice.auto === "swagger"
-                              ? "Roll Swagger"
-                              : choice.cost > 0
-                                ? `Use ${choice.label}`
-                                : `Mark ${choice.label} used`;
-                        return (
-                          <div
-                            key={choice.id}
-                            className="flex min-w-0 flex-col gap-2 border-t border-line py-2 first:border-0"
-                          >
-                            {(plan.choices?.length ?? 0) > 1 && (
-                              <h4 className="font-semibold text-ink">{choice.label}</h4>
-                            )}
-                            <CostChips
-                              labels={actionChips(
-                                {
-                                  id: choice.id,
-                                  part: choice.part,
-                                  moxie: choice.cost,
-                                  apply: choice.apply,
-                                },
-                                sheet,
-                              )}
-                            />
-                            {choice.dice && (
-                              <ActionRolls
-                                key={historyVersion}
-                                dice={choice.dice}
-                                sheet={sheet}
-                                setSheet={setSheet}
-                                economy={part}
-                                spent={paid}
-                                locked={!paid && !!blocked}
-                                choiceId={choice.id}
-                                onSpend={
-                                  tracked
-                                    ? (roll, buffs, critical) =>
-                                        commitChoice(choice, roll, buffs, critical)
-                                    : undefined
-                                }
-                              />
-                            )}
-                            {tracked && (
-                              <Button
-                                variant={swing ? "ghost" : "secondary"}
-                                icon={
-                                  paid || pending
-                                    ? CircleCheck
-                                    : choice.cost
-                                      ? Flame
-                                      : Check
-                                }
-                                disabled={!!blocked}
-                                onClick={() => commitChoice(choice)}
-                              >
-                                {swing ? `Mark ${choice.label} used` : label}
-                                {choice.cost ? ` · ${choice.cost} Moxie` : ""}
-                              </Button>
-                            )}
-                            {choice.id === "haymaker" && (
-                              <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                  aria-label="Haymaker hit"
-                                  disabled={!turn.haymaker}
-                                  onClick={() => settleHaymaker(true)}
-                                >
-                                  Hit
-                                </Button>
-                                <Button
-                                  aria-label="Haymaker miss"
-                                  disabled={!turn.haymaker}
-                                  onClick={() => settleHaymaker(false)}
-                                >
-                                  Miss
-                                </Button>
-                              </div>
-                            )}
-                            {choice.id === "swagger" && (
-                              <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                  disabled={!turn.swagger}
-                                  onClick={() => settleSwagger("failed")}
-                                >
-                                  Still failed
-                                </Button>
-                                <Button
-                                  disabled={!turn.swagger}
-                                  onClick={() => settleSwagger("succeeded")}
-                                >
-                                  Succeeded
-                                </Button>
-                              </div>
-                            )}
-                            {tracked && (
-                              <div
-                                aria-live="polite"
-                                className="h-12 overflow-y-auto text-sm leading-5 text-muted"
-                              >
-                                {receiptFor === choice.id && receipt ? (
-                                  <RollHold
-                                    rollId={receiptRoll?.id}
-                                    hold={receiptRoll?.hold ?? receipt}
-                                  >
-                                    {receipt}
-                                  </RollHold>
-                                ) : (
-                                  (blocked ??
-                                  (swing
-                                    ? "Roll here or mark it used if you rolled at the table."
-                                    : choice.detail))
-                                )}
-                              </div>
-                            )}
-                            <RuleChips
-                              bits={ruleBits({
-                                id: choice.id,
-                                name: choice.label,
-                                summary: choice.detail,
-                              })}
-                            />
-                          </div>
-                        );
-                      })}
-                    </Stack>
+                    <div key={item.id} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-1 rounded-lg bg-raised px-3 text-left hover:bg-surface disabled:opacity-60"
+                        aria-current={item.id === strike.id}
+                        disabled={!status.paid && !!status.blocked}
+                        onClick={() => {
+                          setStrikeId(item.id);
+                          setShowStrikes(false);
+                        }}
+                      >
+                        <span>
+                          <span className="font-semibold">{item.label}</span>
+                          <span className="block text-sm text-muted">{cost}</span>
+                        </span>
+                        <ChevronRight className="size-4 shrink-0" aria-hidden />
+                      </button>
+                      <Explain label={item.label} text={item.detail} iconOnly size="md" />
+                    </div>
                   );
                 })}
-                {plan.gym && (
-                  <div className="py-2 text-sm text-gold-soft italic">{plan.gym}</div>
-                )}
-                <PlanTips plan={plan} />
+                <Button onClick={resetDecision}>Return to Play</Button>
               </Stack>
-            </CardBody>
-          </Card>
+            </Drawer>
+          </>
         )}
+        {!effects.dead &&
+          phase === "result" &&
+          plan &&
+          supportingPlan &&
+          (!strike || !!otherChoices?.length) && (
+            <Card>
+              <CardHeader icon={ScrollText}>{plan.title}</CardHeader>
+              <CardBody>
+                <Stack gap={14}>
+                  {planSections(supportingPlan).map((section, index) => {
+                    const singleMove = plan.choices?.length === 1 && !activePlaybook;
+                    const Icon = SECTION_ICONS[section.heading] ?? Swords;
+                    const choices = (supportingPlan.choices ?? []).filter((choice) => {
+                      if (choice.part !== section.heading) return false;
+                      if (section.heading !== "No action") return true;
+                      return (choice.cue ?? "open") === section.cue;
+                    });
+                    if (!section.text && choices.length === 0) {
+                      return null;
+                    }
+                    return (
+                      <Stack key={`${section.heading}-${section.cue ?? ""}`} gap={6}>
+                        {!singleMove && index > 0 ? <Divider /> : null}
+                        {!singleMove && (
+                          <h3 className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
+                            <Icon className="size-3.5 text-gold" aria-hidden />
+                            {section.heading === "No action" && section.cue
+                              ? cueHeading(section.cue)
+                              : section.heading}
+                          </h3>
+                        )}
+                        {section.heading === "No action" && section.cue ? (
+                          <Text tone="tertiary">{cueHint(section.cue)}</Text>
+                        ) : null}
+                        {section.text ? <Text>{section.text}</Text> : null}
+                        {choices.map((choice) => {
+                          const { paid, pending, tracked, blocked } =
+                            availability(choice);
+                          const label =
+                            choice.auto === "brace"
+                              ? "Roll Brace Up"
+                              : choice.auto === "swagger"
+                                ? "Roll Swagger"
+                                : choice.cost > 0
+                                  ? `Use ${choice.label}`
+                                  : `Mark ${choice.label} used`;
+                          return (
+                            <div
+                              key={choice.id}
+                              className="flex min-w-0 flex-col gap-2 border-t border-line py-2 first:border-0"
+                            >
+                              {(plan.choices?.length ?? 0) > 1 && (
+                                <h4 className="font-semibold text-ink">{choice.label}</h4>
+                              )}
+                              <CostChips
+                                labels={actionChips(
+                                  {
+                                    id: choice.id,
+                                    part: choice.part,
+                                    moxie: choice.cost,
+                                    apply: choice.apply,
+                                  },
+                                  sheet,
+                                )}
+                              />
+                              {choice.dice?.includes("damage") && (
+                                <DamageRoll
+                                  key={historyVersion}
+                                  disabled={cantAct || !!blocked}
+                                />
+                              )}
+                              {tracked && (
+                                <Button
+                                  variant="secondary"
+                                  icon={
+                                    paid || pending
+                                      ? CircleCheck
+                                      : choice.cost
+                                        ? Flame
+                                        : Check
+                                  }
+                                  disabled={!!blocked}
+                                  onClick={() => commitChoice(choice)}
+                                >
+                                  {label}
+                                  {choice.cost ? ` · ${choice.cost} Moxie` : ""}
+                                </Button>
+                              )}
+                              {choice.id === "haymaker" && (
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Button
+                                    aria-label="Haymaker hit"
+                                    disabled={!turn.haymaker}
+                                    onClick={() => settleHaymaker(true)}
+                                  >
+                                    Hit
+                                  </Button>
+                                  <Button
+                                    aria-label="Haymaker miss"
+                                    disabled={!turn.haymaker}
+                                    onClick={() => settleHaymaker(false)}
+                                  >
+                                    Miss
+                                  </Button>
+                                </div>
+                              )}
+                              {choice.id === "swagger" && (
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Button
+                                    disabled={!turn.swagger}
+                                    onClick={() => settleSwagger("failed")}
+                                  >
+                                    Still failed
+                                  </Button>
+                                  <Button
+                                    disabled={!turn.swagger}
+                                    onClick={() => settleSwagger("succeeded")}
+                                  >
+                                    Succeeded
+                                  </Button>
+                                </div>
+                              )}
+                              {tracked && (
+                                <div
+                                  aria-live="polite"
+                                  className="h-12 overflow-y-auto text-sm leading-5 text-muted"
+                                >
+                                  {receiptFor === choice.id && receipt ? (
+                                    <RollHold
+                                      rollId={receiptRoll?.id}
+                                      hold={receiptRoll?.hold ?? receipt}
+                                    >
+                                      {receipt}
+                                    </RollHold>
+                                  ) : (
+                                    (blocked ?? choice.detail)
+                                  )}
+                                </div>
+                              )}
+                              <RuleChips
+                                bits={ruleBits({
+                                  id: choice.id,
+                                  name: choice.label,
+                                  summary: choice.detail,
+                                })}
+                              />
+                            </div>
+                          );
+                        })}
+                      </Stack>
+                    );
+                  })}
+                  {!strike && plan.gym && (
+                    <div className="py-2 text-sm text-gold-soft italic">{plan.gym}</div>
+                  )}
+                  <PlanTips plan={plan} />
+                </Stack>
+              </CardBody>
+            </Card>
+          )}
 
         {!effects.dead && !cantAct && sheet.exhaustion === EXHAUSTION_DEATH - 1 ? (
           <Callout

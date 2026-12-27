@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, Plus, Trash2 } from "lucide-react";
+import { BookOpen, ChevronRight, Plus, Trash2 } from "lucide-react";
 import {
   ACTION_PARTS,
   ACTIONS,
@@ -14,6 +14,7 @@ import { CostChips } from "./CostChips";
 import { actionChips, type UsageSheet } from "../rules/cost";
 import { Button, Drawer, Eyebrow, Stack, Text, fieldClass } from "../../../ui";
 import { Explain } from "./Tip";
+import { Select } from "./fields";
 
 function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -63,17 +64,20 @@ export function ActionBrowser({
         const matches = items.filter((action) => action.part === part.id);
         if (!matches.length) return null;
         return (
-          <Stack key={part.id} gap={6}>
+          <Stack key={part.id} gap={0}>
             <Eyebrow>{part.label}</Eyebrow>
             {matches.map((action) => (
-              <div key={action.id} className="flex items-center gap-1">
+              <div key={action.id} className="flex items-center border-b border-line">
                 <button
                   type="button"
-                  className="flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-between gap-1 rounded-lg border border-line bg-well/60 px-3 py-2 text-left text-sm font-semibold hover:border-gold"
+                  className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-2 text-left text-sm font-semibold hover:bg-raised"
                   onClick={() => onPick(action)}
                 >
-                  {action.name}
-                  <CostChips labels={actionChips(action, sheet)} />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-1">
+                    <span className="wrap-anywhere">{action.name}</span>
+                    <CostChips labels={actionChips(action, sheet)} />
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
                 </button>
                 <Explain
                   label={action.name}
@@ -185,9 +189,8 @@ export function ActionCatalog({
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <div className="grid grid-cols-[1fr_5rem] gap-1.5">
-            <select
-              className={fieldClass}
+          <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-1.5">
+            <Select
               aria-label="When it is used"
               value={part}
               onChange={(e) => setPart(e.target.value as ActionPart)}
@@ -197,7 +200,7 @@ export function ActionCatalog({
                   {PART_LABEL[id]}
                 </option>
               ))}
-            </select>
+            </Select>
             <input
               className={`${fieldClass} text-center tabular-nums`}
               inputMode="numeric"
@@ -223,13 +226,13 @@ export function ActionCatalog({
           </Button>
         </div>
 
-        <ul className="m-0 flex h-64 list-none flex-col gap-1.5 overflow-y-auto rounded-xl border border-line bg-well/30 p-1.5">
+        <ul className="m-0 flex h-64 list-none flex-col divide-y divide-line overflow-y-auto rounded-lg bg-well/50 px-3">
           {all.map((action) => {
             const custom = customActions.some((item) => item.id === action.id);
             return (
               <li
                 key={action.id}
-                className="flex min-h-12 shrink-0 items-start gap-2 rounded-lg border border-line bg-surface/80 px-2 py-1.5"
+                className="flex min-h-12 shrink-0 items-start gap-2 py-3"
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium text-ink">
@@ -251,7 +254,7 @@ export function ActionCatalog({
                 </div>
                 <button
                   type="button"
-                  className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-faint hover:text-crimson-soft disabled:cursor-not-allowed disabled:opacity-30"
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-faint hover:text-crimson-soft disabled:cursor-not-allowed disabled:opacity-30"
                   aria-label={`Remove ${action.name}`}
                   disabled={!custom}
                   onClick={() => removeAction(action.id)}
@@ -279,8 +282,7 @@ export function ActionCatalog({
             value={bookBlurb}
             onChange={(e) => setBookBlurb(e.target.value)}
           />
-          <select
-            className={fieldClass}
+          <Select
             aria-label="Playbook shows up when"
             value={bookWhen}
             onChange={(e) => setBookWhen(e.target.value as PlaybookWhen)}
@@ -290,18 +292,18 @@ export function ActionCatalog({
                 {item.label}
               </option>
             ))}
-          </select>
+          </Select>
           <div className="flex h-36 flex-col gap-1 overflow-y-auto rounded-lg border border-line p-1.5">
             {all.map((action) => {
               const on = bookIds.includes(action.id);
               return (
                 <label
                   key={action.id}
-                  className="flex min-h-8 cursor-pointer items-center gap-2 text-sm"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
                 >
                   <input
                     type="checkbox"
-                    className="size-4 accent-gold"
+                    className="size-4 accent-verdant"
                     checked={on}
                     onChange={() =>
                       setBookIds((ids) =>
@@ -330,7 +332,7 @@ export function ActionCatalog({
             return (
               <li
                 key={book.id}
-                className="flex min-h-10 items-center gap-2 rounded-lg border border-line px-2.5 py-1.5"
+                className="flex min-h-11 items-center gap-2 border-b border-line py-1.5"
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm text-ink">{book.title}</div>
@@ -340,7 +342,7 @@ export function ActionCatalog({
                 </div>
                 <button
                   type="button"
-                  className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-faint hover:text-crimson-soft disabled:cursor-not-allowed disabled:opacity-30"
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-faint hover:text-crimson-soft disabled:cursor-not-allowed disabled:opacity-30"
                   aria-label={`Remove ${book.title}`}
                   disabled={!custom}
                   onClick={() =>

@@ -194,7 +194,7 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
   const prevSwings = prev.swings ?? [];
   const nextSwings = next.swings ?? [];
   if (prevSwings.length !== nextSwings.length) {
-    if (nextSwings.length === 0) parts.push("New turn");
+    if (nextSwings.length === 0) parts.push("Reset turn");
     else if (nextSwings.length > prevSwings.length) {
       const added = nextSwings[nextSwings.length - 1];
       parts.push(added?.spends ? "First attack" : "Extra attack");
@@ -202,6 +202,27 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
     keys.push(`swings:${nextSwings.length}:${nextSwings.at(-1)?.id ?? "clear"}`);
   }
   if (prevSwings.length === nextSwings.length) {
+    for (const [i, swing] of nextSwings.entries()) {
+      const before = prevSwings[i];
+      if (swing.damage && !before?.damage) {
+        parts.push(
+          swing.damage === "table" ? "Damage at table" : `Damage ${swing.damage.total}`,
+        );
+        keys.push(`damage:${swing.id}`);
+      }
+      if (swing.shoved && !before?.shoved) {
+        parts.push("Shove");
+        keys.push(`shove:${swing.id}`);
+      }
+      if (
+        swing.critical !== before?.critical &&
+        !swing.damage &&
+        prev.crit === next.crit
+      ) {
+        parts.push(swing.critical ? "Critical hit" : "Normal hit");
+        keys.push(`critical:${swing.id}`);
+      }
+    }
     const called = nextSwings.find(
       (swing, index) => swing.call !== prevSwings[index]?.call,
     );

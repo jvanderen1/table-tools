@@ -1,0 +1,177 @@
+/** @vitest-environment happy-dom */
+import { createElement } from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GaryCombatTool } from "../Tool";
+import { type Sheet, DEFAULT_SHEET } from "../rules/sheet";
+import { makeBuff } from "../rules/buffs";
+import { rollDie } from "../rules/d20";
+
+vi.mock("../rules/d20", async (original) => ({
+  ...(await original<typeof import("../rules/d20")>()),
+  rollDie: vi.fn(() => 14),
+}));
+
+const prefix = "table-tools:gary-grapplesauce-combat:";
+const saved = (): Sheet => JSON.parse(localStorage.getItem(prefix + "sheet")!);
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const tap = (name: string | RegExp) => fireEvent.click(button(name));
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(prefix + "dice-motion", "false");
+  vi.mocked(rollDie).mockReset().mockReturnValue(14);
+});
+afterEach(cleanup);
+
+describe("a guided strike", () => {
+  it("calls each hit, rolls damage once, and resumes after the roll log is cleared", () => {
+    const tool = render(createElement(GaryCombatTool));
+    tap("Choose a move");
+    tap("Deal damage");
+    tap("Roll to hit");
+    expect(
+      within(screen.getByRole("region", { name: "Attack" })).getByText("23"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /On-hit options/ })).toBeNull();
+    tap("Hit");
+    vi.mocked(rollDie).mockReturnValueOnce(1).mockReturnValueOnce(7);
+    tap(/Roll damage/);
+    expect(saved().swings[0]?.damage).toMatchObject({ total: 12 });
+    expect(screen.queryByRole("button", { name: /Roll damage/ })).toBeNull();
+    tool.unmount();
+    localStorage.removeItem(prefix + "roll-log");
+    render(createElement(GaryCombatTool));
+    tap(/^Attack \+9/);
+    expect(screen.getByText("12")).toBeTruthy();
+    tap("Next strike");
+    tap("Use my dice");
+    tap("Miss");
+    expect(saved().swings.map((s) => s.spends)).toEqual([true, false]);
+    expect(screen.queryByRole("button", { name: "Next strike" })).toBeNull();
+    tap("Reset turn");
+    expect(saved().swings).toEqual([]);
+    tap("Undo");
+    expect(saved().swings[1]).toMatchObject({ roll: "table", call: "miss" });
+  });
+
+  it("resolves natural rolls, consumes Haymaker once and restores it on Undo", () => {
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({ ...DEFAULT_SHEET, buffs: [makeBuff("bardic")] }),
+    );
+    render(createElement(GaryCombatTool));
+    tap(/^Attack \+9/);
+    tap(/^Use Haymaker/);
+    vi.mocked(rollDie).mockReturnValueOnce(20);
+    tap("Roll to hit");
+    expect(saved()).toMatchObject({ moxie: 5, crit: true, turn: { haymaker: false } });
+    expect(saved().buffs).toHaveLength(1);
+    tap("Undo");
+    expect(saved()).toMatchObject({ moxie: 4, turn: { haymaker: true }, swings: [] });
+    tap(/^Redo/);
+    tap(/Max damage/);
+    expect(saved().swings[0]?.damage).toMatchObject({ total: 25 });
+    expect(rollDie).toHaveBeenCalledTimes(1);
+    tap("Next strike");
+    tap(/^Use Haymaker/);
+    vi.mocked(rollDie).mockReturnValueOnce(1);
+    tap("Roll to hit");
+    expect(saved().swings[1]?.call).toBe("miss");
+    expect(saved().moxie).toBe(4);
+    expect(screen.queryByRole("button", { name: /damage/i })).toBeNull();
+  });
+
+  it("pays for One-Two only once and reserves the last Moxie for the move", () => {
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({ ...DEFAULT_SHEET, moxie: 1 }),
+    );
+    render(createElement(GaryCombatTool));
+    tap("Choose a move");
+    tap("Deal damage");
+    tap("Other strikes");
+    tap(/^One-Two Punch Bonus/);
+    expect(button(/^Use Haymaker/).hasAttribute("disabled")).toBe(true);
+    tap("Use my dice");
+    tap("Miss");
+    tap("Next strike");
+    tap("Use my dice");
+    tap("Hit");
+    tap(/^Damage at table/);
+    expect(saved().moxie).toBe(0);
+    expect(saved().swings.map((s) => [s.part, s.spends])).toEqual([
+      ["bonus", true],
+      ["bonus", false],
+    ]);
+    tap("Undo");
+    expect(saved().swings.at(-1)?.damage).toBeUndefined();
+    tap(/On-hit options/);
+    tap("Grapple");
+    tap("Shove");
+    tap("Done");
+    expect(saved().holdingGrapple).toBe(true);
+    expect(screen.getByText(/Hug the problem/)).toBeTruthy();
+    expect(saved().swings.at(-1)?.shoved).toBe(true);
+    tap("Undo");
+    expect(saved().swings.at(-1)?.shoved).toBeUndefined();
+  });
+
+  it("refunds a table Haymaker on a hit only once, including after Undo and Redo", () => {
+    render(createElement(GaryCombatTool));
+    tap(/^Attack \+9/);
+    tap(/^Use Haymaker/);
+    tap("Use my dice");
+    expect(saved().moxie).toBe(4);
+    tap("Hit");
+    expect(saved().moxie).toBe(5);
+    tap("Undo");
+    expect(saved().moxie).toBe(4);
+    tap(/^Redo/);
+    expect(saved().moxie).toBe(5);
+    tap(/^Max damage/);
+    expect(saved().swings[0]?.damage).toMatchObject({ total: 15 });
+    expect(rollDie).not.toHaveBeenCalled();
+  });
+
+  it("keeps the attack cost, one-use buff and roll together through Undo", () => {
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({ ...DEFAULT_SHEET, buffs: [makeBuff("bardic")] }),
+    );
+    render(createElement(GaryCombatTool));
+    tap(/^Attack \+9/);
+    vi.mocked(rollDie).mockReturnValueOnce(9).mockReturnValueOnce(3);
+    tap("Roll to hit");
+    expect(saved().swings[0]?.roll).toMatchObject({ total: 21 });
+    expect(saved().buffs).toEqual([]);
+    tap("Undo");
+    expect(saved().buffs[0]?.kind).toBe("bardic");
+    expect(saved().swings).toEqual([]);
+    expect(button("Roll to hit").hasAttribute("disabled")).toBe(false);
+  });
+});
+
+it("shows both grapple AC values with Shield of Faith and applies cover only against others", () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({
+      ...DEFAULT_SHEET,
+      holdingGrapple: true,
+      buffs: [makeBuff("shield")],
+    }),
+  );
+  localStorage.setItem(prefix + "tab", JSON.stringify("roll"));
+  render(createElement(GaryCombatTool));
+  expect(
+    screen.getAllByRole("button", {
+      name: /AC 20 against the grappled target, 22 against others/,
+    }).length,
+  ).toBeGreaterThan(0);
+  expect(button(/^Roll Dexterity save \+6/)).toBeTruthy();
+  tap("Held target");
+  tap(/^Roll Dexterity save \+4/);
+  expect(button(/^Roll Dexterity save \+6/)).toBeTruthy();
+  const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
+  expect(log[0].total).toBe(18);
+});

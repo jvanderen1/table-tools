@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   HandHeart,
@@ -44,6 +45,7 @@ import {
   Text,
   fieldClass,
 } from "../../../ui";
+import { Select } from "./fields";
 
 type Bio = {
   concept: string;
@@ -142,7 +144,7 @@ type VoiceLine = { id: string; label: string; text: string };
 const VOICE_LOG_MAX = 20;
 
 const FIELD = fieldClass;
-const LABEL = "text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint";
+const LABEL = "text-xs font-semibold uppercase tracking-[0.06em] text-muted";
 
 function lineId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -198,13 +200,14 @@ export function PersonaPanel({ status }: { status: string }) {
     <Stack gap={14}>
       <details
         open={Boolean(loadAiSettings())}
-        className="group rounded-xl border border-line bg-well"
+        className="group rounded-xl bg-surface/80"
       >
-        <summary className="cursor-pointer px-4 py-3 font-semibold text-gold-soft">
-          Gary’s voice · optional AI{" "}
-          <span className="float-right group-open:rotate-90" aria-hidden>
-            ›
-          </span>
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 font-semibold group-open:border-b group-open:border-line">
+          Gary’s voice · optional AI
+          <ChevronDown
+            className="size-4 shrink-0 text-muted group-open:rotate-180"
+            aria-hidden
+          />
         </summary>
         <VoiceCard bio={{ ...DEFAULT_BIO, ...bio }} status={status} />
       </details>
@@ -321,7 +324,7 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
         trailing={
           <button
             type="button"
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink"
+            className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink"
             onClick={() => setSettingsOpen(true)}
           >
             <Settings className="size-3.5" aria-hidden />
@@ -348,12 +351,12 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
             />
           </label>
 
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 min-[385px]:grid-cols-3">
             {ASKS.map((a) => (
               <button
                 key={a.id}
                 type="button"
-                className="inline-flex min-h-10 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-well/70 px-1.5 text-[0.8rem] text-ink transition-colors hover:border-gold/50 hover:bg-raised/60 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-well/70 px-1.5 text-[0.8rem] text-ink transition-colors hover:border-gold/50 hover:bg-raised/60 disabled:cursor-not-allowed disabled:opacity-40"
                 disabled={!ready || busy}
                 onClick={() => void generate(a)}
               >
@@ -372,16 +375,18 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
             Say something that fits
           </Button>
 
-          <div
-            className="flex h-36 flex-col rounded-xl border border-gold/30 bg-gradient-to-b from-raised/50 to-well/70"
-            aria-live="polite"
-          >
-            <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-3 text-center">
+          <div className="flex h-48 flex-col rounded-xl bg-well/70" aria-live="polite">
+            <div className="flex min-h-0 flex-1 items-center-safe justify-center overflow-y-auto px-3 py-2 text-center">
               {!ready ? (
                 <div className="flex flex-col items-center gap-2 text-sm text-faint">
                   <KeyRound className="size-5" aria-hidden />
                   Add a free Groq key to generate lines.
-                  <Button size="sm" icon={Settings} onClick={() => setSettingsOpen(true)}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={Settings}
+                    onClick={() => setSettingsOpen(true)}
+                  >
                     Set up AI
                   </Button>
                 </div>
@@ -396,10 +401,7 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
                   {error}
                 </span>
               ) : latest ? (
-                <p
-                  key={latest.id}
-                  className="m-0 animate-pop-in font-display text-[1.05rem] leading-snug text-gold-soft"
-                >
+                <p key={latest.id} className="m-0 text-lg leading-snug text-ink">
                   {latest.text}
                 </p>
               ) : (
@@ -408,10 +410,10 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
                 </span>
               )}
             </div>
-            <div className="flex h-9 shrink-0 items-center justify-end gap-1 border-t border-line/70 px-2">
+            <div className="flex h-12 shrink-0 items-center justify-end gap-1 border-t border-line/70 px-2">
               <button
                 type="button"
-                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 disabled={!ready || busy || !lastAsk}
                 onClick={() => void generate(lastAsk)}
               >
@@ -420,7 +422,7 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
               </button>
               <button
                 type="button"
-                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 disabled={!latest || busy}
                 onClick={() => void copyLatest()}
               >
@@ -435,14 +437,14 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <div className="flex h-6 items-center justify-between">
+            <div className="flex h-11 items-center justify-between">
               <span className={cx(LABEL, "inline-flex items-center gap-1")}>
                 <ScrollText className="size-3 text-gold/70" aria-hidden />
                 Earlier lines
               </span>
               <button
                 type="button"
-                className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 disabled={log.length === 0}
                 onClick={() => setLog([])}
               >
@@ -538,8 +540,7 @@ function AiSettingsForm({
 
       <label className="flex flex-col gap-1">
         <span className={LABEL}>Provider</span>
-        <select
-          className={FIELD}
+        <Select
           value={provider}
           onChange={(e) => {
             const next = e.target.value as AiProvider;
@@ -554,7 +555,7 @@ function AiSettingsForm({
               {PROVIDERS[p].label}
             </option>
           ))}
-        </select>
+        </Select>
         <span className="text-xs text-faint">{info.blurb}</span>
       </label>
 
@@ -619,11 +620,7 @@ function AiSettingsForm({
       <label className="flex flex-col gap-1">
         <span className={LABEL}>Model</span>
         {models.length > 0 ? (
-          <select
-            className={FIELD}
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-          >
+          <Select value={model} onChange={(e) => setModel(e.target.value)}>
             {[...models]
               .sort((a, b) =>
                 a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }),
@@ -636,7 +633,7 @@ function AiSettingsForm({
                     : ""}
                 </option>
               ))}
-          </select>
+          </Select>
         ) : (
           <input
             className={cx(FIELD, "font-mono")}

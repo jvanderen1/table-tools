@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { GLOSSARY } from "../rules/glossary";
 import {
-  Heart,
   Shield,
   Sparkles,
   Swords,
@@ -12,6 +11,7 @@ import {
   type LucideIcon,
   CircleDot,
   Activity,
+  ChevronDown,
   ChevronRight,
   ChevronsUp,
   ChevronsDown,
@@ -25,6 +25,7 @@ import {
 import { cx } from "../../../lib/cx";
 import { Button, Card, Drawer, Stack, Text, Eyebrow } from "../../../ui";
 import {
+  acBonus,
   buffName,
   buffRules,
   makeBuff,
@@ -41,7 +42,6 @@ import {
   ABILITIES,
 } from "../rules/conditions";
 import { reasonText, signed } from "../rules/format";
-import { acBonus } from "../rules/buffs";
 import {
   activeConditions,
   diedOf,
@@ -124,9 +124,9 @@ function effectChips(
 type ReadyState = "ready" | "used" | "on";
 
 const READY_TILE: Record<ReadyState, string> = {
-  ready: "border-verdant/35 bg-verdant/[0.08] text-ink",
-  on: "border-gold/70 bg-gold/15 text-gold-soft",
-  used: "border-line bg-well/50 text-faint",
+  ready: "text-ink",
+  on: "bg-verdant/10 text-verdant",
+  used: "text-faint",
 };
 
 const READY_WORD: Record<ReadyState, string> = {
@@ -148,16 +148,12 @@ function ReadyTile({
   return (
     <div
       className={cx(
-        "flex h-11 min-w-0 items-center gap-1 rounded-lg border px-1 text-[0.8125rem] font-medium transition-colors",
+        "flex h-11 min-w-0 items-center gap-1 px-1 text-[0.8125rem] font-medium transition-colors hover:bg-raised",
         READY_TILE[state],
       )}
     >
       <Icon
-        className={cx(
-          "size-3.5 shrink-0",
-          state === "ready" && "text-verdant",
-          state === "on" && "text-gold",
-        )}
+        className={cx("size-3.5 shrink-0", state !== "used" && "text-verdant")}
         aria-hidden
       />
       <span
@@ -177,22 +173,20 @@ function ReadyTile({
 
 /** Equal-width chip slot; fixed height so a grid of them never reflows. */
 const SLOT_CHIP =
-  "flex h-11 min-w-0 animate-pop-in items-center rounded-full border px-2 text-[0.8125rem] leading-none";
+  "flex h-11 min-w-0 animate-pop-in items-center rounded-md border px-2 text-[0.8125rem] leading-none";
 
 const NOW_CHIP = {
   bad: cx(SLOT_CHIP, TONE_CHIP.bad),
-  active: cx(SLOT_CHIP, "border-gold/55 bg-gold/10 text-gold-soft"),
+  active: cx(SLOT_CHIP, TONE_CHIP.neutral),
 };
 
 function StatusSection({
   icon: Icon,
   label,
-  trailing,
   children,
 }: {
   icon: LucideIcon;
   label: string;
-  trailing?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -201,7 +195,6 @@ function StatusSection({
         <Eyebrow icon={Icon} tone="faint">
           {label}
         </Eyebrow>
-        {trailing}
       </div>
       {children}
     </section>
@@ -257,6 +250,7 @@ function SlotGrid({
 
 function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => void }) {
   const gary = useGary();
+  const [expanded, setExpanded] = useState(false);
   const now: ReactNode[] = [];
   if (isBloodied(sheet.hp, gary)) {
     now.push(
@@ -321,8 +315,8 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
 
   return (
     <>
-      <StatusSection icon={Sparkles} label="Ready">
-        <div className="grid grid-cols-3 gap-1 max-[359px]:[&_svg]:hidden max-[359px]:[&_button]:justify-center">
+      <StatusSection icon={Sparkles} label="Limited uses">
+        <div className="grid grid-cols-3 divide-x divide-line max-[359px]:[&_svg]:hidden max-[359px]:[&_button]:justify-center">
           <ReadyTile
             state={sheet.bloodiedUnbowed ? "ready" : "used"}
             tip="bloodied-but-unbowed"
@@ -337,25 +331,36 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
           </ReadyTile>
         </div>
       </StatusSection>
-      <StatusSection icon={CircleDot} label="Now">
-        <SlotGrid items={now} columns={2} empty="Nothing active" onMore={onDetails} />
-      </StatusSection>
-      <StatusSection
-        icon={Activity}
-        label="Effects"
-        trailing={
-          <button
-            type="button"
-            className="inline-flex h-11 cursor-pointer items-center gap-0.5 rounded text-[0.8125rem] font-medium text-gold-soft hover:text-gold"
-            onClick={onDetails}
-          >
-            Details
-            <ChevronRight className="size-3.5" aria-hidden />
-          </button>
-        }
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((open) => !open)}
+        className="flex min-h-11 cursor-pointer items-center justify-between border-t border-line/70 text-sm font-medium lg:hidden"
       >
-        <SlotGrid items={effects} columns={2} empty="Normal numbers" onMore={onDetails} />
-      </StatusSection>
+        Active conditions &amp; effects
+        <ChevronDown
+          className={cx("size-4 text-muted", expanded && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+      <div
+        className={cx(
+          "flex-col gap-3 pb-3 lg:flex lg:pb-0",
+          expanded ? "flex" : "hidden",
+        )}
+      >
+        <StatusSection icon={CircleDot} label="Now">
+          <SlotGrid items={now} columns={2} empty="Nothing active" onMore={onDetails} />
+        </StatusSection>
+        <StatusSection icon={Activity} label="Effects">
+          <SlotGrid
+            items={effects}
+            columns={2}
+            empty="Normal numbers"
+            onMore={onDetails}
+          />
+        </StatusSection>
+      </div>
     </>
   );
 }
@@ -421,14 +426,22 @@ function EffectRow({
   );
 }
 
+/** Half cover protects against everyone except the creature Gary is holding. */
+function armorClass(gary: GaryStats, sheet: Sheet) {
+  const base = gary.ac + acBonus(sheet.buffs);
+  return { base, covered: sheet.holdingGrapple ? base + 2 : null };
+}
+
 export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
   const gary = useGary();
   const e = effectsFor(sheet, gary);
-  if (!e.any && !sheet.holdingGrapple) {
+  const ac = armorClass(gary, sheet);
+  if (!e.any && !sheet.holdingGrapple && !e.dead) {
     return (
       <Text tone="tertiary">
-        No conditions — Gary is at his normal numbers: attack {signed(gary.attack)},
-        Athletics {signed(gary.athletics)}, speed {gary.speed} ft, AC {gary.ac}.
+        No conditions. Gary has {signed(gary.attack)} to hit, {signed(gary.athletics)}{" "}
+        Athletics,
+        {gary.speed} ft speed and AC {ac.base}.
       </Text>
     );
   }
@@ -436,7 +449,10 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
   if (e.dead) {
     return (
       <Text tone="secondary">
-        Gary is dead at Exhaustion 6, so none of his numbers apply.
+        {diedOf(sheet) === "saves"
+          ? "Gary failed three death saves."
+          : "Gary died at Exhaustion 6."}{" "}
+        His combat stats no longer apply.
       </Text>
     );
   }
@@ -468,7 +484,13 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
         icon={Swords}
         value={`${signed(gary.attack - pen)} to hit`}
         badge={rollBadge(e.attack)}
-        detail={joinDetail(rollReasons(e.attack), penaltyNote)}
+        detail={joinDetail(
+          rollReasons(e.attack),
+          penaltyNote,
+          sheet.holdingGrapple
+            ? "Grappler grants Advantage against the creature Gary is holding."
+            : undefined,
+        )}
       />
       <EffectRow
         label="Athletics"
@@ -540,8 +562,8 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
                 ? `Dex Dis: ${reasonText(e.saves.dex.effect.disadvantage)}`
                 : undefined,
               penaltyNote,
-              sheet.holdingGrapple
-                ? "Dex +2 from Meat Shield half cover (not vs the creature you are grappling)"
+              sheet.holdingGrapple && e.saves.dex.autoFail.length === 0
+                ? `Dex saves are ${signed(gary.saves.dex - pen)} against the creature Gary is holding and ${signed(gary.saves.dex - pen + 2)} against everyone else.`
                 : undefined,
             ) ?? "Unchanged"}
           </div>
@@ -550,9 +572,16 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
       <EffectRow
         label="Attacks vs. Gary"
         icon={ShieldHalf}
-        value={`AC ${gary.ac + acBonus(sheet.buffs ?? [])}`}
+        value={
+          ac.covered === null
+            ? `AC ${ac.base}`
+            : `AC ${ac.base} vs grappled target · ${ac.covered} vs others`
+        }
         badge={rollBadge(e.againstNear, true)}
         detail={joinDetail(
+          sheet.holdingGrapple
+            ? "Meat Shield grants half cover against everyone except the creature Gary is holding."
+            : undefined,
           e.againstNear.roll !== e.againstFar.roll
             ? `Within 5 ft: ${e.againstNear.roll} · Farther: ${e.againstFar.roll}`
             : undefined,
@@ -587,14 +616,6 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
           detail={`${reasonText(e.resistAll)} — the HP tab halves damage automatically`}
         />
       ) : null}
-      {sheet.holdingGrapple ? (
-        <EffectRow
-          label="AC"
-          icon={ShieldHalf}
-          value={gary.ac + 2 + acBonus(sheet.buffs ?? [])}
-          detail="Meat Shield half cover is free while you hold a grapple. +2 AC and +2 Dex saves against anyone you are not grappling. Attacks against the creature you are holding have Advantage (Grappler)."
-        />
-      ) : null}
       {e.notes.length > 0 ? (
         <EffectRow label="Also" icon={Info} value="" detail={e.notes.join(" · ")} />
       ) : null}
@@ -605,11 +626,9 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
 function MoxiePicker({
   value,
   onChange,
-  compact = false,
 }: {
   value: number;
   onChange: (value: number) => void;
-  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -618,30 +637,25 @@ function MoxiePicker({
         type="button"
         aria-label={`Set Moxie, ${value} of ${MOXIE_MAX}`}
         aria-haspopup="dialog"
-        className={cx(
-          "flex min-h-11 items-center justify-center text-gold-soft hover:bg-raised",
-          compact ? "flex-col" : "gap-2 rounded-lg border border-line bg-well/60 px-3",
-        )}
+        className="flex min-h-11 cursor-pointer flex-col items-center justify-center hover:bg-raised"
         onClick={() => setOpen(true)}
       >
-        {compact && (
-          <span className="text-[0.8125rem] font-medium text-muted">Moxie</span>
-        )}
+        <span className="text-[0.8125rem] font-medium text-muted">Moxie</span>
         <span
           className={cx(
-            "font-semibold tabular-nums",
-            compact && "text-xl",
+            "text-xl font-semibold tabular-nums",
             value === 0 && "text-crimson-soft",
           )}
         >
-          {value}/{MOXIE_MAX}
+          {value}
+          <span className="text-sm font-medium text-muted"> / {MOXIE_MAX}</span>
         </span>
-        <span aria-hidden className="flex gap-1">
+        <span aria-hidden className="my-px flex gap-1">
           {Array.from({ length: MOXIE_MAX }, (_, i) => (
             <span
               key={i}
               className={cx(
-                "size-2 rounded-full border",
+                "size-1.5 rounded-full border",
                 i < value ? "border-gold bg-gold" : "border-faint",
               )}
             />
@@ -655,7 +669,8 @@ function MoxiePicker({
               key={i}
               aria-pressed={i === value}
               aria-label={`Set Moxie to ${i}`}
-              variant={i === value ? "primary" : "secondary"}
+              variant="secondary"
+              className="aria-pressed:border-verdant aria-pressed:text-verdant"
               onClick={() => {
                 onChange(i);
                 setOpen(false);
@@ -673,19 +688,18 @@ function MoxiePicker({
 
 export function CompactStatus({
   sheet,
-  ac,
   onHp,
   onStatus,
   onMoxie,
 }: {
   sheet: Sheet;
-  ac: number;
   onHp: () => void;
   onStatus: () => void;
   onMoxie: (moxie: number) => void;
 }) {
   const gary = useGary();
-  const bloodied = isBloodied(sheet.hp, gary);
+  const ac = armorClass(gary, sheet);
+  const bloodied = isBloodied(sheet.hp, gary) || sheet.hp === 0;
   const dead = diedOf(sheet);
   const issues = dead
     ? ["Dead", dead === "saves" ? "Three failed saves" : "Exhaustion 6"]
@@ -714,14 +728,12 @@ export function CompactStatus({
     : ready.join(" · ") || "No limited uses ready";
   const Icon = issues.length ? Activity : active.length ? Sparkles : CircleCheck;
   return (
-    <section
-      className="mobile-stats overflow-hidden rounded-xl border border-line bg-surface lg:hidden"
-      aria-label="Gary’s stats"
-    >
-      <div className="grid h-[4.25rem] grid-cols-[1.3fr_0.85fr_1fr] divide-x divide-line text-center">
+    <section className="mobile-stats rounded-xl bg-well" aria-label="Gary’s stats">
+      <div className="grid h-[4.25rem] grid-cols-[1.15fr_1.1fr_0.95fr] divide-x divide-line py-1 text-center">
         <button
           type="button"
-          className="flex flex-col items-center justify-center hover:bg-raised"
+          className="flex cursor-pointer flex-col items-center justify-center hover:bg-raised"
+          aria-label={`Open hit points, ${sheet.hp} of ${gary.hpMax}${sheet.tempHp ? `, ${sheet.tempHp} temporary` : ""}`}
           onClick={onHp}
         >
           <span className="text-[0.8125rem] font-medium text-muted">
@@ -737,7 +749,7 @@ export function CompactStatus({
             )}
           >
             {sheet.hp}
-            <span className="text-sm text-muted"> / {gary.hpMax}</span>
+            <span className="text-sm font-medium text-muted"> / {gary.hpMax}</span>
           </span>
           <span
             role="meter"
@@ -745,7 +757,7 @@ export function CompactStatus({
             aria-valuenow={sheet.hp}
             aria-valuemin={0}
             aria-valuemax={gary.hpMax}
-            className="my-0.5 h-1 w-3/4 overflow-hidden rounded bg-well"
+            className="my-0.5 h-1 w-3/4 overflow-hidden rounded bg-line"
           >
             <span
               className={cx(
@@ -758,21 +770,35 @@ export function CompactStatus({
         </button>
         <button
           type="button"
-          className="flex flex-col items-center justify-center pb-2 hover:bg-raised"
+          className="flex cursor-pointer flex-col items-center justify-center hover:bg-raised"
+          aria-label={
+            ac.covered === null
+              ? `Open status, AC ${ac.base}`
+              : `Open status, AC ${ac.base} against the grappled target, ${ac.covered} against others`
+          }
           onClick={onStatus}
         >
           <span className="text-[0.8125rem] font-medium text-muted">AC</span>
-          <span className="flex items-center gap-1 text-xl font-semibold tabular-nums">
-            <ShieldHalf className="size-4 text-gold" aria-hidden />
-            {ac}
-          </span>
+          {ac.covered === null ? (
+            <span className="flex items-center gap-1 pb-2 text-xl font-semibold tabular-nums">
+              <ShieldHalf className="size-4 text-gold" aria-hidden />
+              {ac.base}
+            </span>
+          ) : (
+            <span className="grid grid-cols-[auto_1fr] items-center gap-x-1 text-left text-xs font-medium leading-5 tabular-nums">
+              <strong className="text-base leading-5">{ac.base}</strong>
+              <span>vs target</span>
+              <strong className="text-base leading-5 text-verdant">{ac.covered}</strong>
+              <span>vs others</span>
+            </span>
+          )}
         </button>
-        <MoxiePicker compact value={sheet.moxie} onChange={onMoxie} />
+        <MoxiePicker value={sheet.moxie} onChange={onMoxie} />
       </div>
       <button
         type="button"
         className={cx(
-          "flex h-11 w-full items-center justify-center gap-1.5 border-t border-line bg-well/60 px-2 text-[0.8125rem] font-medium hover:bg-raised",
+          "flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 border-t border-line px-2 text-[0.8125rem] font-medium hover:bg-raised lg:hidden",
           issues.length
             ? "text-crimson-soft"
             : active.length
@@ -800,78 +826,41 @@ export function StatusBar({
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
 }) {
   const gary = useGary();
-  const bloodied = isBloodied(sheet.hp, gary);
+  const speed = effectsFor(sheet, gary).speed.value;
   return (
     <Card>
-      <div className="flex flex-col gap-4 p-4">
-        <div className="hidden min-w-0 lg:block">
-          <div className="flex flex-nowrap items-end gap-2 whitespace-nowrap">
-            <Heart
-              className={cx(
-                "mb-1 size-6 shrink-0",
-                bloodied ? "fill-crimson/40 text-crimson-soft" : "fill-gold/15 text-gold",
-              )}
-              aria-hidden
-            />
-            <span className="text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums">
-              {sheet.hp}
-            </span>
-            {sheet.tempHp > 0 ? (
-              <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-sm font-semibold text-gold-soft tabular-nums">
-                <Shield className="size-3.5" aria-hidden />+{sheet.tempHp}
-              </span>
-            ) : null}
-            <span className="mb-1 text-sm whitespace-nowrap text-faint tabular-nums">
-              /{" "}
-              <span key={gary.hpMax} className="inline-block animate-pop-in">
-                {gary.hpMax}
-              </span>{" "}
-              HP
-            </span>
-          </div>
-          <div
-            className="mt-3 h-2.5 overflow-hidden rounded-full border border-line bg-well"
-            role="meter"
-            aria-valuemin={0}
-            aria-valuemax={gary.hpMax}
-            aria-valuenow={sheet.hp}
-            aria-label="Hit points"
+      <div className="flex flex-col divide-y divide-line/70 px-3">
+        <div className="flex min-h-11 items-center gap-2 text-sm">
+          <Footprints className="size-4 text-muted" aria-hidden />
+          <span className="text-muted">Speed</span>
+          <span
+            className={cx(
+              "font-semibold tabular-nums",
+              speed !== gary.speed && "text-crimson-soft",
+            )}
           >
-            <div
-              className={cx(
-                "h-full rounded-full bg-gradient-to-r transition-[width] duration-150",
-                bloodied ? "from-crimson to-crimson-soft" : "from-gold-deep to-gold-soft",
-              )}
-              style={{ width: `${Math.round((sheet.hp / gary.hpMax) * 100)}%` }}
-            />
-          </div>
-        </div>
-        <div className="hidden items-center justify-between gap-2 lg:flex">
-          <div className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted">
-            <Flame className="size-4 text-gold" aria-hidden />
-            <Tip id="moxie">Moxie</Tip>
-          </div>
-          <MoxiePicker
-            value={sheet.moxie}
-            onChange={(moxie) => setSheet((s) => ({ ...s, moxie }))}
-          />
+            {speed} ft
+          </span>
+          <button
+            className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-ink hover:text-gold-soft"
+            type="button"
+            onClick={onEffectsDetails}
+          >
+            Full breakdown <ChevronRight className="size-4" aria-hidden />
+          </button>
         </div>
         <button
           type="button"
           role="switch"
           aria-checked={sheet.holdingGrapple}
-          className={cx(
-            "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-left text-sm",
-            sheet.holdingGrapple
-              ? "border-gold/60 bg-gold/10 text-gold-soft"
-              : "border-line bg-well/60 text-muted hover:border-gold/40",
-          )}
+          aria-label="Holding a grapple"
+          className="flex min-h-14 cursor-pointer items-center gap-2 text-left text-sm hover:bg-raised/60"
           onClick={() => setSheet((s) => ({ ...s, holdingGrapple: !s.holdingGrapple }))}
         >
           <span
             className={cx(
               "relative h-6 w-10 shrink-0 rounded-full border",
-              sheet.holdingGrapple ? "border-gold bg-gold/80" : "border-line bg-well",
+              sheet.holdingGrapple ? "border-verdant bg-verdant" : "border-line bg-well",
             )}
           >
             <span
@@ -885,14 +874,14 @@ export function StatusBar({
             <span className="block font-medium">Holding a grapple</span>
             <span className="block text-xs text-faint">
               {sheet.holdingGrapple
-                ? "Half cover +2 vs everyone else. Free."
-                : "Turn on while you have someone grappled."}
+                ? "Half cover against everyone else"
+                : "Turn on when Gary grabs someone"}
             </span>
           </span>
         </button>
         <BuffControl sheet={sheet} setSheet={setSheet} />
       </div>
-      <div className="flex flex-col gap-2.5 border-t border-line/80 bg-well/30 px-4 pt-2.5 pb-3">
+      <div className="flex flex-col gap-1 border-t border-line/80 px-3 pt-2 lg:gap-2 lg:pb-3">
         <StatusPanels sheet={sheet} onDetails={onEffectsDetails} />
       </div>
     </Card>
@@ -924,14 +913,14 @@ function BuffControl({
     <>
       <button
         type="button"
-        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-line bg-well/60 px-3 text-left hover:border-gold/40"
+        className="flex min-h-11 w-full cursor-pointer items-center gap-2 text-left text-sm hover:bg-raised/60"
+        aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <Sparkles className="size-4 shrink-0 text-gold" aria-hidden />
-        <span className="shrink-0 text-[0.7rem] font-semibold tracking-[0.12em] text-muted uppercase">
-          Buffs
-        </span>
-        <span className="min-w-0 flex-1 truncate text-sm text-ink">{summary}</span>
+        <Sparkles className="size-4 shrink-0 text-muted" aria-hidden />
+        <span className="shrink-0 font-medium">Buffs</span>
+        <span className="min-w-0 flex-1 truncate text-right text-muted">{summary}</span>
+        <ChevronRight className="size-4 shrink-0" aria-hidden />
       </button>
       <Drawer
         open={open}

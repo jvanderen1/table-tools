@@ -3,14 +3,14 @@ import { type LucideIcon } from "lucide-react";
 import { cx } from "../lib/cx";
 
 const CHIP =
-  "inline-flex h-6 shrink-0 items-center rounded-full border px-1.5 text-[0.8125rem] font-semibold tracking-wide tabular-nums";
+  "inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[0.8125rem] font-medium tabular-nums";
 
 const CHIP_TONE = {
-  plain: "border-line bg-well/80 text-muted",
-  spend: "border-gold/40 bg-gold/10 text-gold-soft",
-  ready: "border-verdant/40 bg-verdant/10 text-verdant",
-  spent: "border-line bg-well/50 text-faint",
-  on: "border-verdant/50 bg-verdant/15 text-verdant",
+  plain: "bg-well/70 text-muted",
+  spend: "bg-well/70 text-gold-soft",
+  ready: "bg-verdant/10 text-verdant",
+  spent: "bg-well/50 text-faint",
+  on: "bg-verdant/15 text-verdant",
 } as const;
 
 export type ChipTone = keyof typeof CHIP_TONE;
@@ -39,11 +39,11 @@ export function Eyebrow({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 text-[0.72rem] font-semibold tracking-[0.12em] uppercase",
+        "inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.06em] uppercase",
         tone === "faint" ? "text-faint" : "text-muted",
       )}
     >
-      {Icon ? <Icon className="size-3.5 text-gold/80" aria-hidden /> : null}
+      {Icon ? <Icon className="size-3.5" aria-hidden /> : null}
       {children}
     </span>
   );
@@ -56,7 +56,7 @@ type SegmentedOption<T extends string> = {
 };
 
 /**
- * One choice of a small set. The selected tab keeps a gold underline.
+ * Main navigation uses an underline. Within a mode, selection sits on a raised surface.
  * `icons` stacks the glyph over the word on a phone and beside it on a wider screen.
  */
 export function Segmented<T extends string>({
@@ -79,7 +79,8 @@ export function Segmented<T extends string>({
       role="tablist"
       aria-label={label}
       className={cx(
-        "grid gap-1 rounded-xl border border-line bg-well/80 p-1",
+        "grid gap-1",
+        icons ? "border-b border-line" : "rounded-xl bg-well p-1",
         columns === 2 && "grid-cols-2",
         columns === 3 && "grid-cols-3",
         columns === 5 && "grid-cols-5",
@@ -97,12 +98,14 @@ export function Segmented<T extends string>({
             role="tab"
             aria-selected={selected}
             className={cx(
-              "cursor-pointer rounded-lg font-semibold transition-colors",
+              "cursor-pointer font-semibold transition-colors",
               icons
                 ? "flex min-h-12 flex-col items-center justify-center gap-0.5 text-[0.82rem] sm:flex-row sm:gap-1.5 sm:text-sm"
-                : "inline-flex min-h-11 items-center justify-center gap-1.5 text-sm",
+                : "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm",
               selected
-                ? "bg-surface text-gold-soft shadow-[inset_0_-2px_0_0_var(--color-gold)]"
+                ? icons
+                  ? "text-gold-soft shadow-[inset_0_-2px_var(--color-gold)]"
+                  : "bg-raised text-ink"
                 : "text-muted hover:bg-surface/60 hover:text-ink",
             )}
             onClick={() => onChange(option.id)}
@@ -136,10 +139,10 @@ export function Choice({
         "disabled:cursor-not-allowed disabled:opacity-40",
         quiet
           ? selected
-            ? "border-transparent bg-gold/10 text-gold-soft"
+            ? "border-transparent bg-raised text-ink"
             : "border-transparent text-ink hover:bg-raised/60"
           : selected
-            ? "border-gold/70 bg-gold/10 text-gold-soft"
+            ? "border-gold/70 bg-raised text-ink"
             : "border-line bg-well/50 text-ink hover:border-gold/40 hover:bg-raised/60",
         className,
       )}
@@ -162,10 +165,10 @@ export function ToggleButton({
       type="button"
       aria-pressed={pressed}
       className={cx(
-        "cursor-pointer rounded-lg border font-medium transition-colors",
+        "min-h-11 cursor-pointer rounded-lg border font-medium transition-colors",
         "disabled:cursor-not-allowed disabled:opacity-40",
         pressed
-          ? "border-gold/70 bg-gold/15 text-gold-soft"
+          ? "border-verdant/60 bg-verdant/10 text-verdant"
           : "border-line bg-well/70 text-ink hover:border-gold/50",
         className,
       )}

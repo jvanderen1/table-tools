@@ -5,7 +5,7 @@ import type { RollEffect } from "../rules/conditions";
 import { modeNote, shownMode } from "../rules/advantage";
 
 const names = {
-  normal: "Straight",
+  normal: "Normal roll",
   advantage: "Advantage",
   disadvantage: "Disadvantage",
 };

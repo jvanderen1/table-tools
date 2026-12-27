@@ -6,16 +6,13 @@ import {
   Dices,
   Ellipsis,
   ExternalLink,
-  Footprints,
   HeartCrack,
   ScrollText,
   ShieldAlert,
-  ShieldHalf,
   Skull,
   Swords,
   Tent,
   UserRound,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { storeGet, storeRemove } from "../../lib/kv";
@@ -34,11 +31,11 @@ import {
   CardHeader,
   Stack,
   Segmented,
-  Stat,
 } from "../../ui";
 import { cx } from "../../lib/cx";
 import { PUGILIST_POST_URL, RULES_GLOSSARY_URL } from "./rules/conditions";
-import { acBonus, buffName } from "./rules/buffs";
+import { meta } from "./meta";
+import { buffName } from "./rules/buffs";
 import { resolveD20, rollDie, withEdge } from "./rules/d20";
 import { TurnContext, normalizeTurn, type TurnApi, type TurnTrack } from "./rules/turn";
 import { InventoryPanel } from "./screens/Gear";
@@ -105,10 +102,6 @@ function personaStatus(sheet: Sheet, gary: GaryStats) {
     conditions.length > 0 ? `conditions: ${conditions.join(", ")}` : "no conditions",
   );
   return `${parts.join("; ")}.`;
-}
-
-function armorClass(gary: GaryStats, sheet: Sheet) {
-  return gary.ac + (sheet.holdingGrapple ? 2 : 0) + acBonus(sheet.buffs ?? []);
 }
 
 // Older saves kept the turn and critical-hit toggle outside sheet history.
@@ -178,11 +171,6 @@ export function GaryCombatTool() {
     "gary-grapplesauce-combat:roll-log",
     [],
   );
-  const crit = sheet.crit;
-  const setCrit = useCallback(
-    (value: boolean) => setSheet((current) => ({ ...current, crit: value })),
-    [setSheet],
-  );
   const [edges, setEdges] = useState<Record<string, RollEdge>>({});
   const edgeFor = useCallback((id: string) => edges[id] ?? "normal", [edges]);
   const setEdge = useCallback((id: string, next: RollEdge) => {
@@ -228,22 +216,10 @@ export function GaryCombatTool() {
         return entry.id;
       },
       clear: () => setRollLog([]),
-      crit,
-      setCrit,
       edgeFor,
       setEdge,
     }),
-    [
-      rollLog,
-      setRollLog,
-      crit,
-      setCrit,
-      edgeFor,
-      setEdge,
-      dicePrefs.motion,
-      dicePrefs.sound,
-      pendingId,
-    ],
+    [rollLog, setRollLog, edgeFor, setEdge, dicePrefs.motion, dicePrefs.sound, pendingId],
   );
   const turnTrack = sheet.turn;
   const setTurn = useCallback(
@@ -299,7 +275,12 @@ export function GaryCombatTool() {
     setMore(false);
     document.getElementById("root")?.scrollTo({ top: 0 });
   }
-  const initiative = (
+  const initiative = effects.dead ? (
+    <div className="flex min-h-12 items-center justify-center gap-2 text-sm font-semibold text-crimson-soft">
+      <Skull className="size-4" aria-hidden />
+      {diedOf(sheet) === "saves" ? "Dead · three failed saves" : "Dead · Exhaustion 6"}
+    </div>
+  ) : (
     <div
       className={cx(
         "flex min-h-11 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1 pl-2",
@@ -310,7 +291,7 @@ export function GaryCombatTool() {
         type="button"
         title={initNote || undefined}
         aria-label={`Roll initiative ${signed(gary.initiative - penalty)}`}
-        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-inherit"
+        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 text-left text-inherit"
         onClick={() => {
           const built = resolveD20({
             label: "Initiative",
@@ -333,16 +314,41 @@ export function GaryCombatTool() {
           }
         }}
       >
-        <Zap className="size-3.5 shrink-0 text-gold/80" aria-hidden />
-        <span className="text-[0.8125rem] font-semibold text-faint uppercase">
-          Initiative
-        </span>
-        <span className="text-lg font-semibold tabular-nums">
+        <Dices className="size-4 shrink-0 text-gold" aria-hidden />
+        <span className="text-sm font-semibold">Roll initiative</span>
+        <span className="font-semibold tabular-nums">
           {signed(gary.initiative - penalty)}
         </span>
       </button>
       <EdgeSwitch id="initiative" label="Initiative" effect={initEffect} />
     </div>
+  );
+  const stats = (
+    <CompactStatus
+      sheet={sheet}
+      onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
+      onHp={() => navigate("hit")}
+      onStatus={() => navigate("conds")}
+    />
+  );
+  const statusControls = (
+    <StatusBar
+      sheet={sheet}
+      setSheet={setSheet}
+      onEffectsDetails={() => {
+        navigate("conds");
+        requestAnimationFrame(() => {
+          const details = document.getElementById(EFFECTS_CARD_ID);
+          details?.focus({ preventScroll: true });
+          details?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "instant"
+              : "smooth",
+            block: "start",
+          });
+        });
+      }}
+    />
   );
   const secondary = MAIN_TABS.slice(4);
   const current = secondary.find((option) => option.id === tab);
@@ -376,85 +382,28 @@ export function GaryCombatTool() {
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
             <div className="hidden lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-var(--toolbar-height))] lg:overflow-y-auto">
               <Stack gap={14}>
-                <header className="flex flex-col gap-3">
+                <header className="flex items-center gap-4 px-1.5 py-1">
+                  <img
+                    src={meta.portrait}
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="size-16 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/40 ring-offset-2 ring-offset-void"
+                  />
                   <div>
-                    <div className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-faint">
-                      Pugilist 9 · Squared Circle
-                    </div>
-                    <h1 className="text-[1.9rem] leading-tight font-semibold text-gold-soft sm:text-4xl">
-                      Gary Grapplesauce
+                    <h1 className="text-2xl font-semibold tracking-tight text-gold-soft">
+                      {meta.shortTitle}
                     </h1>
-                  </div>
-                  <div className="relative">
-                    {effects.dead ? (
-                      <div className="absolute inset-0 z-10 flex animate-pop-in items-center justify-center gap-2 rounded-lg border border-crimson/60 bg-void/85 text-sm font-semibold text-crimson-soft backdrop-blur-[2px]">
-                        <Skull className="size-4" aria-hidden />
-                        {diedOf(sheet) === "saves"
-                          ? "Dead · three failed saves"
-                          : "Dead · Exhaustion 6"}
-                      </div>
-                    ) : null}
-                    <div
-                      className={cx(
-                        "flex flex-col gap-1.5",
-                        effects.dead && "opacity-30",
-                      )}
-                      aria-hidden={effects.dead || undefined}
-                    >
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <Stat
-                          icon={ShieldHalf}
-                          label="AC"
-                          value={
-                            <span
-                              key={armorClass(gary, sheet)}
-                              className="inline-block animate-pop-in"
-                            >
-                              {armorClass(gary, sheet)}
-                            </span>
-                          }
-                        />
-                        <Stat
-                          icon={Footprints}
-                          label="Speed"
-                          tone={effects.speed.value !== gary.speed ? "bad" : "normal"}
-                          value={
-                            <span
-                              key={effects.speed.value}
-                              className="inline-block animate-pop-in"
-                            >
-                              {effects.speed.value} ft
-                            </span>
-                          }
-                        />
-                      </div>
-                      {initiative}
-                    </div>
+                    <div className="mt-1 text-sm text-muted">{meta.subtitle}</div>
                   </div>
                 </header>
-
-                <StatusBar
-                  sheet={sheet}
-                  setSheet={setSheet}
-                  onEffectsDetails={() => {
-                    navigate("conds");
-                    requestAnimationFrame(() =>
-                      document
-                        .getElementById(EFFECTS_CARD_ID)
-                        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                    );
-                  }}
-                />
+                {stats}
+                {initiative}
+                {statusControls}
               </Stack>
             </div>
             <Stack gap={8} className="min-w-0">
-              <CompactStatus
-                sheet={sheet}
-                ac={armorClass(gary, sheet)}
-                onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
-                onHp={() => navigate("hit")}
-                onStatus={() => navigate("conds")}
-              />
+              <div className="contents lg:hidden">{stats}</div>
               <div className="combat-nav sticky top-0 z-20 bg-void py-1">
                 <div className="lg:hidden">
                   <Segmented<MainTab | "more">
@@ -492,7 +441,8 @@ export function GaryCombatTool() {
                       key={item.id}
                       icon={item.icon}
                       onClick={() => navigate(item.id)}
-                      variant={item.id === tab ? "primary" : "secondary"}
+                      aria-current={item.id === tab ? "page" : undefined}
+                      className="aria-[current=page]:text-verdant"
                     >
                       {item.label}
                     </Button>
@@ -516,7 +466,11 @@ export function GaryCombatTool() {
                     ? "Three failures. The decision tree is off. If a spell restores him to life, use Brought back on the HP tab."
                     : effects.dead
                       ? "Exhaustion 6 is instant death (no death saves). The decision tree is off. If the DM revives him, lower Exhaustion on the Status tab."
-                      : `${reasonText(effects.cantAct)}: no Action, Bonus Action, or Reaction — Moxie options are off until this ends.`}
+                      : sheet.hp === 0
+                        ? sheet.stable
+                          ? "Gary is stable at 0 HP. Heal him to wake him up."
+                          : "Gary is unconscious at 0 HP. Roll a death save at the start of his turn or restore HP."
+                        : `${reasonText(effects.cantAct)}. Actions, bonus actions, reactions and Moxie moves are unavailable.`}
                 </Callout>
               ) : null}
 
@@ -562,31 +516,8 @@ export function GaryCombatTool() {
               {tab === "conds" ? (
                 <Stack gap={12}>
                   <div className="flex flex-col gap-2 lg:hidden">
-                    <div className="grid grid-cols-2 items-center gap-2">
-                      <Stat
-                        icon={Footprints}
-                        label="Speed"
-                        value={`${effects.speed.value} ft`}
-                      />
-                      <Stat
-                        icon={ShieldHalf}
-                        label="AC"
-                        value={armorClass(gary, sheet)}
-                      />
-                    </div>
+                    {statusControls}
                     {initiative}
-                    <StatusBar
-                      sheet={sheet}
-                      setSheet={setSheet}
-                      onEffectsDetails={() => {
-                        navigate("conds");
-                        requestAnimationFrame(() =>
-                          document
-                            .getElementById(EFFECTS_CARD_ID)
-                            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                        );
-                      }}
-                    />
                   </div>
                   <Card>
                     <CardHeader icon={ShieldAlert}>Conditions</CardHeader>
@@ -594,7 +525,7 @@ export function GaryCombatTool() {
                       <ConditionsPanel sheet={sheet} setSheet={setSheet} />
                     </CardBody>
                   </Card>
-                  <div id={EFFECTS_CARD_ID} className="scroll-mt-4">
+                  <div id={EFFECTS_CARD_ID} tabIndex={-1} className="scroll-mt-4">
                     <Card>
                       <CardHeader icon={Activity}>Effects on Gary right now</CardHeader>
                       <CardBody>

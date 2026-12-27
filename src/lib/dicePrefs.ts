@@ -24,7 +24,9 @@ const HOLD_KEY = "table-tools:gary-grapplesauce-combat:dice-hold";
 const listeners = new Set<() => void>();
 
 const DEFAULT_HOLD: DiceHold = { seconds: 5, stay: false };
-const DEFAULTS: DicePrefs = { motion: true, sound: true, hold: DEFAULT_HOLD };
+function motionPreference() {
+  return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+}
 
 /** Clamp a typed duration into the allowed range. */
 export function clampHoldSeconds(value: number): number {
@@ -47,15 +49,15 @@ export function parseDiceHold(value: unknown): DiceHold | null {
 
 export function readDicePrefs(): DicePrefs {
   return {
-    motion: readBool(MOTION_KEY, DEFAULTS.motion),
-    sound: readBool(SOUND_KEY, DEFAULTS.sound),
+    motion: readBool(MOTION_KEY, !motionPreference()?.matches),
+    sound: readBool(SOUND_KEY, true),
     hold: readHold(HOLD_KEY),
   };
 }
 
 export function writeDicePrefs(partial: Partial<DicePrefs>) {
   const next = { ...readDicePrefs(), ...partial };
-  writeJson(MOTION_KEY, next.motion);
+  if (partial.motion !== undefined) writeJson(MOTION_KEY, next.motion);
   writeJson(SOUND_KEY, next.sound);
   writeJson(HOLD_KEY, next.hold);
   listeners.forEach((listener) => listener());
@@ -67,7 +69,10 @@ export function useDicePrefs() {
   useEffect(() => {
     const refresh = () => setPrefs(readDicePrefs());
     listeners.add(refresh);
+    const media = motionPreference();
+    media?.addEventListener("change", refresh);
     return () => {
+      media?.removeEventListener("change", refresh);
       listeners.delete(refresh);
     };
   }, []);

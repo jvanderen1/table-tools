@@ -72,7 +72,7 @@ const HIT_MODES: { id: Effectiveness; label: string; hint: string }[] = [
 ];
 
 type DamageOutcome = {
-  tone: "info" | "warning";
+  tone: "info" | "warning" | "success";
   title: string;
   detail: string;
   /** Set when the note prints a die face. Hidden while that throw is still moving. */
@@ -92,8 +92,8 @@ function DeathPips({ filled, tone }: { filled: number; tone: "good" | "bad" }) {
             "size-4 rounded-full border",
             i < filled
               ? tone === "good"
-                ? "border-verdant/70 bg-verdant/30"
-                : "border-crimson/70 bg-crimson/40"
+                ? "border-verdant bg-verdant"
+                : "border-crimson-soft bg-crimson-soft"
               : "border-line bg-well/60",
           )}
         />
@@ -162,7 +162,7 @@ function DeathSaves({
         faces,
       });
       onNote({
-        tone: "info",
+        tone: "success",
         title: "Natural 20",
         detail: "Gary is back at 1 HP. Death saves cleared.",
         rollId,
@@ -195,7 +195,7 @@ function DeathSaves({
     });
     const withBonus = bonusNote ? `${total} (${face} + ${bonusNote})` : `${face}`;
     onNote({
-      tone: failures >= 3 ? "warning" : "info",
+      tone: failures >= 3 || !passed ? "warning" : "success",
       title: failures >= 3 ? "Dead" : stable ? "Stable" : passed ? "Success" : "Failure",
       detail:
         failures >= 3
@@ -214,7 +214,7 @@ function DeathSaves({
     const hp = clamp(Math.max(1, amount), 1, hpMax);
     setSheet((s) => wake({ ...s, hp: 0 }, hp));
     onNote({
-      tone: "info",
+      tone: "success",
       title: "Brought back",
       detail: `HP 0 → ${hp}. Death saves cleared.`,
     });
@@ -227,8 +227,13 @@ function DeathSaves({
       : "Roll at the start of his turn. 10 or higher is a success. A 1 is two failures. A 20 wakes him at 1 HP.";
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-crimson/40 bg-crimson/10 p-3">
-      <div className="text-sm font-semibold text-crimson-soft">
+    <div className="flex flex-col gap-3 border-b border-line pb-3">
+      <div
+        className={cx(
+          "text-lg font-semibold",
+          sheet.stable && !dead ? "text-verdant" : "text-crimson-soft",
+        )}
+      >
         {dead ? "Dead" : sheet.stable ? "Stable" : "Dying"}
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -242,7 +247,7 @@ function DeathSaves({
         </div>
       </div>
       {dead ? (
-        <Button onClick={bringBack}>
+        <Button variant="primary" onClick={bringBack}>
           Brought back · {clamp(Math.max(1, amount), 1, hpMax)} HP
         </Button>
       ) : (
@@ -256,7 +261,7 @@ function DeathSaves({
             Death save <EdgeSwitch id="death" label="Death save" />
           </div>
           <Button
-            variant="danger"
+            variant={amount > 0 ? "secondary" : "primary"}
             icon={Skull}
             className="w-full"
             disabled={!canRoll}
@@ -272,7 +277,13 @@ function DeathSaves({
       >
         {outcome?.rollId ? (
           <RollHold rollId={outcome.rollId} hold={outcome.hold ?? "Death save"}>
-            <strong className="text-ink">{outcome.title}. </strong>
+            <strong
+              className={
+                outcome.tone === "success" ? "text-verdant" : "text-crimson-soft"
+              }
+            >
+              {outcome.title}.{" "}
+            </strong>
             {outcome.detail}
           </RollHold>
         ) : (
@@ -297,6 +308,7 @@ export function DamageAdjuster({
     DEFAULT_DAMAGE_UI,
   );
   const [outcome, setOutcome] = useState<DamageOutcome | null>(null);
+  const pending = !!outcome?.rollId && outcome.rollId === pendingId;
   const [zeroCrit, setZeroCrit] = useState(false);
   if (sheet.hp > 0 && zeroCrit) setZeroCrit(false);
 
@@ -423,7 +435,7 @@ export function DamageAdjuster({
     const wasDown = sheet.hp <= 0;
     setSheet((s) => wake(s, next));
     setOutcome({
-      tone: "info",
+      tone: "success",
       title: "Healed",
       detail: `+${raw} HP (${sheet.hp} → ${next})${wasDown ? ". Death saves cleared." : "."}`,
     });
@@ -508,7 +520,7 @@ export function DamageAdjuster({
 
       {intent === "hit" ? (
         <>
-          <details className="group rounded-lg border border-line bg-well/40">
+          <details className="group rounded-lg bg-well/50">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-1 px-3 py-2 text-sm font-medium text-ink">
               <span>
                 {ui.effectiveness === "auto" ? "Auto" : "Override"} · {effHint}
@@ -535,7 +547,7 @@ export function DamageAdjuster({
                       className={cx(
                         "min-h-11 cursor-pointer rounded-lg border text-[0.8rem] font-semibold",
                         ui.effectiveness === mode.id
-                          ? "border-gold/70 bg-gold/15 text-gold-soft"
+                          ? "border-gold/70 bg-raised text-ink"
                           : "border-line bg-well/70 text-muted hover:border-gold/40 hover:text-ink",
                       )}
                       onClick={() => setUi((u) => ({ ...u, effectiveness: mode.id }))}
@@ -556,7 +568,7 @@ export function DamageAdjuster({
                 className={cx(
                   "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                   magical
-                    ? "border-gold/70 bg-gold/10 text-gold-soft"
+                    ? "border-verdant/60 bg-verdant/10 text-verdant"
                     : "border-line bg-well/60 text-ink hover:border-gold/50",
                 )}
               >
@@ -565,13 +577,7 @@ export function DamageAdjuster({
                 ) : (
                   <Circle className="size-4 shrink-0 text-faint" aria-hidden />
                 )}
-                <WandSparkles
-                  className={cx(
-                    "size-4 shrink-0",
-                    magical ? "text-gold" : "text-gold/70",
-                  )}
-                  aria-hidden
-                />
+                <WandSparkles className="size-4 shrink-0" aria-hidden />
                 <span className="flex-1 text-sm font-medium">Magical</span>
                 <span className="text-xs text-faint">
                   {physical ? "noted on the hit" : "B/P/S only"}
@@ -601,7 +607,7 @@ export function DamageAdjuster({
         </>
       ) : (
         <>
-          <div className="flex flex-col gap-2 rounded-lg border border-line bg-well/40 p-3">
+          <div className="flex flex-col gap-2 border-b border-line pb-3">
             <div className="flex h-7 items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm text-muted">
                 <Shield className="size-4 text-gold/80" aria-hidden />
@@ -620,7 +626,7 @@ export function DamageAdjuster({
                   const next = sheet.tempHp + raw;
                   setSheet((s) => ({ ...s, tempHp: s.tempHp + raw }));
                   setOutcome({
-                    tone: "info",
+                    tone: "success",
                     title: "Temporary hit points",
                     detail: `Temp ${sheet.tempHp} → ${next}.`,
                   });
@@ -650,10 +656,10 @@ export function DamageAdjuster({
       )}
 
       <div
-        className="flex h-[4.5rem] items-center gap-2 rounded-lg border border-line bg-well/60 px-3 text-sm text-muted tabular-nums"
+        className="flex h-[4.5rem] items-center-safe gap-3 overflow-y-auto px-1 text-sm text-muted tabular-nums"
         aria-live="polite"
       >
-        <Calculator className="size-4 shrink-0 text-gold" aria-hidden />
+        <Calculator className="size-5 shrink-0 text-faint" aria-hidden />
         {intent === "hit" ? (
           <div>
             <div>
@@ -670,7 +676,7 @@ export function DamageAdjuster({
             <div>
               Temp HP {sheet.tempHp} → {landing.tempHp}
             </div>
-            <div className="font-semibold text-ink">
+            <div className="text-base font-semibold text-ink">
               HP {sheet.hp} → {landing.hp}
               {landing.massive
                 ? " · lethal"
@@ -680,7 +686,7 @@ export function DamageAdjuster({
             </div>
           </div>
         ) : (
-          <span>
+          <span className="text-base">
             HP {sheet.hp} → <strong className="text-ink">{healedHp}</strong>
             {healedHp === sheet.hp && raw > 0 ? " · already full" : ""}
           </span>
@@ -698,7 +704,7 @@ export function DamageAdjuster({
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <Button
-            variant="secondary"
+            variant="primary"
             icon={HeartPulse}
             disabled={diedOf(sheet) != null || !raw || sheet.hp >= gary.hpMax}
             onClick={heal}
@@ -721,7 +727,7 @@ export function DamageAdjuster({
               const wasDown = sheet.hp <= 0;
               setSheet((s) => wake(s, gary.hpMax));
               setOutcome({
-                tone: "info",
+                tone: "success",
                 title: "Full HP",
                 detail: `HP set to ${gary.hpMax}. Temporary hit points stay.${wasDown ? " Death saves cleared." : ""}`,
               });
@@ -735,9 +741,11 @@ export function DamageAdjuster({
       {outcome ? (
         <Callout
           key={outcome.rollId ?? `${outcome.title}${outcome.detail}`}
-          tone={outcome.tone}
-          title={outcome.rollId === pendingId ? "Death save" : outcome.title}
-          icon={outcome.tone === "warning" ? TriangleAlert : CircleCheck}
+          tone={pending ? "info" : outcome.tone}
+          title={pending ? "Death save" : outcome.title}
+          icon={
+            pending ? Skull : outcome.tone === "warning" ? TriangleAlert : CircleCheck
+          }
           className={cx(OUTCOME_SLOT, "animate-pop-in")}
         >
           <RollHold rollId={outcome.rollId} hold={outcome.hold ?? "1d20"}>
@@ -748,7 +756,7 @@ export function DamageAdjuster({
         <div
           className={cx(
             OUTCOME_SLOT,
-            "flex items-center gap-3 rounded-xl border border-dashed border-line px-3.5 text-sm text-faint",
+            "flex items-center gap-3 rounded-xl bg-well/40 px-3.5 text-sm text-faint",
           )}
         >
           <CircleCheck className="size-5 shrink-0" aria-hidden />

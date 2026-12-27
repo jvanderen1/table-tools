@@ -167,3 +167,38 @@ export function resolveSwagger(sheet: Sheet, rollId: string, failed: boolean): S
     turn: { ...sheet.turn, swagger: null },
   };
 }
+
+/** Attach a declared Haymaker to exactly one strike, even if another move interrupts it. */
+export function startStrike(
+  sheet: Sheet,
+  choice: PlanChoice,
+  swing: Swing,
+  buffs: ActiveBuff[],
+): Sheet {
+  const haymaker = sheet.turn.haymaker;
+  const strike = { ...swing, haymaker };
+  const next = swing.spends
+    ? recordMove(sheet, choice, {
+        bloodied: false,
+        swing: strike,
+        buffs,
+        critical: strike.critical,
+      })
+    : { ...sheet, swings: [...sheet.swings, strike], buffs, crit: !!strike.critical };
+  if (!haymaker) return next;
+  return {
+    ...next,
+    moxie: Math.min(MOXIE_MAX, next.moxie + Number(strike.call === "hit")),
+    turn: { ...next.turn, haymaker: false },
+  };
+}
+
+export function callStrike(sheet: Sheet, id: string, call: "hit" | "miss"): Sheet {
+  const strike = sheet.swings.find((item) => item.id === id);
+  if (!strike || strike.call) return sheet;
+  return {
+    ...sheet,
+    moxie: Math.min(MOXIE_MAX, sheet.moxie + (strike.haymaker && call === "hit" ? 1 : 0)),
+    swings: sheet.swings.map((item) => (item.id === id ? { ...item, call } : item)),
+  };
+}

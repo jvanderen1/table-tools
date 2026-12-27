@@ -31,17 +31,10 @@ function Rider({
   );
 }
 
-/**
- * After an attack roll the tool knows the d20, not the target's AC.
- * A natural 20 hits and a natural 1 misses. Anything else waits for one tap,
- * then the on-hit riders unlock. The buttons stay put either way.
- */
+/** Only shown for a confirmed hit. Each option retains its rule and usage limit. */
 export function HitFollowup({
-  rolled,
-  call,
   hardKnocks,
   pushUsed,
-  onCall,
   onHardKnocks,
   onEndanger,
   onProvoke,
@@ -50,14 +43,9 @@ export function HitFollowup({
   onShove,
   grappling,
   shoved,
-  /** No swings left, and this one is already called. */
-  finished = false,
 }: {
-  rolled: boolean;
-  call: "hit" | "miss" | null;
   hardKnocks: HardKnocks | null;
   pushUsed: boolean;
-  onCall: (call: "hit" | "miss") => void;
   onHardKnocks: () => void;
   onEndanger: () => void;
   onProvoke: () => void;
@@ -66,47 +54,21 @@ export function HitFollowup({
   onShove: () => void;
   grappling: boolean;
   shoved: boolean;
-  finished?: boolean;
 }) {
-  const hit = call === "hit";
   const knocksUsed = hardKnocks != null;
-  const note = !rolled
-    ? "Roll to hit first. A natural 20 hits and a natural 1 misses. Anything else, tap Hit or Miss — their AC isn’t on this sheet."
-    : call === "miss"
-      ? "Miss. No damage, and no Hard Knocks, push, Grapple, or Shove from this swing. A Haymaker you already spent stays spent."
-      : call === "hit"
-        ? hardKnocks === "endanger"
-          ? "Hit. Endanger: the next attack that hits them this turn deals maximum damage dice."
-          : hardKnocks === "provoke"
-            ? "Hit. Provoke: they have Disadvantage on attacks against anyone but you until the end of your next turn."
-            : "Hit. Damage is the button above. Hard Knocks is once this turn. Heavy Hitter is Grapple or Shove; Stop and Drop is both."
-        : "Say whether it hit. The riders stay off until you do.";
-
+  const note =
+    hardKnocks === "endanger"
+      ? "Endanger makes the next hit against them this turn deal maximum damage dice."
+      : hardKnocks === "provoke"
+        ? "Provoke gives them Disadvantage against anyone but you until the end of your next turn."
+        : "Use Hard Knocks once per turn. Choose Grapple or Shove, or both with Stop and Drop if you didn't use a mastery property.";
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="grid grid-cols-2 gap-1.5">
-        <Button
-          variant={call === "hit" ? "primary" : "secondary"}
-          disabled={!rolled || finished}
-          aria-pressed={call === "hit"}
-          onClick={() => onCall("hit")}
-        >
-          Hit
-        </Button>
-        <Button
-          variant={call === "miss" ? "primary" : "secondary"}
-          disabled={!rolled || finished}
-          aria-pressed={call === "miss"}
-          onClick={() => onCall("miss")}
-        >
-          Miss
-        </Button>
-      </div>
+    <div className="flex flex-col gap-3">
       <div className="grid grid-cols-1 gap-1.5 min-[460px]:grid-cols-2">
         <Rider
           label="Hard Knocks"
           text={ON_HIT_RULES.knocks}
-          disabled={!hit || knocksUsed}
+          disabled={knocksUsed}
           onClick={onHardKnocks}
         >
           {hardKnocks === "damage" ? "Hard Knocks rolled" : "Hard Knocks +1d12"}
@@ -114,7 +76,7 @@ export function HitFollowup({
         <Rider
           label="Endanger"
           text={ON_HIT_RULES.endanger}
-          disabled={!hit || knocksUsed}
+          disabled={knocksUsed}
           onClick={onEndanger}
         >
           {hardKnocks === "endanger" ? "Endanger on" : "Endanger"}
@@ -122,7 +84,7 @@ export function HitFollowup({
         <Rider
           label="Provoke"
           text={ON_HIT_RULES.provoke}
-          disabled={!hit || knocksUsed}
+          disabled={knocksUsed}
           onClick={onProvoke}
         >
           {hardKnocks === "provoke" ? "Provoke on" : "Provoke"}
@@ -130,7 +92,7 @@ export function HitFollowup({
         <Rider
           label="Push 5 ft"
           text={ON_HIT_RULES.push}
-          disabled={!hit || pushUsed}
+          disabled={pushUsed}
           onClick={onPush}
         >
           {pushUsed ? "Pushed 5 ft" : "Push 5 ft"}
@@ -138,7 +100,7 @@ export function HitFollowup({
         <Rider
           label="Grapple"
           text={ON_HIT_RULES.grapple}
-          disabled={!hit || grappling}
+          disabled={grappling}
           onClick={onGrapple}
         >
           {grappling ? "Grappling" : "Grapple"}
@@ -146,15 +108,13 @@ export function HitFollowup({
         <Rider
           label="Shove"
           text={ON_HIT_RULES.shove}
-          disabled={!hit || shoved}
+          disabled={shoved}
           onClick={onShove}
         >
           {shoved ? "Shoved" : "Shove"}
         </Rider>
       </div>
-      <p className="m-0 h-16 overflow-y-auto text-[0.8125rem] leading-snug text-faint">
-        {note}
-      </p>
+      <p className="m-0 min-h-16 text-[0.8125rem] leading-snug text-faint">{note}</p>
     </div>
   );
 }

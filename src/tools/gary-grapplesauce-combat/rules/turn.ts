@@ -63,11 +63,32 @@ export function economyKey(part: string | undefined): Economy | null {
   return null;
 }
 
+export type StrikeResult = { id: string; total: number; breakdown: string };
+
+function strikeResult(value: unknown): StrikeResult | undefined {
+  if (!value || typeof value !== "object") return;
+  const { id, total, breakdown } = value as Partial<StrikeResult>;
+  if (
+    typeof id === "string" &&
+    typeof total === "number" &&
+    Number.isFinite(total) &&
+    typeof breakdown === "string"
+  )
+    return { id, total, breakdown };
+  return undefined;
+}
+
 export type Swing = {
   id: string;
   part: Economy | null;
   choiceId: string;
   call?: "hit" | "miss";
+  /** Keep the current strike readable even when the dice log is cleared. */
+  roll?: StrikeResult | "table";
+  damage?: StrikeResult | "table";
+  haymaker?: boolean;
+  critical?: boolean;
+  shoved?: boolean;
   /** This is the roll that spent the Action, Bonus, or Reaction. */
   spends: boolean;
 };
@@ -88,12 +109,19 @@ export function normalizeSwings(raw: unknown): Swing[] {
       row.part === "action" || row.part === "bonus" || row.part === "reaction"
         ? row.part
         : null;
+    const roll = row.roll === "table" ? "table" : strikeResult(row.roll);
+    const damage = row.damage === "table" ? "table" : strikeResult(row.damage);
     swings.push({
       id: row.id,
       part,
       choiceId: row.choiceId,
       ...(row.call === "hit" || row.call === "miss" ? { call: row.call } : {}),
       spends: row.spends === true,
+      ...(roll && { roll }),
+      ...(damage && { damage }),
+      ...(row.haymaker === true && { haymaker: true }),
+      ...(typeof row.critical === "boolean" && { critical: row.critical }),
+      ...(row.shoved === true && { shoved: true }),
     });
   }
   return swings.slice(-24);

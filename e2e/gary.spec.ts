@@ -6,12 +6,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("walks into a turn and back to the start", async ({ page }) => {
-  await page.getByRole("button", { name: "My turn" }).click();
+  await page.getByRole("button", { name: "Choose a move" }).click();
   await expect(
     page.getByRole("button", { name: "Deal damage", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("button", { name: "My turn" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
 });
 
 test("keeps damage and healing apart", async ({ page }) => {
@@ -31,10 +31,10 @@ test("offers a hit die and a two-tap sheet reset", async ({ page }) => {
 });
 
 test("tapping Play again leaves a plan", async ({ page }) => {
-  await page.getByRole("button", { name: "My turn" }).click();
+  await page.getByRole("button", { name: "Choose a move" }).click();
   await page.getByRole("button", { name: "Deal damage", exact: true }).click();
   await page.getByRole("tab", { name: "Play" }).click();
-  await expect(page.getByRole("button", { name: "My turn" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
 });
 
 test("takes damage, drops to 0, and healing clears the death saves", async ({ page }) => {
@@ -79,7 +79,7 @@ test("spends a hit die after Gary is hurt", async ({ page }) => {
 });
 
 test("spends Haymaker and undoes it from the plan", async ({ page }) => {
-  await page.getByRole("button", { name: "My turn" }).click();
+  await page.getByRole("button", { name: "Choose a move" }).click();
   await page.getByRole("button", { name: "Deal damage", exact: true }).click();
   await page.getByRole("button", { name: /^Use Haymaker/ }).click();
   const moxie = (left: number) =>
@@ -91,8 +91,10 @@ test("spends Haymaker and undoes it from the plan", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: /^Redo/ }).click();
   await expect(moxie(4)).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Use Haymaker/ })).toBeDisabled();
-  await page.getByRole("button", { name: "Haymaker hit", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Haymaker ready/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Use my dice" }).click();
+  await page.getByRole("button", { name: "Hit", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Max damage/ })).toBeVisible();
   await expect(moxie(5)).toBeVisible();
 });
 
@@ -157,7 +159,12 @@ test("a narrow phone can start combat and set Moxie to zero without scrolling", 
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 667 });
-  for (const name of ["My turn", "Reaction", "Failed check", /^Attack \+9/]) {
+  for (const name of [
+    "Choose a move",
+    "Reaction options",
+    "Failed check",
+    /^Attack \+9/,
+  ]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({
       ratio: 1,
     });
@@ -174,21 +181,85 @@ test("the attack shortcut spends only on a roll and restores a turn with Undo", 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const action = page.getByRole("button", { name: /^Action (Ready|Used)$/ });
+  const usage = page.getByRole("button", { name: /^Edit turn usage/ });
   await page.getByRole("button", { name: /^Attack \+9/ }).click();
-  await expect(action).toHaveAttribute("aria-pressed", "false");
-  const attack = page.getByRole("button", { name: /Roll to hit/ });
-  await attack.click();
-  await expect(action).toHaveAttribute("aria-pressed", "true");
-  await attack.click();
-  await expect(attack).toBeDisabled();
+  await expect(usage).toHaveAccessibleName(/Action ready/);
+  await page.getByRole("button", { name: "Roll to hit" }).click();
+  await expect(usage).toHaveAccessibleName(/Action used/);
+  await expect(page.getByRole("button", { name: "Roll to hit" })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear dice", exact: true }).click();
   await expect(page.locator("[data-dice-show]")).toHaveCount(0);
-  await page.getByRole("button", { name: "New turn" }).click();
-  await expect(action).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Reset turn" }).click();
+  await expect(usage).toHaveAccessibleName(/Action ready/);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(attack).toBeDisabled();
-  await expect(action).toHaveAttribute("aria-pressed", "true");
+  await expect(usage).toHaveAccessibleName(/Action used/);
+  await expect(page.getByRole("button", { name: "Roll to hit" })).toHaveCount(0);
+});
+
+test("a phone keeps each strike in reach, including table dice and a grapple", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Choose a move").click();
+  await button("Deal damage").click();
+  const inReach = async (name: string | RegExp) => {
+    const control = button(name);
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const bounds = await control.boundingBox();
+    const toolbar = await page.locator("[data-combat-toolbar]").boundingBox();
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(toolbar!.y);
+    return bounds!.y;
+  };
+  const y = await inReach("Roll to hit");
+  await inReach("Use my dice");
+  await button("Use my dice").click();
+  expect(await inReach("Hit")).toBe(y);
+  await button("Hit").click();
+  expect(await inReach(/^Damage at table/)).toBe(y);
+  await inReach(/^On-hit options/);
+  await button(/^On-hit options/).click();
+  await button("Grapple").click();
+  await button("Done").click();
+  await expect(
+    button(/AC 18 against the grappled target, 20 against others/),
+  ).toBeVisible();
+  await button(/^Damage at table/).click();
+  await button("Next strike").click();
+  await expect(page.getByText("Strike 2 of 2")).toBeVisible();
+  await button("Use my dice").click();
+  await button("Miss").click();
+  await expect(button("Roll to hit")).toHaveCount(0);
+  await expect(button(/^On-hit options/)).toHaveCount(0);
+  await button("Choose follow-up").click();
+  await expect(button(/^One-Two Punch Bonus/)).toBeEnabled();
+});
+
+test("manual turn edits require a deliberate tap and leave the guide available", async ({
+  page,
+}) => {
+  const usage = page.getByRole("button", { name: /^Edit turn usage/ });
+  await usage.click();
+  const dialog = page.getByRole("dialog", { name: "Edit turn usage" });
+  await expect(
+    dialog.getByRole("button", { name: /Reaction Mark used/ }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await dialog.getByRole("button", { name: /Reaction Mark used/ }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(usage).toHaveAccessibleName(/Reaction used/);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(usage).toHaveAccessibleName(/Reaction ready/);
+});
+
+test("reduced motion skips the 3D throw and preserves the result", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: /^Attack \+9/ }).click();
+  await page.getByRole("button", { name: "Roll to hit" }).click();
+  await expect(
+    page.getByRole("region", { name: "Attack" }).getByText(/^d20/),
+  ).toBeVisible();
+  await expect(page.locator("[data-dice-show]")).toHaveCount(0);
 });
 
 test("a zero or immune hit cannot add a death save failure by button or Enter", async ({

@@ -11,6 +11,7 @@ import {
   Sparkles,
   Coffee,
   RotateCcw,
+  type LucideIcon,
 } from "lucide-react";
 import { cx } from "../../../lib/cx";
 import { Button, Stack, Text, Row } from "../../../ui";
@@ -32,11 +33,51 @@ import {
 import { useGary } from "../rules/stats";
 import { RollHold } from "./Roll";
 
-const RESOURCE_ROW =
-  "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-well/60 px-3 py-2 transition-colors has-[:checked]:border-gold/50 has-[:checked]:bg-gold/[0.06]";
-const CHECKBOX = "size-4 shrink-0 accent-gold";
-const RESOURCE_ICON = "size-4 shrink-0 text-gold/80";
-const RESOURCE_NOTE = "block text-xs text-faint";
+function ResourceRow({
+  icon: Icon,
+  label,
+  tip,
+  note,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  icon: LucideIcon;
+  label: string;
+  tip: string;
+  note: string;
+  checked: boolean;
+  onChange: (available: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-center border-b border-line">
+      <label
+        className={cx(
+          "flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2",
+          disabled ? "cursor-not-allowed text-faint" : "cursor-pointer",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="size-4 shrink-0 accent-verdant"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <Icon
+          className={cx("size-4 shrink-0", checked ? "text-verdant" : "text-faint")}
+          aria-hidden
+        />
+        <span className="text-sm font-medium">
+          {label}
+          <span className="block text-xs font-normal text-faint">{note}</span>
+        </span>
+      </label>
+      <Tip id={tip}>{null}</Tip>
+    </div>
+  );
+}
 
 export function RestPanel({
   sheet,
@@ -93,96 +134,58 @@ export function RestPanel({
       <Text tone="secondary">
         Toggle what’s still available, or take a rest to reset.
       </Text>
-      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-        <label className={RESOURCE_ROW}>
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={sheet.bloodiedUnbowed}
-            onChange={(e) => patch({ bloodiedUnbowed: e.target.checked })}
-          />
-          <Droplet className={RESOURCE_ICON} aria-hidden />
-          <span className="min-w-0">
-            <Tip id="bloodied-but-unbowed">Bloodied But Unbowed</Tip>
-            <span className={RESOURCE_NOTE}>1 / short rest</span>
-          </span>
-        </label>
-        <label className={RESOURCE_ROW}>
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={sheet.swagger}
-            onChange={(e) => patch({ swagger: e.target.checked })}
-          />
-          <Sparkles className={RESOURCE_ICON} aria-hidden />
-          <span className="min-w-0">
-            <Tip id="swagger-streak">Swagger Streak</Tip>
-            <span className={RESOURCE_NOTE}>1 / short rest</span>
-          </span>
-        </label>
-        <label className={RESOURCE_ROW}>
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={sheet.digDeep}
-            onChange={(e) =>
-              patch({
-                digDeep: e.target.checked,
-                digDeepActive: e.target.checked ? sheet.digDeepActive : false,
-              })
-            }
-          />
-          <Pickaxe className={RESOURCE_ICON} aria-hidden />
-          <span className="min-w-0">
-            <Tip id="dig-deep">Dig Deep</Tip>
-            <span className={RESOURCE_NOTE}>1 / long rest</span>
-          </span>
-        </label>
-        <label
-          className={cx(
-            RESOURCE_ROW,
-            !sheet.digDeep && !sheet.digDeepActive && "opacity-50",
-          )}
-        >
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={sheet.digDeepActive}
-            disabled={!sheet.digDeep && !sheet.digDeepActive}
-            onChange={(e) => patch({ digDeepActive: e.target.checked })}
-          />
-          <ShieldCheck className={RESOURCE_ICON} aria-hidden />
-          <span className="min-w-0">
-            <Tip id="dig-deep">Dig Deep active</Tip>
-            <span className={RESOURCE_NOTE}>resist B/P/S, ignore Exhaustion</span>
-          </span>
-        </label>
-        <label className={RESOURCE_ROW}>
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={sheet.guardedMind}
-            onChange={(e) => patch({ guardedMind: e.target.checked })}
-          />
-          <Shield className={RESOURCE_ICON} aria-hidden />
-          <span className="min-w-0">
-            <Tip id="guarded-mind">Guarded Mind</Tip>
-            <span className={RESOURCE_NOTE}>1 / short rest</span>
-          </span>
-        </label>
-        <label className={RESOURCE_ROW}>
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={sheet.downButNotOut}
-            onChange={(e) => patch({ downButNotOut: e.target.checked })}
-          />
-          <HeartPulse className={RESOURCE_ICON} aria-hidden />
-          <span className="min-w-0">
-            <Tip id="down-but-not-out">Down But Not Out</Tip>
-            <span className={RESOURCE_NOTE}>1 / long rest</span>
-          </span>
-        </label>
+      <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+        <ResourceRow
+          icon={Droplet}
+          label="Bloodied But Unbowed"
+          tip="bloodied-but-unbowed"
+          note="1 / short rest"
+          checked={sheet.bloodiedUnbowed}
+          onChange={(bloodiedUnbowed) => patch({ bloodiedUnbowed })}
+        />
+        <ResourceRow
+          icon={Sparkles}
+          label="Swagger Streak"
+          tip="swagger-streak"
+          note="1 / short rest"
+          checked={sheet.swagger}
+          onChange={(swagger) => patch({ swagger })}
+        />
+        <ResourceRow
+          icon={Pickaxe}
+          label="Dig Deep"
+          tip="dig-deep"
+          note="1 / long rest"
+          checked={sheet.digDeep}
+          onChange={(digDeep) =>
+            patch({ digDeep, digDeepActive: digDeep && sheet.digDeepActive })
+          }
+        />
+        <ResourceRow
+          icon={ShieldCheck}
+          label="Dig Deep active"
+          tip="dig-deep"
+          note="resist B/P/S, ignore Exhaustion"
+          checked={sheet.digDeepActive}
+          disabled={!sheet.digDeep && !sheet.digDeepActive}
+          onChange={(digDeepActive) => patch({ digDeepActive })}
+        />
+        <ResourceRow
+          icon={Shield}
+          label="Guarded Mind"
+          tip="guarded-mind"
+          note="1 / short rest"
+          checked={sheet.guardedMind}
+          onChange={(guardedMind) => patch({ guardedMind })}
+        />
+        <ResourceRow
+          icon={HeartPulse}
+          label="Down But Not Out"
+          tip="down-but-not-out"
+          note="1 / long rest"
+          checked={sheet.downButNotOut}
+          onChange={(downButNotOut) => patch({ downButNotOut })}
+        />
       </div>
       <Stack gap={6}>
         <Row gap={8} wrap>
@@ -211,7 +214,7 @@ export function RestPanel({
               : `Dig Deep ${digDeepAgainNote(sheet.exhaustion)}`}
         </Text>
       </Stack>
-      <div className="flex flex-col gap-2 rounded-lg border border-line bg-well/40 p-3">
+      <div className="flex flex-col gap-2 border-y border-line py-3">
         <div className="flex h-7 items-center justify-between gap-2">
           <span className="text-sm text-muted">Hit dice</span>
           <span className="text-lg leading-none font-semibold tabular-nums text-ink">
@@ -226,7 +229,13 @@ export function RestPanel({
         >
           Spend 1d10{signed(con)}
         </Button>
-        <p className="min-h-10 text-xs leading-5 text-faint">
+        <p
+          className={cx(
+            "h-16 overflow-y-auto text-sm leading-5",
+            hitDie ? "text-verdant" : "text-faint",
+          )}
+          aria-live="polite"
+        >
           {hitDie ? (
             <RollHold rollId={hitDie.id} hold={hitDie.hold}>
               {hitDie.line}
@@ -279,7 +288,7 @@ export function RestPanel({
         </Button>
       </div>
       <Button
-        variant="danger"
+        variant={armReset ? "danger" : "ghost"}
         icon={RotateCcw}
         className="w-full"
         onClick={() => {

@@ -42,9 +42,6 @@ export type RollLogApi = {
   /** Logs the roll and returns its id. Match it to `pendingId` to hold the total. */
   record: (roll: NewRoll) => string;
   clear: () => void;
-  /** Next damage roll doubles its dice. Set by natural 20s, cleared by damage. */
-  crit: boolean;
-  setCrit: (next: boolean) => void;
   /** Advantage or disadvantage armed on one d20 control. Clears after that roll. */
   edgeFor: (id: string) => RollEdge;
   setEdge: (id: string, next: RollEdge) => void;

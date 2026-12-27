@@ -1,0 +1,418 @@
+import { useState } from "react";
+import { ArrowRight, Check, ChevronRight, Dices, Flame, Grab, Star } from "lucide-react";
+import { cx } from "../../../lib/cx";
+import { Button, Drawer } from "../../../ui";
+import { resolveD20, rollDie, withEdge } from "../rules/d20";
+import { signed } from "../rules/format";
+import { type PlanChoice } from "../rules/plan";
+import { dieFaces, rollId, useRollLog } from "../rules/rollLog";
+import { effectsFor, type Sheet } from "../rules/sheet";
+import { callStrike, startStrike } from "../rules/spend";
+import { diceText, useGary } from "../rules/stats";
+import { unarmedDamage } from "../rules/strike";
+import { economyKey, swingMax, type Swing } from "../rules/turn";
+import { EdgeSwitch } from "./advantage";
+import { RollHold } from "./Roll";
+import { HitFollowup } from "./Outcome";
+import { Explain } from "./Tip";
+
+type Update = (next: (current: Sheet) => Sheet) => void;
+
+const ACTION = "h-12 min-w-0 px-1! text-sm! font-semibold!";
+const OPTION =
+  "flex h-11 w-full items-center justify-between gap-1 rounded-lg px-1 text-sm font-medium hover:bg-raised disabled:text-muted";
+
+/** A single active strike. Only opening the next step or a drawer is local UI state. */
+export function Strike({
+  choice,
+  sheet,
+  setSheet,
+  spent,
+  blocked,
+  useHaymaker,
+  finish,
+  finishLabel,
+}: {
+  choice: PlanChoice;
+  sheet: Sheet;
+  setSheet: Update;
+  spent: boolean;
+  blocked: string | null;
+  useHaymaker: () => void;
+  finish: () => void;
+  finishLabel: string;
+}) {
+  const gary = useGary();
+  const { record, edgeFor, setEdge, pendingId, log } = useRollLog();
+  const [advancedFrom, advance] = useState<string | null>(null);
+  const [options, showOptions] = useState(false);
+  const [grappledOn, setGrappledOn] = useState<string | null>(null);
+  const [knocks, setKnocks] = useState<{
+    id: string;
+    face: number;
+    strike: string;
+  } | null>(null);
+  const attempts = sheet.swings.filter((swing) => swing.choiceId === choice.id);
+  const max = swingMax(choice.id);
+  const last = attempts.at(-1);
+  const current = last?.id === advancedFrom && attempts.length < max ? undefined : last;
+  const number = current ? attempts.length : attempts.length + 1;
+  const remaining = max - number;
+  const effect = effectsFor(sheet, gary);
+  const locked = effect.cantAct.length > 0 || (!spent && !!blocked);
+  const bonus = gary.attack - effect.d20Penalty;
+  const armed = sheet.turn.haymaker;
+  const canAdd = !locked && !armed && sheet.moxie > (spent ? 0 : choice.cost);
+  const roll = current?.roll ?? log.find((entry) => entry.id === current?.id);
+  const result = current?.damage ?? roll;
+  const table = result === "table";
+  const rolling = result && !table && result.id === pendingId;
+  const critical = current?.critical ?? sheet.crit;
+  const hit = current?.call === "hit";
+  const done = !!current?.damage || current?.call === "miss";
+  const preferTable = roll === "table" && !current?.haymaker;
+  const damageDice = diceText(gary.fisticuffsDie, gary.fisticuffsBonus, critical ? 2 : 1);
+  const cost = choice.cost ? ` + ${choice.cost} Moxie` : "";
+
+  function start(manual: boolean) {
+    if (locked || current || attempts.length >= max) return;
+    const built = manual
+      ? null
+      : resolveD20({
+          label: "Unarmed to hit",
+          bonus,
+          effect: withEdge(effect.attack, edgeFor(choice.id)),
+          attack: true,
+          kind: "attack",
+          buffs: sheet.buffs,
+          roll: rollDie,
+        });
+    if (edgeFor(choice.id) !== "normal") setEdge(choice.id, "normal");
+    const id = built ? record(built.entry) : rollId();
+    const swing: Swing = {
+      id,
+      part: economyKey(choice.part),
+      choiceId: choice.id,
+      spends: !spent && attempts.length === 0,
+      roll: built
+        ? { id, total: built.total, breakdown: built.entry.breakdown }
+        : "table",
+      critical: built?.kept === 20,
+      call: built?.kept === 20 ? "hit" : built?.kept === 1 ? "miss" : undefined,
+    };
+    setSheet((s) => startStrike(s, choice, swing, built?.nextBuffs ?? s.buffs));
+  }
+
+  function updateSwing(changes: Partial<Swing>, nextCritical = sheet.crit) {
+    setSheet((s) => ({
+      ...s,
+      crit: nextCritical,
+      swings: s.swings.map((item) =>
+        item.id === current?.id ? { ...item, ...changes } : item,
+      ),
+    }));
+  }
+
+  function damage(manual: boolean) {
+    if (!hit || done || locked) return;
+    const entry = manual ? null : unarmedDamage(gary, critical, current?.haymaker);
+    const result = entry
+      ? { id: record(entry), total: entry.total, breakdown: entry.breakdown }
+      : "table";
+    updateSwing({ damage: result, critical }, false);
+  }
+
+  function strikeNote() {
+    if (locked) return blocked ?? "Gary can’t act right now.";
+    if (!current) {
+      if (spent) return "Already paid · No extra cost";
+      return `Uses 1 ${choice.part}${cost} on the first roll.`;
+    }
+    if (rolling) return "The result appears when the dice land.";
+    if (!current.call)
+      return table
+        ? "Call the result of your own roll."
+        : "Compare your total with the target’s AC.";
+    if (current.haymaker)
+      return hit ? "Haymaker hit · Moxie refunded" : "Haymaker missed · Moxie spent";
+    if (sheet.holdingGrapple && current.id === grappledOn && hit)
+      return <em className="font-serif text-base text-gold-soft">“Hug the problem.”</em>;
+    if (remaining) return `${choice.part} used · One strike left`;
+    if (choice.id === "one-two" && done)
+      return <em className="font-serif text-base text-gold-soft">“Cardio.”</em>;
+    return `${choice.part} used · Final strike`;
+  }
+
+  return (
+    <section
+      aria-label={choice.label}
+      className="flex min-w-0 flex-col rounded-xl bg-well px-3 sm:px-4"
+    >
+      <div className="flex h-12 items-center justify-between gap-1 [@media(max-height:700px)]:h-10">
+        <h2 className="truncate text-lg font-semibold text-ink">{choice.label}</h2>
+        <div className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-medium text-muted">
+          {Array.from({ length: max }, (_, i) => (
+            <i
+              key={i}
+              aria-hidden
+              className={cx(
+                "h-3 w-1.5 -skew-x-12 rounded-xs border",
+                i < number ? "border-gold-soft bg-gold-soft" : "border-faint",
+              )}
+            />
+          ))}
+          Strike {number} of {max}
+        </div>
+      </div>
+      <div
+        className="flex h-[4.75rem] items-center gap-3 border-t border-line"
+        aria-live="polite"
+        aria-busy={!!rolling}
+      >
+        {!current ? (
+          <>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <strong className="text-[2.5rem] leading-none tracking-tight tabular-nums">
+                {signed(bonus)}
+              </strong>
+              <span className="text-sm font-medium">To hit</span>
+            </div>
+            <EdgeSwitch id={choice.id} label="To hit" effect={effect.attack} />
+          </>
+        ) : rolling ? (
+          <span className="flex items-center gap-2 text-muted">
+            <Dices aria-hidden />
+            Rolling {current.damage ? "damage" : "to hit"}…
+          </span>
+        ) : (
+          <>
+            {result && !table && (
+              <strong
+                key={result.id}
+                className="animate-pop-in text-5xl leading-none tracking-tight tabular-nums"
+              >
+                {result.total}
+              </strong>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="font-medium">{current.damage ? "Damage" : "To hit"}</div>
+              <div className="max-h-10 overflow-y-auto text-[0.8125rem] leading-5 tabular-nums text-muted">
+                {table ? "Rolled at the table" : (result?.breakdown ?? "Previous roll")}
+              </div>
+            </div>
+            {current.call && (
+              <span
+                className={cx(
+                  "strike-stamp -rotate-6 rounded border-2 px-2 py-0.5 text-lg font-extrabold tracking-wider uppercase",
+                  hit ? "text-verdant" : "text-muted",
+                )}
+              >
+                {hit && critical ? "Crit" : current.call}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      <div className="flex h-12 gap-2 [&>button]:flex-1">
+        {!current ? (
+          <>
+            <Button
+              variant={locked ? "secondary" : "primary"}
+              className={cx(ACTION, "flex-[1.35]!")}
+              icon={Dices}
+              disabled={locked}
+              onClick={() => start(false)}
+            >
+              Roll to hit
+            </Button>
+            <Button className={ACTION} disabled={locked} onClick={() => start(true)}>
+              Use my dice
+            </Button>
+          </>
+        ) : rolling ? (
+          <Button className={ACTION} disabled>
+            Rolling…
+          </Button>
+        ) : !current.call ? (
+          (["hit", "miss"] as const).map((call) => (
+            <Button
+              key={call}
+              className={ACTION}
+              disabled={locked}
+              onClick={() => setSheet((s) => callStrike(s, current.id, call))}
+            >
+              {call === "hit" ? "Hit" : "Miss"}
+            </Button>
+          ))
+        ) : done ? (
+          <Button
+            variant={locked ? "secondary" : "primary"}
+            icon={ArrowRight}
+            className={ACTION}
+            onClick={() => (remaining ? advance(current.id) : finish())}
+          >
+            {remaining ? "Next strike" : finishLabel}
+          </Button>
+        ) : (
+          <Button
+            variant={locked ? "secondary" : "primary"}
+            icon={current.haymaker ? Flame : preferTable ? Check : Dices}
+            className={ACTION}
+            disabled={locked}
+            onClick={() => damage(preferTable)}
+          >
+            {current.haymaker
+              ? "Max damage"
+              : preferTable
+                ? "Damage at table"
+                : "Roll damage"}{" "}
+            <span className="font-medium">{damageDice}</span>
+          </Button>
+        )}
+      </div>
+      <div className="flex h-12 items-center justify-between gap-1 border-b border-line">
+        {!current ? (
+          <>
+            <button
+              className={OPTION}
+              type="button"
+              disabled={!canAdd}
+              onClick={useHaymaker}
+            >
+              <span className={cx("flex items-center gap-1", armed && "text-verdant")}>
+                {armed && <Check className="size-4" aria-hidden />}
+                {armed ? "Haymaker ready" : "Use Haymaker"}
+              </span>
+              <span className="text-[0.8125rem] text-muted">
+                {armed ? "Paid" : "1 Moxie"}
+              </span>
+            </button>
+            <Explain
+              label="Haymaker"
+              text="Spend 1 Moxie before the roll. A hit deals maximum damage and refunds the point. A miss spends it."
+              size="md"
+              iconOnly
+            />
+          </>
+        ) : hit && !rolling ? (
+          <button
+            className={OPTION}
+            type="button"
+            disabled={locked}
+            aria-haspopup="dialog"
+            onClick={() => showOptions(true)}
+          >
+            On-hit options{" "}
+            <span className="flex items-center gap-1 text-[0.8125rem] font-normal text-muted">
+              Grapple, Shove… <ChevronRight aria-hidden className="size-4" />
+            </span>
+          </button>
+        ) : (
+          <span className="text-sm text-muted">
+            {rolling
+              ? "Waiting for the dice"
+              : current.call === "miss"
+                ? "No damage this time."
+                : "Did the strike land?"}
+          </span>
+        )}
+      </div>
+      <div
+        className={cx(
+          "flex h-11 items-center text-[0.8125rem] leading-4 text-muted",
+          hit && !rolling && !done && "order-last",
+        )}
+        aria-live="polite"
+      >
+        {strikeNote()}
+      </div>
+      <div className="flex h-11 items-center justify-between gap-1">
+        {hit && !rolling && !done && (
+          <Button
+            className="px-2! text-sm!"
+            variant="ghost"
+            aria-label="Critical hit, double the damage dice"
+            aria-pressed={critical}
+            onClick={() => updateSwing({ critical: !critical }, !critical)}
+            disabled={locked}
+            icon={Star}
+          >
+            {critical ? "Crit on" : "Crit off"}
+          </Button>
+        )}
+        {hit && !rolling && !done && (
+          <Button
+            className="px-2! text-sm!"
+            variant="ghost"
+            disabled={locked}
+            onClick={() => damage(!preferTable)}
+          >
+            {preferTable ? "Roll damage" : "Damage at table"}
+          </Button>
+        )}
+        {(!hit || rolling || done) && (
+          <Explain label={choice.label + " rules"} text={choice.detail} />
+        )}
+      </div>
+      {current && hit && !rolling && (
+        <Drawer
+          open={options}
+          onClose={() => showOptions(false)}
+          title="On-hit options"
+          icon={Grab}
+        >
+          <div
+            aria-live="polite"
+            className="mb-2 flex h-12 items-center gap-2 text-sm text-muted"
+          >
+            {knocks?.strike === current.id && sheet.turn.hardKnocks === "damage" ? (
+              <RollHold rollId={knocks.id} hold="Rolling 1d12…">
+                <strong className="text-3xl tabular-nums text-verdant">
+                  +{knocks.face}
+                </strong>{" "}
+                Hard Knocks damage
+              </RollHold>
+            ) : sheet.holdingGrapple ? (
+              "Holding a grapple · Half cover against others"
+            ) : (
+              "Pick any options that apply to this hit."
+            )}
+          </div>
+          <HitFollowup
+            hardKnocks={sheet.turn.hardKnocks}
+            pushUsed={sheet.turn.push}
+            grappling={sheet.holdingGrapple}
+            shoved={!!current.shoved}
+            onHardKnocks={() => {
+              const face = rollDie(12);
+              const id = record({
+                label: "School of Hard Knocks",
+                expression: "1d12",
+                breakdown: `d12 (${face})`,
+                total: face,
+                faces: dieFaces(12, [face]),
+              });
+              setKnocks({ id, face, strike: current.id });
+              setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "damage" } }));
+            }}
+            onEndanger={() =>
+              setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "endanger" } }))
+            }
+            onProvoke={() =>
+              setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "provoke" } }))
+            }
+            onPush={() => setSheet((s) => ({ ...s, turn: { ...s.turn, push: true } }))}
+            onGrapple={() => {
+              setGrappledOn(current.id);
+              setSheet((s) => ({ ...s, holdingGrapple: true }));
+            }}
+            onShove={() => updateSwing({ shoved: true })}
+          />
+          <Button className="mt-3 w-full" onClick={() => showOptions(false)}>
+            Done
+          </Button>
+        </Drawer>
+      )}
+    </section>
+  );
+}

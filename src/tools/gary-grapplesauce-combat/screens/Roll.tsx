@@ -11,14 +11,13 @@ import {
   Skull,
   Ban,
   Sparkles,
-  Target,
   Trash2,
   Sword,
 } from "lucide-react";
 import { clockTime, timeAgo, useNow } from "../../../lib/time";
 import { cx } from "../../../lib/cx";
 import { Button, Drawer, Segmented, Stack, Text } from "../../../ui";
-import { type ActiveBuff, type RollKind } from "../rules/buffs";
+import { type RollKind } from "../rules/buffs";
 import {
   ABILITIES,
   type Ability,
@@ -27,23 +26,11 @@ import {
 } from "../rules/conditions";
 import { resolveD20, rollDie, withEdge } from "../rules/d20";
 import { reasonText, signed, withModifier } from "../rules/format";
-import { HitFollowup } from "./Outcome";
-import {
-  dieFaces,
-  rollId,
-  useRollLog,
-  type RollLogEntry,
-  type NewRoll,
-} from "../rules/rollLog";
+import { dieFaces, useRollLog, type RollLogEntry } from "../rules/rollLog";
 import { clamp, SWAGGER_ABILITIES, effectsFor, type Sheet, diedOf } from "../rules/sheet";
-import { useGary, type GaryStats } from "../rules/stats";
-import {
-  swingMax,
-  useTurn,
-  type Economy,
-  type Swing,
-  type TurnTrack,
-} from "../rules/turn";
+import { useGary, diceText } from "../rules/stats";
+import type { StrikeResult } from "../rules/turn";
+import { unarmedDamage } from "../rules/strike";
 import { edgeFrame, effectWithBuff, modeNote, shownMode } from "../rules/advantage";
 import { resolveSwagger } from "../rules/spend";
 import { EdgeSwitch } from "./advantage";
@@ -82,83 +69,6 @@ type ShownRoll = {
   bonusNote?: string;
 };
 
-/** Tavern Brawler: an Unarmed Strike damage die that shows 1 is rerolled once. */
-function rollUnarmedDice(count: number, sides: number) {
-  const dice: number[] = [];
-  const rerolls: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const first = rollDie(sides);
-    if (first !== 1) {
-      dice.push(first);
-      continue;
-    }
-    const second = rollDie(sides);
-    dice.push(second);
-    rerolls.push(`1 → ${second}`);
-  }
-  return { dice, rerolls };
-}
-
-function damageLogEntry(
-  dice: number[],
-  crit: boolean,
-  gary: GaryStats,
-  rerolls: string[] = [],
-): NewRoll {
-  const bonus = gary.fisticuffsBonus;
-  const notation = `${dice.length}d${gary.fisticuffsDie}`;
-  const detail = `${notation} (${dice.join(", ")})${
-    rerolls.length > 0 ? `; reroll ${rerolls.join(", ")}` : ""
-  }`;
-  return {
-    label: crit ? "Unarmed damage · crit" : "Unarmed damage",
-    expression: withModifier(notation, bonus),
-    breakdown: withModifier(detail, bonus),
-    total: dice.reduce((sum, n) => sum + n, 0) + bonus,
-    faces: dieFaces(gary.fisticuffsDie, dice),
-    flag: crit ? "crit" : undefined,
-  };
-}
-
-function CritToggle({ tile = false }: { tile?: boolean }) {
-  const { crit, setCrit } = useRollLog();
-  const on = "border-gold/80 bg-gold/15 text-gold-soft";
-  return (
-    <button
-      type="button"
-      aria-pressed={crit}
-      aria-label="Critical hit: next damage rolls double dice"
-      className={cx(tile ? ROLL_TILE : LINE_ROLL_BTN, crit && on)}
-      onClick={() => setCrit(!crit)}
-    >
-      {tile ? (
-        <>
-          <span className="inline-flex items-center gap-1.5 text-[0.85rem]">
-            <Star
-              className={cx("size-3.5", crit ? "fill-current text-gold" : "text-gold/80")}
-              aria-hidden
-            />
-            Crit
-          </span>
-          <span
-            className={cx(
-              "text-base font-semibold",
-              crit ? "text-gold-soft" : "text-faint",
-            )}
-          >
-            {crit ? "On" : "Off"}
-          </span>
-        </>
-      ) : (
-        <>
-          <Star className={cx(crit && "fill-current")} aria-hidden />
-          {crit ? "Crit on" : "Crit off"}
-        </>
-      )}
-    </button>
-  );
-}
-
 function d20Notes(effect: RollEffect, penalty: number) {
   const parts: string[] = [];
   if (effect.advantage.length > 0 && effect.disadvantage.length > 0) {
@@ -192,8 +102,8 @@ function RollButtons({
       <div
         key={spec.id}
         className={cx(
-          "flex min-h-14 items-center gap-1 rounded-lg border bg-well/70 p-1",
-          edgeFrame(mode),
+          "flex min-h-14 items-center gap-1 rounded-lg border bg-well/50 p-1",
+          mode === "normal" ? "border-transparent" : edgeFrame(mode),
         )}
       >
         <button
@@ -221,11 +131,6 @@ function RollButtons({
   return <Stack gap={6}>{buttons}</Stack>;
 }
 
-const ROLL_TILE =
-  "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-line bg-well/70 px-1.5 py-2 leading-tight text-muted transition-colors hover:border-gold/50 hover:bg-raised/60 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
-const LINE_ROLL_BTN =
-  "inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-well/70 px-2 text-[0.82rem] tabular-nums text-ink transition-colors hover:border-gold/50 hover:bg-raised/60 disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:size-4 [&>svg]:text-gold/80";
-
 const ABILITY_NAME: Record<Ability, string> = {
   str: "Strength",
   dex: "Dexterity",
@@ -234,67 +139,6 @@ const ABILITY_NAME: Record<Ability, string> = {
   wis: "Wisdom",
   cha: "Charisma",
 };
-
-function WiredHitFollowup({
-  rolled,
-  rollId,
-  call,
-  onCall,
-  setSheet,
-  grappling,
-  finished = false,
-}: {
-  rolled: boolean;
-  rollId: string | null;
-  call: "hit" | "miss" | null;
-  onCall: (call: "hit" | "miss") => void;
-  setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
-  grappling: boolean;
-  finished?: boolean;
-}) {
-  const { turn, setTurn } = useTurn();
-  const { record } = useRollLog();
-  const [shoveFor, setShoveFor] = useState<string | null>(null);
-
-  function spendKnocks(kind: TurnTrack["hardKnocks"]) {
-    if (call !== "hit" || turn.hardKnocks || !kind) return;
-    if (kind === "damage") {
-      const face = rollDie(12);
-      record({
-        label: "School of Hard Knocks",
-        expression: "1d12",
-        breakdown: `d12 (${face})`,
-        total: face,
-        faces: dieFaces(12, [face]),
-      });
-    }
-    setTurn((current) => ({ ...current, hardKnocks: kind }));
-  }
-
-  return (
-    <HitFollowup
-      rolled={rolled}
-      call={call}
-      hardKnocks={turn.hardKnocks}
-      pushUsed={turn.push}
-      grappling={grappling}
-      shoved={shoveFor != null && shoveFor === rollId}
-      finished={finished}
-      onCall={onCall}
-      onHardKnocks={() => spendKnocks("damage")}
-      onEndanger={() => spendKnocks("endanger")}
-      onProvoke={() => spendKnocks("provoke")}
-      onPush={() => {
-        if (call !== "hit" || turn.push) return;
-        setTurn((current) => ({ ...current, push: true }));
-      }}
-      onGrapple={() => setSheet((current) => ({ ...current, holdingGrapple: true }))}
-      onShove={() => {
-        if (rollId) setShoveFor(rollId);
-      }}
-    />
-  );
-}
 
 export function RollPanel({
   sheet,
@@ -311,10 +155,15 @@ export function RollPanel({
   const effects = effectsFor(sheet, gary);
   const penalty = effects.d20Penalty;
 
+  const [ignoreCover, setIgnoreCover] = useState(false);
+  if (ignoreCover && !sheet.holdingGrapple) setIgnoreCover(false);
   const saves: D20Spec[] = ABILITIES.map(({ id }) => ({
     id: `save-${id}`,
     label: `${ABILITY_NAME[id]} save`,
-    bonus: gary.saves[id] - penalty + (id === "dex" && sheet.holdingGrapple ? 2 : 0),
+    bonus:
+      gary.saves[id] -
+      penalty +
+      (id === "dex" && sheet.holdingGrapple && !ignoreCover ? 2 : 0),
     effect: effectWithBuff(effects.saves[id].effect, sheet.buffs, "save", id),
     autoFail: effects.saves[id].autoFail,
     swagger: false,
@@ -357,6 +206,7 @@ export function RollPanel({
       buffs: sheet.buffs,
       roll: rollDie,
     });
+    if (spec.id === "save-dex") setIgnoreCover(false);
     const rollId = record(built.entry);
     if (edgeFor(spec.id) !== "normal") setEdge(spec.id, "normal");
     if (built.nextBuffs !== sheet.buffs) {
@@ -403,7 +253,6 @@ export function RollPanel({
     setSheet((s) => ({ ...s, moxie: s.moxie - 1, turn: { ...s.turn, swagger: rollId } }));
     setResult({
       ...result,
-      rollId,
       hold: "1d10",
       total: result.total + die,
       swagger: false,
@@ -460,7 +309,7 @@ export function RollPanel({
               </span>
             </span>
             <RollHold rollId={result.rollId} hold={result.hold}>
-              <strong className="text-2xl tabular-nums">
+              <strong className="text-3xl tabular-nums">
                 {result.autoFail ? "Fail" : result.total}
               </strong>
             </RollHold>
@@ -491,6 +340,28 @@ export function RollPanel({
           {reasonText(effects.checkAutoFail)}. Checks that need those senses fail
           automatically.
         </Text>
+      )}
+      {group === "saves" && sheet.holdingGrapple && (
+        <div className="flex h-11 items-center gap-1 text-sm">
+          <span className="shrink-0 font-medium">Dex save</span>
+          <div
+            role="group"
+            aria-label="Dexterity save against"
+            className="grid flex-1 grid-cols-2 gap-1"
+          >
+            {([true, false] as const).map((held) => (
+              <button
+                type="button"
+                key={String(held)}
+                aria-pressed={ignoreCover === held}
+                className="h-11 rounded-lg text-[0.8125rem] font-medium text-muted hover:bg-raised aria-pressed:bg-raised aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-faint"
+                onClick={() => setIgnoreCover(held)}
+              >
+                {held ? "Held target" : "Others +2"}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       <RollButtons
         specs={
@@ -646,219 +517,26 @@ const ROLL_MATH = "text-sm tabular-nums text-muted";
 const ROLL_NOTES = "line-clamp-3 text-[0.8rem] leading-snug text-faint";
 const ROLL_FLAG = "inline-flex items-center gap-1.5 text-sm font-semibold";
 
-type LineDie = "attack" | "damage" | "brace" | "swagger";
-
-export function ActionRolls({
-  dice,
-  sheet,
-  setSheet,
-  economy,
-  spent = false,
-  locked = false,
-  choiceId = "",
-  onSpend,
-}: {
-  dice: LineDie[];
-  sheet: Sheet;
-  setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
-  economy?: Economy | null;
-  /** The move's cost is already paid, so another swing must not pay it again. */
-  spent?: boolean;
-  /** The move cannot be spent (no Moxie, or that part of the turn is gone). */
-  locked?: boolean;
-  choiceId?: string;
-  /** Pay the move's cost on the first to-hit, and record that swing. */
-  onSpend?: (swing: Swing, buffs: ActiveBuff[], critical: boolean) => void;
-}) {
+/** Compression Lock deals damage without spending a strike or consuming a critical hit. */
+export function DamageRoll({ disabled }: { disabled: boolean }) {
   const gary = useGary();
-  const [flash, setFlash] = useState<{
-    id: string;
-    hold: string;
-    line: string;
-  } | null>(null);
-  const { record, crit, setCrit, pendingId, edgeFor, setEdge, log } = useRollLog();
-  const attempts = sheet.swings.filter((swing) => swing.choiceId === choiceId);
-  const made = attempts.length;
-  const latest = attempts.at(-1);
-  const attackRollId = latest?.id ?? null;
-  const attackCall = latest?.call ?? null;
-  const logged = log.find((entry) => entry.id === attackRollId);
-  const readout =
-    flash ??
-    (logged
-      ? {
-          id: logged.id,
-          hold: logged.expression,
-          line: `${logged.breakdown} = ${logged.total}`,
-        }
-      : null);
-  const swingCap = choiceId ? swingMax(choiceId) : 1;
-  const capped = choiceId !== "" && made >= swingCap;
-  const effects = effectsFor(sheet, gary);
-  const cantAct = effects.cantAct.length > 0;
-  const attackBonus = gary.attack - effects.d20Penalty;
-  const attackEdgeId = choiceId || "attack";
-  const attackShown = shownMode(effects.attack, edgeFor(attackEdgeId));
-  const attackHint = modeNote(effects.attack, edgeFor(attackEdgeId));
-  const rolling = readout != null && readout.id === pendingId;
-
-  function rollAttack() {
-    if (capped) return;
-    const built = resolveD20({
-      label: "Unarmed to hit",
-      bonus: attackBonus,
-      effect: withEdge(effects.attack, edgeFor(choiceId || "attack")),
-      attack: true,
-      kind: "attack",
-      buffs: sheet.buffs,
-      roll: rollDie,
-    });
-    const attackEdge = choiceId || "attack";
-    if (edgeFor(attackEdge) !== "normal") setEdge(attackEdge, "normal");
-    const isCrit = built.kept === 20;
-    const isMiss = built.kept === 1;
-
-    const id = record(built.entry);
-    const swing: Swing = {
-      id,
-      call: isCrit ? "hit" : isMiss ? "miss" : undefined,
-      part: economy ?? null,
-      choiceId,
-      spends: made === 0 && !spent && Boolean(economy),
-    };
-    if (!spent && made === 0 && onSpend) onSpend(swing, built.nextBuffs, isCrit);
-    else
-      setSheet((current) => ({
-        ...current,
-        crit: isCrit,
-        buffs: built.nextBuffs,
-        swings: [...current.swings, swing],
-      }));
-    const shown =
-      built.dice.length === 1
-        ? `d20 ${built.kept}`
-        : `${built.dice[0]} & ${built.dice[1]} → ${built.kept}`;
-    setFlash({
-      id,
-      hold: `To hit ${built.entry.expression}`,
-      line: isMiss
-        ? `To hit ${shown} · natural 1, miss`
-        : `To hit ${shown} ${signed(attackBonus)} = ${built.total}${
-            built.bonusNote ? ` · ${built.bonusNote}` : ""
-          }${isCrit ? " · critical hit" : ""}`,
-    });
+  const { record } = useRollLog();
+  const [result, setResult] = useState<StrikeResult | null>(null);
+  function roll() {
+    const entry = unarmedDamage(gary, false);
+    setResult({ id: record(entry), total: entry.total, breakdown: entry.breakdown });
   }
-
-  function rollDamage() {
-    if (!dice.includes("attack") && !spent && onSpend) {
-      onSpend(
-        { id: rollId(), part: economy ?? null, choiceId, spends: Boolean(economy) },
-        sheet.buffs,
-        false,
-      );
-    }
-    const faces = crit ? 2 : 1;
-    const rolled = rollUnarmedDice(faces, gary.fisticuffsDie);
-    const total = rolled.dice.reduce((sum, n) => sum + n, 0) + gary.fisticuffsBonus;
-    const entry = damageLogEntry(rolled.dice, crit, gary, rolled.rerolls);
-    if (crit) setCrit(false);
-
-    setFlash({
-      id: record(entry),
-      hold: entry.expression,
-      line: `${crit ? "Crit " : ""}${faces}d${gary.fisticuffsDie} ${rolled.dice.join("+")} + ${gary.fisticuffsBonus} = ${total} bludgeoning${
-        rolled.rerolls.length > 0 ? ` · reroll ${rolled.rerolls.join(", ")}` : ""
-      }`,
-    });
-  }
-
   return (
-    <Stack gap={6}>
-      <div className="grid grid-cols-2 gap-1.5">
-        {dice.includes("attack") ? (
-          <div
-            className={cx(
-              "col-span-2 flex min-h-11 items-center gap-1 rounded-lg border-2 bg-well/70 pr-1",
-              edgeFrame(attackShown),
-            )}
-          >
-            <button
-              type="button"
-              title={attackHint || undefined}
-              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-[0.82rem] font-medium tabular-nums text-inherit disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:size-4"
-              disabled={cantAct || locked || capped}
-              onClick={rollAttack}
-            >
-              <Target className="hidden sm:block" aria-hidden />
-              <span>
-                Roll to hit {signed(attackBonus)}{" "}
-                <span className="whitespace-nowrap">
-                  · {made}/{swingCap}
-                </span>
-              </span>
-            </button>
-            <EdgeSwitch
-              id={choiceId || "attack"}
-              label="To hit"
-              effect={effects.attack}
-            />
-          </div>
-        ) : null}
-        {dice.includes("damage") ? (
-          <button
-            type="button"
-            className={cx(LINE_ROLL_BTN, crit && "border-gold/70 text-gold-soft")}
-            disabled={cantAct || locked}
-            onClick={rollDamage}
-          >
-            <Sword aria-hidden />
-            {crit
-              ? `Crit 2d${gary.fisticuffsDie}+${gary.fisticuffsBonus}`
-              : `Damage 1d${gary.fisticuffsDie}+${gary.fisticuffsBonus}`}
-          </button>
-        ) : null}
-        {dice.includes("damage") ? <CritToggle /> : null}
-      </div>
-      <div
-        className={cx(
-          "flex h-11 items-center gap-1.5 rounded-md border px-2.5 text-[0.8rem] leading-4 tabular-nums",
-          readout
-            ? "border-gold/25 bg-gold/[0.06] text-gold-soft"
-            : "border-dashed border-line text-faint",
-        )}
-        aria-live="polite"
-        aria-busy={rolling}
-      >
-        <Dices className="size-3.5 shrink-0" aria-hidden />
-        <span key={readout?.id ?? ""} className="line-clamp-2 animate-pop-in">
-          {readout ? (
-            <RollHold rollId={readout.id} hold={readout.hold}>
-              {readout.line}
-            </RollHold>
-          ) : (
-            "Roll results show here."
-          )}
-        </span>
-      </div>
-      {dice.includes("attack") ? (
-        <WiredHitFollowup
-          rolled={attackRollId != null}
-          rollId={attackRollId}
-          call={attackCall}
-          onCall={(call) =>
-            setSheet((current) => ({
-              ...current,
-              swings: current.swings.map((swing) =>
-                swing.id === attackRollId ? { ...swing, call } : swing,
-              ),
-            }))
-          }
-          setSheet={setSheet}
-          grappling={sheet.holdingGrapple}
-          finished={capped && attackCall !== null}
-        />
-      ) : null}
-    </Stack>
+    <div className="grid grid-cols-[1fr_4rem] items-center gap-2">
+      <Button icon={Sword} disabled={disabled} onClick={roll}>
+        Roll damage {diceText(gary.fisticuffsDie, gary.fisticuffsBonus)}
+      </Button>
+      <span aria-live="polite" className="text-center text-2xl font-bold tabular-nums">
+        <RollHold rollId={result?.id} hold="…">
+          {result?.total ?? "—"}
+        </RollHold>
+      </span>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
   Backpack,
+  BookOpen,
   Check,
   Coins,
   Dumbbell,
@@ -27,6 +28,15 @@ import {
   type ItemEffect,
 } from "../rules/inventoryData";
 import { ABILITIES } from "../rules/conditions";
+import {
+  addFromCatalog,
+  carriedEntry,
+  catalogItem,
+  itemSummary,
+  searchCatalog,
+  type CatalogEntry,
+} from "../rules/itemCatalog";
+import { ItemCatalog, ItemReference } from "./ItemCatalog";
 import {
   BARE_GARY,
   diceText,
@@ -182,8 +192,10 @@ function GearStats() {
 }
 
 function itemStatus(item: InventoryItem, canAttune: boolean) {
-  if (item.effects.length === 0) return null;
-  const effects = item.effects.map(effectLabel).join(" · ");
+  if (item.effects.length === 0 && !item.needsAttunement) return null;
+  const effects = item.effects.map(effectLabel).join(" · ") || "Manual effects";
+  if (!item.effects.length && item.attuned)
+    return { active: false, text: "Attuned · Manual effects" };
   if (itemActive(item)) return { active: true, text: effects };
   if (item.qty === 0) return { active: false, text: `None left · ${effects}` };
   if (!item.equipped) return { active: false, text: `Off · ${effects}` };
@@ -203,6 +215,7 @@ export function InventoryPanel({
   setInventory: (next: Inventory | ((prev: Inventory) => Inventory)) => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const { items, coins } = inventory;
@@ -243,34 +256,45 @@ export function InventoryPanel({
     });
   }
 
+  function addOfficial(entry: CatalogEntry, equipBoost = false) {
+    const id = itemId();
+    setInventory((inv) => addFromCatalog(inv, entry, id, equipBoost));
+    setEditing(null);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }
+
   function addItem(e: FormEvent) {
     e.preventDefault();
     const name = draft.trim();
     if (!name) return;
-    const preset = magicItem(name);
+    const entry = catalogItem(name);
+    if (entry) {
+      addOfficial(entry, true);
+      setDraft("");
+      return;
+    }
+    const id = itemId();
     setInventory((inv) => {
-      const used = inv.items.filter((i) => i.attuned).length;
-      const needs = preset?.attune ?? false;
       return {
         ...inv,
         items: [
           {
-            id: itemId(),
+            id,
             name,
-            aka: preset ? preset.name : "",
+            aka: "",
             qty: 1,
             note: "",
-            attuned: needs && used < ATTUNE_MAX,
+            attuned: false,
             equipped: true,
-            needsAttunement: needs,
-            effects: preset?.effects ?? [],
+            needsAttunement: false,
+            effects: [],
           },
           ...inv.items,
         ],
       };
     });
     setDraft("");
-    listRef.current?.scrollTo({ top: 0 });
+    if (listRef.current) listRef.current.scrollTop = 0;
   }
 
   function removeItem(item: InventoryItem) {
@@ -334,10 +358,25 @@ export function InventoryPanel({
               </div>
             </div>
 
+            <Button
+              variant="primary"
+              icon={BookOpen}
+              aria-haspopup="dialog"
+              onClick={() => setBrowsing(true)}
+            >
+              Browse official items
+            </Button>
+            {browsing && (
+              <ItemCatalog
+                items={items}
+                onAdd={addOfficial}
+                onClose={() => setBrowsing(false)}
+              />
+            )}
             <form className="flex gap-2" onSubmit={addItem}>
               <input
                 className={FIELD}
-                placeholder="Add an item…"
+                placeholder="Or type an item name…"
                 aria-label="New item name"
                 list="gary-magic-items"
                 value={draft}
@@ -345,7 +384,7 @@ export function InventoryPanel({
               />
               <Button
                 type="submit"
-                variant={editing ? "secondary" : "primary"}
+                variant="secondary"
                 icon={Plus}
                 className="shrink-0"
                 disabled={draft.trim() === ""}
@@ -354,7 +393,10 @@ export function InventoryPanel({
               </Button>
             </form>
             <datalist id="gary-magic-items">
-              {MAGIC_ITEMS.map((m) => (
+              {(draft.trim()
+                ? searchCatalog(draft, "all").slice(0, 12)
+                : MAGIC_ITEMS
+              ).map((m) => (
                 <option key={m.name} value={m.name} />
               ))}
             </datalist>
@@ -384,6 +426,7 @@ export function InventoryPanel({
                   );
                 }
                 const status = itemStatus(item, canAttune);
+                const entry = carriedEntry(item);
                 const active = status?.active ?? false;
                 return (
                   <li
@@ -441,8 +484,13 @@ export function InventoryPanel({
                         >
                           {status
                             ? status.text
-                            : [item.aka, item.note].filter(Boolean).join(" · ") ||
-                              "Tap to add details"}
+                            : [
+                                item.aka !== item.name && item.aka,
+                                item.note,
+                                entry && itemSummary(entry),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || "Tap to add details"}
                         </span>
                       </span>
                       <Pencil
@@ -450,7 +498,7 @@ export function InventoryPanel({
                         aria-hidden
                       />
                     </button>
-                    {item.effects.length > 0 ? (
+                    {item.effects.length > 0 || item.needsAttunement ? (
                       <button
                         type="button"
                         role="switch"
@@ -512,17 +560,27 @@ function ItemEditor({
   onRemove: () => void;
   onDone: () => void;
 }) {
+  const entry = carriedEntry(item);
+  const previousPreset = useRef(magicItem(entry?.name ?? ""));
+
   function setAka(aka: string) {
-    const preset = magicItem(aka);
-    if (preset) {
-      onChange({
-        aka,
-        effects: preset.effects,
-        needsAttunement: preset.attune,
-      });
-    } else {
+    const selected = catalogItem(aka);
+    if (!selected) {
       onChange({ aka });
+      return;
     }
+    // Keep hand-edited effects. An intermediate keystroke may not match any item.
+    const automatic =
+      !item.effects.length ||
+      JSON.stringify(item.effects) === JSON.stringify(previousPreset.current?.effects);
+    const preset = magicItem(selected.name);
+    previousPreset.current = preset;
+    onChange({
+      aka,
+      effects: automatic ? (preset?.effects ?? []) : item.effects,
+      needsAttunement: !!selected.attunement,
+      attuned: !!selected.attunement && item.attuned,
+    });
   }
 
   function setEffect(index: number, patch: Partial<ItemEffect>) {
@@ -533,7 +591,7 @@ function ItemEditor({
 
   function changeTarget(index: number, target: EffectTarget) {
     const spec = EFFECT_TARGETS.find((t) => t.id === target);
-    setEffect(index, { target, value: spec?.fallback ?? 1 });
+    setEffect(index, { target, value: spec?.fallback ?? 1, maxScore: undefined });
   }
 
   return (
@@ -552,17 +610,30 @@ function ItemEditor({
         <input
           className={FIELD}
           placeholder="e.g. Ring of Protection"
-          list="gary-magic-items"
+          list="gary-real-items"
           value={item.aka}
           onChange={(e) => setAka(e.target.value)}
         />
       </label>
+      <datalist id="gary-real-items">
+        {searchCatalog(item.aka, "all")
+          .slice(0, 20)
+          .map((option) => (
+            <option key={option.name} value={option.name} />
+          ))}
+      </datalist>
+      {entry && (
+        <div className="rounded-lg bg-well px-2.5 pt-2 text-sm text-muted">
+          <p>{itemSummary(entry)}</p>
+          <ItemReference entry={entry} />
+        </div>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <span className={LABEL}>Effects while equipped</span>
         {item.effects.length === 0 ? (
           <span className="text-xs text-faint">
-            None. Pick a known magic item above, or add one.
+            No automatic stat changes. Add an effect if needed.
           </span>
         ) : null}
         {item.effects.map((effect, index) => {
@@ -611,6 +682,7 @@ function ItemEditor({
                     if (Number.isNaN(n)) return;
                     setEffect(index, {
                       value: Math.min(spec?.max ?? 30, Math.max(spec?.min ?? -30, n)),
+                      maxScore: undefined,
                     });
                   }}
                 />

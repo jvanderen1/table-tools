@@ -1,0 +1,3708 @@
+[
+  {
+    "name": "Acid",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Adamantine Armor",
+    "kind": "Armor",
+    "page": 209,
+    "detail": "Any Medium or Heavy, Except Hide Armor",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Airship",
+    "kind": "Vehicle",
+    "page": 101,
+    "detail": "8 mph · Crew 10 · Cargo 1 ton",
+    "cost": "40,000 GP"
+  },
+  {
+    "name": "Alchemist’s Fire",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Alchemist’s Supplies",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Intelligence",
+    "weight": "8 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Ale (mug)",
+    "kind": "Provisions",
+    "page": 101,
+    "cost": "4 CP"
+  },
+  {
+    "name": "Ammunition",
+    "kind": "Adventuring Gear",
+    "page": 95
+  },
+  {
+    "name": "Ammunition of Slaying",
+    "kind": "Weapon",
+    "page": 209,
+    "detail": "Any Ammunition",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Ammunition, +1",
+    "kind": "Weapon",
+    "page": 209,
+    "detail": "Any Ammunition",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Ammunition, +2",
+    "kind": "Weapon",
+    "page": 209,
+    "detail": "Any Ammunition",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Ammunition, +3",
+    "kind": "Weapon",
+    "page": 209,
+    "detail": "Any Ammunition",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Amulet",
+    "kind": "Holy Symbol",
+    "page": 97,
+    "detail": "worn or held",
+    "weight": "1 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Amulet of Health",
+    "kind": "Wondrous Item",
+    "page": 209,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Amulet of Proof against Detection and Location",
+    "kind": "Wondrous Item",
+    "page": 209,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Amulet of the Planes",
+    "kind": "Wondrous Item",
+    "page": 209,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Animated Shield",
+    "kind": "Armor",
+    "page": 209,
+    "detail": "Shield",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Antitoxin",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "50 GP"
+  },
+  {
+    "name": "Apparatus of the Crab",
+    "kind": "Wondrous Item",
+    "page": 210,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Arcane Focus",
+    "kind": "Adventuring Gear",
+    "page": 95
+  },
+  {
+    "name": "Armor of Invulnerability",
+    "kind": "Armor",
+    "page": 210,
+    "detail": "Plate Armor",
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Armor of Resistance",
+    "kind": "Armor",
+    "page": 210,
+    "detail": "Any Light, Medium, or Heavy",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Armor of Vulnerability",
+    "kind": "Armor",
+    "page": 211,
+    "detail": "Any Light, Medium, or Heavy",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Armor, +1",
+    "kind": "Armor",
+    "page": 210,
+    "detail": "Any Light, Medium, or Heavy",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Armor, +2",
+    "kind": "Armor",
+    "page": 210,
+    "detail": "Any Light, Medium, or Heavy",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Armor, +3",
+    "kind": "Armor",
+    "page": 210,
+    "detail": "Any Light, Medium, or Heavy",
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Arrow-Catching Shield",
+    "kind": "Armor",
+    "page": 211,
+    "detail": "Shield",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Arrows",
+    "kind": "Ammunition",
+    "page": 96,
+    "detail": "20 per bundle",
+    "weight": "1 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Backpack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Bag of Beans",
+    "kind": "Wondrous Item",
+    "page": 211,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Bag of Devouring",
+    "kind": "Wondrous Item",
+    "page": 212,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Bag of Holding",
+    "kind": "Wondrous Item",
+    "page": 212,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Bag of Tricks",
+    "kind": "Wondrous Item",
+    "page": 212,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Bagpipes",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "6 lb.",
+    "cost": "30 GP"
+  },
+  {
+    "name": "Ball Bearings",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Barrel",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "70 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Basket",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "4 SP"
+  },
+  {
+    "name": "Battleaxe",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Slashing · Versatile (1d10) · Topple",
+    "weight": "4 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Bead of Force",
+    "kind": "Wondrous Item",
+    "page": 212,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Bead of Nourishment",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Common"
+  },
+  {
+    "name": "Bedroll",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "7 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Bell",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "1 GP"
+  },
+  {
+    "name": "Belt of Cloud Giant Strength",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Belt of Dwarvenkind",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Belt of Fire Giant Strength",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Belt of Frost Giant Strength",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Belt of Hill Giant Strength",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Belt of Stone Giant Strength",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Belt of Storm Giant Strength",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Berserker Axe",
+    "kind": "Weapon",
+    "page": 213,
+    "detail": "Battleaxe, Greataxe, or Halberd",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Blanket",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "3 lb.",
+    "cost": "5 SP"
+  },
+  {
+    "name": "Block and Tackle",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Blowgun",
+    "kind": "Martial Ranged Weapon",
+    "page": 91,
+    "detail": "1 Piercing · Ammunition (Range 25/100; Needle), Loading · Vex",
+    "weight": "1 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Bolts",
+    "kind": "Ammunition",
+    "page": 96,
+    "detail": "20 per bundle",
+    "weight": "1½ lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Book",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Boots of Elvenkind",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Boots of Levitation",
+    "kind": "Wondrous Item",
+    "page": 213,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Boots of Speed",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Boots of Striding and Springing",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Boots of the Winterlands",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Bottle, Glass",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Bowl of Commanding Water Elementals",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Bracers of Archery",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Bracers of Defense",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "detail": "Only without armor or a shield",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Brazier of Commanding Fire Elementals",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Bread (loaf)",
+    "kind": "Provisions",
+    "page": 101,
+    "cost": "2 CP"
+  },
+  {
+    "name": "Breastplate",
+    "kind": "Medium Armor",
+    "page": 92,
+    "detail": "AC 14 + Dex modifier (max 2)",
+    "weight": "20 lb.",
+    "cost": "400 GP"
+  },
+  {
+    "name": "Brewer’s Supplies",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Intelligence",
+    "weight": "9 lb.",
+    "cost": "20 GP"
+  },
+  {
+    "name": "Brooch of Shielding",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Broom of Flying",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Bucket",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "5 CP"
+  },
+  {
+    "name": "Bullets, Firearm",
+    "kind": "Ammunition",
+    "page": 96,
+    "detail": "10 per bundle",
+    "weight": "2 lb.",
+    "cost": "3 GP"
+  },
+  {
+    "name": "Bullets, Sling",
+    "kind": "Ammunition",
+    "page": 96,
+    "detail": "20 per bundle",
+    "weight": "1½ lb.",
+    "cost": "4 CP"
+  },
+  {
+    "name": "Burglar’s Pack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "42 lb.",
+    "cost": "16 GP"
+  },
+  {
+    "name": "Calligrapher’s Supplies",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Dexterity",
+    "weight": "5 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Caltrops",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Camel",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 450 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Candle",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "1 CP"
+  },
+  {
+    "name": "Candle of Invocation",
+    "kind": "Wondrous Item",
+    "page": 214,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cape of the Mountebank",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Carpenter’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Strength",
+    "weight": "6 lb.",
+    "cost": "8 GP"
+  },
+  {
+    "name": "Carpet of Flying",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Carriage",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "600 lb.",
+    "cost": "100 GP"
+  },
+  {
+    "name": "Cart",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "200 lb.",
+    "cost": "15 GP"
+  },
+  {
+    "name": "Cartographer’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Wisdom",
+    "weight": "6 lb.",
+    "cost": "15 GP"
+  },
+  {
+    "name": "Case, Crossbow Bolt",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Case, Map or Scroll",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Censer of Controlling Air Elementals",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Chain",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "10 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Chain Mail",
+    "kind": "Heavy Armor",
+    "page": 92,
+    "detail": "AC 16 · Str 13 · Stealth disadvantage",
+    "weight": "55 lb.",
+    "cost": "75 GP"
+  },
+  {
+    "name": "Chain Shirt",
+    "kind": "Medium Armor",
+    "page": 92,
+    "detail": "AC 13 + Dex modifier (max 2)",
+    "weight": "20 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Chariot",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "100 lb.",
+    "cost": "250 GP"
+  },
+  {
+    "name": "Cheese (wedge)",
+    "kind": "Provisions",
+    "page": 101,
+    "cost": "1 SP"
+  },
+  {
+    "name": "Chest",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "25 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Chime of Opening",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Circlet of Blasting",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Climber’s Kit",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "12 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Cloak of Arachnida",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cloak of Displacement",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cloak of Elvenkind",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cloak of Invisibility",
+    "kind": "Wondrous Item",
+    "page": 215,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cloak of Protection",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cloak of the Bat",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cloak of the Manta Ray",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Clothes, Fine",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "6 lb.",
+    "cost": "15 GP"
+  },
+  {
+    "name": "Clothes, Traveler’s",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "4 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Club",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d4 Bludgeoning · Light · Slow",
+    "weight": "2 lb.",
+    "cost": "1 SP"
+  },
+  {
+    "name": "Cobbler’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Dexterity",
+    "weight": "5 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Common Wine (bottle)",
+    "kind": "Provisions",
+    "page": 102,
+    "cost": "2 SP"
+  },
+  {
+    "name": "Component Pouch",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Cook’s Utensils",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Wisdom",
+    "weight": "8 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Costume",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "4 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Crowbar",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Crystal",
+    "kind": "Arcane Focus",
+    "page": 96,
+    "weight": "1 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Crystal Ball",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Crystal Ball of Mind Reading",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Crystal Ball of Telepathy",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Crystal Ball of True Seeing",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cube of Force",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Cubic Gate",
+    "kind": "Wondrous Item",
+    "page": 216,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Dagger",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d4 Piercing · Finesse, Light, Thrown (Range 20/60) · Nick",
+    "weight": "1 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Dagger of Venom",
+    "kind": "Weapon",
+    "page": 216,
+    "detail": "Dagger",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Dancing Sword",
+    "kind": "Weapon",
+    "page": 217,
+    "detail": "Greatsword, Longsword, Rapier, Scimitar, or Shortsword",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Dart",
+    "kind": "Simple Ranged Weapon",
+    "page": 91,
+    "detail": "1d4 Piercing · Finesse, Thrown (Range 20/60) · Vex",
+    "weight": "1/4 lb.",
+    "cost": "5 CP"
+  },
+  {
+    "name": "Decanter of Endless Water",
+    "kind": "Wondrous Item",
+    "page": 217,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Deck of Illusions",
+    "kind": "Wondrous Item",
+    "page": 217,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Defender",
+    "kind": "Weapon",
+    "page": 218,
+    "detail": "Any Melee Weapon",
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Demon Armor",
+    "kind": "Armor",
+    "page": 218,
+    "detail": "Any Light, Medium, or Heavy",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Dice Set",
+    "kind": "Gaming Set",
+    "page": 94,
+    "cost": "1 SP"
+  },
+  {
+    "name": "Dimensional Shackles",
+    "kind": "Wondrous Item",
+    "page": 218,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Diplomat’s Pack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "39 lb.",
+    "cost": "39 GP"
+  },
+  {
+    "name": "Disguise Kit",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Charisma",
+    "weight": "3 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Dragon Orb",
+    "kind": "Wondrous Item",
+    "page": 218,
+    "rarity": "Artifact",
+    "attunement": "Required"
+  },
+  {
+    "name": "Dragon Scale Mail",
+    "kind": "Armor",
+    "page": 218,
+    "detail": "Scale Mail",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Dragon Slayer",
+    "kind": "Weapon",
+    "page": 219,
+    "detail": "Any Simple or Martial",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Dragonchess Set",
+    "kind": "Gaming Set",
+    "page": 94,
+    "cost": "1 GP"
+  },
+  {
+    "name": "Druidic Focus",
+    "kind": "Adventuring Gear",
+    "page": 95
+  },
+  {
+    "name": "Drum",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "3 lb.",
+    "cost": "6 GP"
+  },
+  {
+    "name": "Dulcimer",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "10 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Dungeoneer’s Pack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "55 lb.",
+    "cost": "12 GP"
+  },
+  {
+    "name": "Dust of Disappearance",
+    "kind": "Wondrous Item",
+    "page": 219,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Dust of Dryness",
+    "kind": "Wondrous Item",
+    "page": 219,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Dust of Sneezing and Choking",
+    "kind": "Wondrous Item",
+    "page": 219,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Dwarven Plate",
+    "kind": "Armor",
+    "page": 219,
+    "detail": "Half Plate Armor or Plate Armor",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Dwarven Thrower",
+    "kind": "Weapon",
+    "page": 219,
+    "detail": "Warhammer",
+    "rarity": "Very Rare",
+    "attunement": "a Dwarf or a Creature Attuned to a Belt of Dwarvenkind"
+  },
+  {
+    "name": "Efficient Quiver",
+    "kind": "Wondrous Item",
+    "page": 219,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Efreeti Bottle",
+    "kind": "Wondrous Item",
+    "page": 220,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Elemental Gem",
+    "kind": "Wondrous Item",
+    "page": 220,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Elephant",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 1,320 lb.",
+    "cost": "200 GP"
+  },
+  {
+    "name": "Elixir of Health",
+    "kind": "Potion",
+    "page": 220,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Elven Chain",
+    "kind": "Armor",
+    "page": 220,
+    "detail": "Chain Mail or Chain Shirt",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Emblem",
+    "kind": "Holy Symbol",
+    "page": 97,
+    "detail": "borne on fabric or a Shield",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Energy Bow",
+    "kind": "Weapon",
+    "page": 220,
+    "detail": "Longbow or Shortbow",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Entertainer’s Pack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "58½ lb.",
+    "cost": "40 GP"
+  },
+  {
+    "name": "Eversmoking Bottle",
+    "kind": "Wondrous Item",
+    "page": 220,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Exotic Saddle",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "40 lb.",
+    "cost": "60 GP"
+  },
+  {
+    "name": "Explorer’s Pack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "55 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Eyes of Charming",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Eyes of Minute Seeing",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Eyes of the Eagle",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Feather Token (Anchor)",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Feather Token (Bird)",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Feather Token (Fan)",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Feather Token (Swan Boat)",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Feather Token (Tree)",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Feather Token (Whip)",
+    "kind": "Wondrous Item",
+    "page": 221,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Feed per day",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "10 lb.",
+    "cost": "5 CP"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Bronze Griffon)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Ebony Fly)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Golden Lions)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Ivory Goats)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Marble Elephant)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Obsidian Steed)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Onyx Dog)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Serpentine Owl)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Figurine of Wondrous Power (Silver Raven)",
+    "kind": "Wondrous Item",
+    "page": 222,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Fine Wine (bottle)",
+    "kind": "Provisions",
+    "page": 102,
+    "cost": "10 GP"
+  },
+  {
+    "name": "Flail",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Bludgeoning · Sap",
+    "weight": "2 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Flame Tongue",
+    "kind": "Weapon",
+    "page": 223,
+    "detail": "Any Melee Weapon",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Flask",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "2 CP"
+  },
+  {
+    "name": "Flute",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "1 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Folding Boat",
+    "kind": "Wondrous Item",
+    "page": 223,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Forgery Kit",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Dexterity",
+    "weight": "5 lb.",
+    "cost": "15 GP"
+  },
+  {
+    "name": "Frost Brand",
+    "kind": "Weapon",
+    "page": 223,
+    "detail": "Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Galley",
+    "kind": "Vehicle",
+    "page": 101,
+    "detail": "4 mph · Crew 80 · Cargo 150 tons",
+    "cost": "30,000 GP"
+  },
+  {
+    "name": "Gaming Set",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Wisdom"
+  },
+  {
+    "name": "Gauntlets of Ogre Power",
+    "kind": "Wondrous Item",
+    "page": 223,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Gem of Brightness",
+    "kind": "Wondrous Item",
+    "page": 223,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Gem of Seeing",
+    "kind": "Wondrous Item",
+    "page": 223,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Giant Slayer",
+    "kind": "Weapon",
+    "page": 223,
+    "detail": "Any Simple or Martial",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Glaive",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d10 Slashing · Heavy, Reach, Two-Handed · Graze",
+    "weight": "6 lb.",
+    "cost": "20 GP"
+  },
+  {
+    "name": "Glamoured Studded Leather",
+    "kind": "Armor",
+    "page": 223,
+    "detail": "Studded Leather Armor",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Glassblower’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Intelligence",
+    "weight": "5 lb.",
+    "cost": "30 GP"
+  },
+  {
+    "name": "Gloves of Missile Snaring",
+    "kind": "Wondrous Item",
+    "page": 224,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Gloves of Swimming and Climbing",
+    "kind": "Wondrous Item",
+    "page": 224,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Gloves of Thievery",
+    "kind": "Wondrous Item",
+    "page": 224,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Goggles of Night",
+    "kind": "Wondrous Item",
+    "page": 224,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Grappling Hook",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "4 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Greataxe",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d12 Slashing · Heavy, Two-Handed · Cleave",
+    "weight": "7 lb.",
+    "cost": "30 GP"
+  },
+  {
+    "name": "Greatclub",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Bludgeoning · Two-Handed · Push",
+    "weight": "10 lb.",
+    "cost": "2 SP"
+  },
+  {
+    "name": "Greatsword",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "2d6 Slashing · Heavy, Two-Handed · Graze",
+    "weight": "6 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Halberd",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d10 Slashing · Heavy, Reach, Two-Handed · Cleave",
+    "weight": "6 lb.",
+    "cost": "20 GP"
+  },
+  {
+    "name": "Half Plate Armor",
+    "kind": "Medium Armor",
+    "page": 92,
+    "detail": "AC 15 + Dex modifier (max 2) · Stealth disadvantage",
+    "weight": "40 lb.",
+    "cost": "750 GP"
+  },
+  {
+    "name": "Hammer of Thunderbolts",
+    "kind": "Weapon",
+    "page": 224,
+    "detail": "Maul or Warhammer",
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Hand Crossbow",
+    "kind": "Martial Ranged Weapon",
+    "page": 91,
+    "detail": "1d6 Piercing · Ammunition (Range 30/120; Bolt), Light, Loading · Vex",
+    "weight": "3 lb.",
+    "cost": "75 GP"
+  },
+  {
+    "name": "Handaxe",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d6 Slashing · Light, Thrown (Range 20/60) · Vex",
+    "weight": "2 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Handy Haversack",
+    "kind": "Wondrous Item",
+    "page": 224,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Hat of Disguise",
+    "kind": "Wondrous Item",
+    "page": 224,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Hat of Many Spells",
+    "kind": "Wondrous Item",
+    "page": 224,
+    "rarity": "Very Rare",
+    "attunement": "a Wizard"
+  },
+  {
+    "name": "Headband of Intellect",
+    "kind": "Wondrous Item",
+    "page": 225,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Healer’s Kit",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "3 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Heavy Crossbow",
+    "kind": "Martial Ranged Weapon",
+    "page": 91,
+    "detail": "1d10 Piercing · Ammunition (Range 100/400; Bolt), Heavy, Loading, Two-Handed · Push",
+    "weight": "18 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Helm of Brilliance",
+    "kind": "Wondrous Item",
+    "page": 225,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Helm of Comprehending Languages",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Helm of Telepathy",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Helm of Teleportation",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Herbalism Kit",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Intelligence",
+    "weight": "3 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Hide Armor",
+    "kind": "Medium Armor",
+    "page": 92,
+    "detail": "AC 12 + Dex modifier (max 2)",
+    "weight": "12 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Holy Avenger",
+    "kind": "Weapon",
+    "page": 226,
+    "detail": "Any Simple or Martial",
+    "rarity": "Legendary",
+    "attunement": "a Paladin"
+  },
+  {
+    "name": "Holy Symbol",
+    "kind": "Adventuring Gear",
+    "page": 95
+  },
+  {
+    "name": "Holy Water",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Horn",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "2 lb.",
+    "cost": "3 GP"
+  },
+  {
+    "name": "Horn of Blasting",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Horn of Valhalla (Brass)",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Horn of Valhalla (Bronze)",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Horn of Valhalla (Iron)",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Horn of Valhalla (Silver)",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Horse, Draft",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 540 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Horse, Riding",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 480 lb.",
+    "cost": "75 GP"
+  },
+  {
+    "name": "Horseshoes of a Zephyr",
+    "kind": "Wondrous Item",
+    "page": 226,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Horseshoes of Speed",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Hunting Trap",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "25 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Immovable Rod",
+    "kind": "Rod",
+    "page": 227,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Ink",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "10 GP"
+  },
+  {
+    "name": "Ink Pen",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "2 CP"
+  },
+  {
+    "name": "Instant Fortress",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Absorption",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Agility",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Awareness",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Fortitude",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Greater Absorption",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Insight",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Intellect",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Leadership",
+    "kind": "Wondrous Item",
+    "page": 227,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Mastery",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Protection",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Regeneration",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Reserve",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Strength",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ioun Stone of Sustenance",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Iron Bands",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Iron Flask",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Javelin",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d6 Piercing · Thrown (Range 30/120) · Slow",
+    "weight": "2 lb.",
+    "cost": "5 SP"
+  },
+  {
+    "name": "Javelin of Lightning",
+    "kind": "Weapon",
+    "page": 228,
+    "detail": "Javelin",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Jeweler’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Intelligence",
+    "weight": "2 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Jug",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "4 lb.",
+    "cost": "2 CP"
+  },
+  {
+    "name": "Keelboat",
+    "kind": "Vehicle",
+    "page": 101,
+    "detail": "1 mph · Crew 1 · Cargo 1/2 ton",
+    "cost": "3,000 GP"
+  },
+  {
+    "name": "Ladder",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "25 lb.",
+    "cost": "1 SP"
+  },
+  {
+    "name": "Lamp",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "5 SP"
+  },
+  {
+    "name": "Lance",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d10 Piercing · Heavy, Reach, Two-Handed (unless mounted) · Topple",
+    "weight": "6 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Lantern of Revealing",
+    "kind": "Wondrous Item",
+    "page": 228,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Lantern, Bullseye",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Lantern, Hooded",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Leather Armor",
+    "kind": "Light Armor",
+    "page": 92,
+    "detail": "AC 11 + Dex modifier",
+    "weight": "10 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Leatherworker’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Dexterity",
+    "weight": "5 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Light Crossbow",
+    "kind": "Simple Ranged Weapon",
+    "page": 91,
+    "detail": "1d8 Piercing · Ammunition (Range 80/320; Bolt), Loading, Two-Handed · Slow",
+    "weight": "5 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Light Hammer",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d4 Bludgeoning · Light, Thrown (Range 20/60) · Nick",
+    "weight": "2 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Lock",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Longbow",
+    "kind": "Martial Ranged Weapon",
+    "page": 91,
+    "detail": "1d8 Piercing · Ammunition (Range 150/600; Arrow), Heavy, Two-Handed · Slow",
+    "weight": "2 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Longship",
+    "kind": "Vehicle",
+    "page": 101,
+    "detail": "3 mph · Crew 40 · Cargo 10 tons",
+    "cost": "10,000 GP"
+  },
+  {
+    "name": "Longsword",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Slashing · Versatile (1d10) · Sap",
+    "weight": "3 lb.",
+    "cost": "15 GP"
+  },
+  {
+    "name": "Luck Blade",
+    "kind": "Weapon",
+    "page": 229,
+    "detail": "Glaive, Greatsword, Longsword, Rapier, Scimitar, Sickle, or Shortsword",
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Lute",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "2 lb.",
+    "cost": "35 GP"
+  },
+  {
+    "name": "Lyre",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "2 lb.",
+    "cost": "30 GP"
+  },
+  {
+    "name": "Mace",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d6 Bludgeoning · Sap",
+    "weight": "4 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Mace of Disruption",
+    "kind": "Weapon",
+    "page": 229,
+    "detail": "Mace",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Mace of Smiting",
+    "kind": "Weapon",
+    "page": 229,
+    "detail": "Mace",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Mace of Terror",
+    "kind": "Weapon",
+    "page": 229,
+    "detail": "Mace",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Magnifying Glass",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "100 GP"
+  },
+  {
+    "name": "Manacles",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "6 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Mantle of Spell Resistance",
+    "kind": "Wondrous Item",
+    "page": 229,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Manual of Bodily Health",
+    "kind": "Wondrous Item",
+    "page": 229,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Manual of Gainful Exercise",
+    "kind": "Wondrous Item",
+    "page": 229,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Manual of Golems",
+    "kind": "Wondrous Item",
+    "page": 229,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Manual of Quickness of Action",
+    "kind": "Wondrous Item",
+    "page": 230,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Map",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "1 GP"
+  },
+  {
+    "name": "Marvelous Pigments",
+    "kind": "Wondrous Item",
+    "page": 230,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Mason’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Strength",
+    "weight": "8 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Mastiff",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 195 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Maul",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "2d6 Bludgeoning · Heavy, Two-Handed · Topple",
+    "weight": "10 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Medallion of Thoughts",
+    "kind": "Wondrous Item",
+    "page": 230,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Military Saddle",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "30 lb.",
+    "cost": "20 GP"
+  },
+  {
+    "name": "Mirror",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1/2 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Mirror of Life Trapping",
+    "kind": "Wondrous Item",
+    "page": 230,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Mithral Armor",
+    "kind": "Armor",
+    "page": 231,
+    "detail": "Any Medium or Heavy, Except Hide Armor",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Morningstar",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Piercing · Sap",
+    "weight": "4 lb.",
+    "cost": "15 GP"
+  },
+  {
+    "name": "Mule",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 420 lb.",
+    "cost": "8 GP"
+  },
+  {
+    "name": "Musical Instrument",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Charisma"
+  },
+  {
+    "name": "Musket",
+    "kind": "Martial Ranged Weapon",
+    "page": 91,
+    "detail": "1d12 Piercing · Ammunition (Range 40/120; Bullet), Loading, Two-Handed · Slow",
+    "weight": "10 lb.",
+    "cost": "500 GP"
+  },
+  {
+    "name": "Mysterious Deck",
+    "kind": "Wondrous Item",
+    "page": 231,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Navigator’s Tools",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Wisdom",
+    "weight": "2 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Necklace of Adaptation",
+    "kind": "Wondrous Item",
+    "page": 232,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Necklace of Fireballs",
+    "kind": "Wondrous Item",
+    "page": 233,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Necklace of Prayer Beads",
+    "kind": "Wondrous Item",
+    "page": 233,
+    "rarity": "Rare",
+    "attunement": "a Cleric, Druid, or Paladin"
+  },
+  {
+    "name": "Needles",
+    "kind": "Ammunition",
+    "page": 96,
+    "detail": "50 per bundle",
+    "weight": "1 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Net",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "3 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Nine Lives Stealer",
+    "kind": "Weapon",
+    "page": 233,
+    "detail": "Any Simple or Martial",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Oathbow",
+    "kind": "Weapon",
+    "page": 233,
+    "detail": "Longbow or Shortbow",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Oil",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "1 SP"
+  },
+  {
+    "name": "Oil of Etherealness",
+    "kind": "Potion",
+    "page": 233,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Oil of Sharpness",
+    "kind": "Potion",
+    "page": 233,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Oil of Slipperiness",
+    "kind": "Potion",
+    "page": 233,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Orb",
+    "kind": "Arcane Focus",
+    "page": 96,
+    "weight": "3 lb.",
+    "cost": "20 GP"
+  },
+  {
+    "name": "Padded Armor",
+    "kind": "Light Armor",
+    "page": 92,
+    "detail": "AC 11 + Dex modifier · Stealth disadvantage",
+    "weight": "8 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Painter’s Supplies",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Wisdom",
+    "weight": "5 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Pan Flute",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "2 lb.",
+    "cost": "12 GP"
+  },
+  {
+    "name": "Paper",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "2 SP"
+  },
+  {
+    "name": "Parchment",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "1 SP"
+  },
+  {
+    "name": "Pearl of Power",
+    "kind": "Wondrous Item",
+    "page": 234,
+    "rarity": "Uncommon",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Perfume",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "5 GP"
+  },
+  {
+    "name": "Periapt of Health",
+    "kind": "Wondrous Item",
+    "page": 234,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Periapt of Proof against Poison",
+    "kind": "Wondrous Item",
+    "page": 234,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Periapt of Wound Closure",
+    "kind": "Wondrous Item",
+    "page": 234,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Philter of Love",
+    "kind": "Potion",
+    "page": 234,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Pike",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d10 Piercing · Heavy, Reach, Two-Handed · Push",
+    "weight": "18 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Pipes of Haunting",
+    "kind": "Wondrous Item",
+    "page": 234,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Pipes of the Sewers",
+    "kind": "Wondrous Item",
+    "page": 234,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Pistol",
+    "kind": "Martial Ranged Weapon",
+    "page": 91,
+    "detail": "1d10 Piercing · Ammunition (Range 30/90; Bullet), Loading · Vex",
+    "weight": "3 lb.",
+    "cost": "250 GP"
+  },
+  {
+    "name": "Plate Armor",
+    "kind": "Heavy Armor",
+    "page": 92,
+    "detail": "AC 18 · Str 15 · Stealth disadvantage",
+    "weight": "65 lb.",
+    "cost": "1,500 GP"
+  },
+  {
+    "name": "Plate Armor of Etherealness",
+    "kind": "Armor",
+    "page": 234,
+    "detail": "Half Plate Armor or Plate Armor",
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Playing Card Set",
+    "kind": "Gaming Set",
+    "page": 94,
+    "cost": "5 SP"
+  },
+  {
+    "name": "Poison, Basic",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "100 GP"
+  },
+  {
+    "name": "Poisoner’s Kit",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Intelligence",
+    "weight": "2 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Pole",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "7 lb.",
+    "cost": "5 CP"
+  },
+  {
+    "name": "Pony",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 225 lb.",
+    "cost": "30 GP"
+  },
+  {
+    "name": "Portable Hole",
+    "kind": "Wondrous Item",
+    "page": 234,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Pot, Iron",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "10 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Potion of Animal Friendship",
+    "kind": "Potion",
+    "page": 235,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Potion of Clairvoyance",
+    "kind": "Potion",
+    "page": 235,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Climbing",
+    "kind": "Potion",
+    "page": 235,
+    "rarity": "Common"
+  },
+  {
+    "name": "Potion of Cloud Giant Strength",
+    "kind": "Potion",
+    "page": 235,
+    "detail": "Strength 27 for 1 hour",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Potion of Diminution",
+    "kind": "Potion",
+    "page": 235,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Fire Giant Strength",
+    "kind": "Potion",
+    "page": 235,
+    "detail": "Strength 25 for 1 hour",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Flying",
+    "kind": "Potion",
+    "page": 235,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Potion of Frost Giant Strength",
+    "kind": "Potion",
+    "page": 235,
+    "detail": "Strength 23 for 1 hour",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Gaseous Form",
+    "kind": "Potion",
+    "page": 235,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Greater Healing",
+    "kind": "Potion",
+    "page": 236,
+    "detail": "4d4 + 4 HP",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Potion of Growth",
+    "kind": "Potion",
+    "page": 235,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Potion of Healing",
+    "kind": "Potion",
+    "page": 236,
+    "detail": "2d4 + 2 HP",
+    "weight": "1/2 lb.",
+    "cost": "50 GP",
+    "rarity": "Common"
+  },
+  {
+    "name": "Potion of Heroism",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Hill Giant Strength",
+    "kind": "Potion",
+    "page": 235,
+    "detail": "Strength 21 for 1 hour",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Potion of Invisibility",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Invulnerability",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Longevity",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Potion of Mind Reading",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Poison",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Potion of Resistance",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Potion of Speed",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Potion of Stone Giant Strength",
+    "kind": "Potion",
+    "page": 235,
+    "detail": "Strength 23 for 1 hour",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Storm Giant Strength",
+    "kind": "Potion",
+    "page": 235,
+    "detail": "Strength 29 for 1 hour",
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Potion of Superior Healing",
+    "kind": "Potion",
+    "page": 236,
+    "detail": "8d4 + 8 HP",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Potion of Supreme Healing",
+    "kind": "Potion",
+    "page": 236,
+    "detail": "10d4 + 20 HP",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Potion of Vitality",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Potion of Water Breathing",
+    "kind": "Potion",
+    "page": 236,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Potter’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Intelligence",
+    "weight": "3 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Pouch",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "5 SP"
+  },
+  {
+    "name": "Priest’s Pack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "29 lb.",
+    "cost": "33 GP"
+  },
+  {
+    "name": "Quarterstaff",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d6 Bludgeoning · Versatile (1d8) · Topple",
+    "weight": "4 lb.",
+    "cost": "2 SP"
+  },
+  {
+    "name": "Quarterstaff of the Acrobat",
+    "kind": "Weapon",
+    "page": 237,
+    "detail": "Quarterstaff",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Quiver",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Ram, Portable",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "35 lb.",
+    "cost": "4 GP"
+  },
+  {
+    "name": "Rapier",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Piercing · Finesse · Vex",
+    "weight": "2 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Rations",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "2 lb.",
+    "cost": "5 SP"
+  },
+  {
+    "name": "Reliquary",
+    "kind": "Holy Symbol",
+    "page": 97,
+    "detail": "held",
+    "weight": "2 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Riding Saddle",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "25 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Ring Mail",
+    "kind": "Heavy Armor",
+    "page": 92,
+    "detail": "AC 14 · Stealth disadvantage",
+    "weight": "40 lb.",
+    "cost": "30 GP"
+  },
+  {
+    "name": "Ring of Animal Influence",
+    "kind": "Ring",
+    "page": 237,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Ring of Djinni Summoning",
+    "kind": "Ring",
+    "page": 237,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Elemental Command",
+    "kind": "Ring",
+    "page": 237,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Evasion",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Feather Falling",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Free Action",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Invisibility",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Jumping",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Mind Shielding",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Protection",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Regeneration",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Resistance",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Ring of Shooting Stars",
+    "kind": "Ring",
+    "page": 238,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Spell Storing",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Spell Turning",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Swimming",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Ring of Telekinesis",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of the Ram",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Three Wishes",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Ring of Warmth",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Ring of Water Walking",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Ring of X-ray Vision",
+    "kind": "Ring",
+    "page": 239,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Robe",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "4 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Robe of Eyes",
+    "kind": "Wondrous Item",
+    "page": 240,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Robe of Scintillating Colors",
+    "kind": "Wondrous Item",
+    "page": 240,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Robe of Stars",
+    "kind": "Wondrous Item",
+    "page": 240,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Robe of the Archmagi",
+    "kind": "Wondrous Item",
+    "page": 240,
+    "rarity": "Legendary",
+    "attunement": "a Sorcerer, Warlock, or Wizard"
+  },
+  {
+    "name": "Robe of Useful Items",
+    "kind": "Wondrous Item",
+    "page": 240,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Rod",
+    "kind": "Arcane Focus",
+    "page": 96,
+    "weight": "2 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Rod of Absorption",
+    "kind": "Rod",
+    "page": 241,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Rod of Alertness",
+    "kind": "Rod",
+    "page": 241,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Rod of Lordly Might",
+    "kind": "Rod",
+    "page": 241,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Rod of Resurrection",
+    "kind": "Rod",
+    "page": 242,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Rod of Rulership",
+    "kind": "Rod",
+    "page": 242,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Rod of Security",
+    "kind": "Rod",
+    "page": 242,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Rope",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Rope of Climbing",
+    "kind": "Wondrous Item",
+    "page": 242,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Rope of Entanglement",
+    "kind": "Wondrous Item",
+    "page": 242,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Rowboat",
+    "kind": "Vehicle",
+    "page": 101,
+    "detail": "1½ mph · Crew 1",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Sack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1/2 lb.",
+    "cost": "1 CP"
+  },
+  {
+    "name": "Sailing Ship",
+    "kind": "Vehicle",
+    "page": 101,
+    "detail": "2 mph · Crew 20 · Cargo 100 tons",
+    "cost": "10,000 GP"
+  },
+  {
+    "name": "Scale Mail",
+    "kind": "Medium Armor",
+    "page": 92,
+    "detail": "AC 14 + Dex modifier (max 2) · Stealth disadvantage",
+    "weight": "45 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Scarab of Protection",
+    "kind": "Wondrous Item",
+    "page": 243,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Scholar’s Pack",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "22 lb.",
+    "cost": "40 GP"
+  },
+  {
+    "name": "Scimitar",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d6 Slashing · Finesse, Light · Nick",
+    "weight": "3 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Scimitar of Speed",
+    "kind": "Weapon",
+    "page": 243,
+    "detail": "Scimitar",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Sending Stones",
+    "kind": "Wondrous Item",
+    "page": 243,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Sentinel Shield",
+    "kind": "Armor",
+    "page": 243,
+    "detail": "Shield",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Shawm",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "1 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Shield",
+    "kind": "Shield",
+    "page": 92,
+    "detail": "AC +2",
+    "weight": "6 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Shield of Missile Attraction",
+    "kind": "Armor",
+    "page": 243,
+    "detail": "Shield",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Shield of the Cavalier",
+    "kind": "Armor",
+    "page": 243,
+    "detail": "Shield",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Shield, +1",
+    "kind": "Armor",
+    "page": 243,
+    "detail": "Shield",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Shield, +2",
+    "kind": "Armor",
+    "page": 243,
+    "detail": "Shield",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Shield, +3",
+    "kind": "Armor",
+    "page": 243,
+    "detail": "Shield",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Shortbow",
+    "kind": "Simple Ranged Weapon",
+    "page": 91,
+    "detail": "1d6 Piercing · Ammunition (Range 80/320; Arrow), Two-Handed · Vex",
+    "weight": "2 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Shortsword",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d6 Piercing · Finesse, Light · Vex",
+    "weight": "2 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Shovel",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Sickle",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d4 Slashing · Light · Nick",
+    "weight": "2 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Signal Whistle",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "5 CP"
+  },
+  {
+    "name": "Sled",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "300 lb.",
+    "cost": "20 GP"
+  },
+  {
+    "name": "Sling",
+    "kind": "Simple Ranged Weapon",
+    "page": 91,
+    "detail": "1d4 Bludgeoning · Ammunition (Range 30/120; Bullet) · Slow",
+    "cost": "1 SP"
+  },
+  {
+    "name": "Slippers of Spider Climbing",
+    "kind": "Wondrous Item",
+    "page": 244,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Smith’s Tools",
+    "kind": "Tool",
+    "page": 93,
+    "detail": "Strength",
+    "weight": "8 lb.",
+    "cost": "20 GP"
+  },
+  {
+    "name": "Sovereign Glue",
+    "kind": "Wondrous Item",
+    "page": 244,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Spear",
+    "kind": "Simple Melee Weapon",
+    "page": 91,
+    "detail": "1d6 Piercing · Thrown (Range 20/60), Versatile (1d8) · Sap",
+    "weight": "3 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Spell Scroll (Cantrip)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 13",
+    "cost": "30 GP",
+    "rarity": "Common"
+  },
+  {
+    "name": "Spell Scroll (Level 1)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 13",
+    "cost": "50 GP",
+    "rarity": "Common"
+  },
+  {
+    "name": "Spell Scroll (Level 2)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 13",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Spell Scroll (Level 3)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 15",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Spell Scroll (Level 4)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 15",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Spell Scroll (Level 5)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 17",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Spell Scroll (Level 6)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 17",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Spell Scroll (Level 7)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 18",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Spell Scroll (Level 8)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 18",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Spell Scroll (Level 9)",
+    "kind": "Scroll",
+    "page": 244,
+    "detail": "DC 19",
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Spellguard Shield",
+    "kind": "Armor",
+    "page": 244,
+    "detail": "Shield",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Sphere of Annihilation",
+    "kind": "Wondrous Item",
+    "page": 244,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Spikes, Iron",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Splint Armor",
+    "kind": "Heavy Armor",
+    "page": 92,
+    "detail": "AC 17 · Str 15 · Stealth disadvantage",
+    "weight": "60 lb.",
+    "cost": "200 GP"
+  },
+  {
+    "name": "Sprig of mistletoe",
+    "kind": "Druidic Focus",
+    "page": 97,
+    "cost": "1 GP"
+  },
+  {
+    "name": "Spyglass",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "1,000 GP"
+  },
+  {
+    "name": "Staff",
+    "kind": "Arcane Focus",
+    "page": 96,
+    "detail": "also a Quarterstaff",
+    "weight": "4 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Staff of Charming",
+    "kind": "Staff",
+    "page": 245,
+    "rarity": "Rare",
+    "attunement": "a Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard"
+  },
+  {
+    "name": "Staff of Fire",
+    "kind": "Staff",
+    "page": 245,
+    "rarity": "Very Rare",
+    "attunement": "a Druid, Sorcerer, Warlock, or Wizard"
+  },
+  {
+    "name": "Staff of Frost",
+    "kind": "Staff",
+    "page": 245,
+    "rarity": "Very Rare",
+    "attunement": "a Druid, Sorcerer, Warlock, or Wizard"
+  },
+  {
+    "name": "Staff of Healing",
+    "kind": "Staff",
+    "page": 245,
+    "rarity": "Rare",
+    "attunement": "a Bard, Cleric, or Druid"
+  },
+  {
+    "name": "Staff of Power",
+    "kind": "Staff",
+    "page": 245,
+    "rarity": "Very Rare",
+    "attunement": "a Sorcerer, Warlock, or Wizard"
+  },
+  {
+    "name": "Staff of Striking",
+    "kind": "Staff",
+    "page": 246,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Staff of Swarming Insects",
+    "kind": "Staff",
+    "page": 246,
+    "rarity": "Rare",
+    "attunement": "a Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard"
+  },
+  {
+    "name": "Staff of the Magi",
+    "kind": "Staff",
+    "page": 246,
+    "rarity": "Legendary",
+    "attunement": "a Sorcerer, Warlock, or Wizard"
+  },
+  {
+    "name": "Staff of the Python",
+    "kind": "Staff",
+    "page": 247,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Staff of the Woodlands",
+    "kind": "Staff",
+    "page": 247,
+    "rarity": "Rare",
+    "attunement": "a Druid"
+  },
+  {
+    "name": "Staff of Thunder and Lightning",
+    "kind": "Staff",
+    "page": 247,
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Staff of Withering",
+    "kind": "Staff",
+    "page": 248,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Stone of Controlling Earth Elementals",
+    "kind": "Wondrous Item",
+    "page": 248,
+    "rarity": "Rare"
+  },
+  {
+    "name": "Stone of Good Luck",
+    "kind": "Wondrous Item",
+    "page": 248,
+    "detail": "Luckstone",
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "String",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "1 SP"
+  },
+  {
+    "name": "Studded Leather Armor",
+    "kind": "Light Armor",
+    "page": 92,
+    "detail": "AC 12 + Dex modifier",
+    "weight": "13 lb.",
+    "cost": "45 GP"
+  },
+  {
+    "name": "Sun Blade",
+    "kind": "Weapon",
+    "page": 248,
+    "detail": "Longsword",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Sword of Life Stealing",
+    "kind": "Weapon",
+    "page": 248,
+    "detail": "Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Sword of Sharpness",
+    "kind": "Weapon",
+    "page": 248,
+    "detail": "Glaive, Greatsword, Longsword, or Scimitar",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Sword of Wounding",
+    "kind": "Weapon",
+    "page": 248,
+    "detail": "Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword",
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Talisman of Pure Good",
+    "kind": "Wondrous Item",
+    "page": 248,
+    "rarity": "Legendary",
+    "attunement": "a Cleric or Paladin"
+  },
+  {
+    "name": "Talisman of the Sphere",
+    "kind": "Wondrous Item",
+    "page": 249,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Talisman of Ultimate Evil",
+    "kind": "Wondrous Item",
+    "page": 249,
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Tent",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "20 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Thieves’ Tools",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Dexterity",
+    "weight": "1 lb.",
+    "cost": "25 GP"
+  },
+  {
+    "name": "Three-Dragon Ante Set",
+    "kind": "Gaming Set",
+    "page": 94,
+    "cost": "1 GP"
+  },
+  {
+    "name": "Thunderous Greatclub",
+    "kind": "Weapon",
+    "page": 249,
+    "detail": "Greatclub",
+    "rarity": "Very Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Tinderbox",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "5 SP"
+  },
+  {
+    "name": "Tinker’s Tools",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Dexterity",
+    "weight": "10 lb.",
+    "cost": "50 GP"
+  },
+  {
+    "name": "Tome of Clear Thought",
+    "kind": "Wondrous Item",
+    "page": 249,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Tome of Leadership and Influence",
+    "kind": "Wondrous Item",
+    "page": 249,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Tome of Understanding",
+    "kind": "Wondrous Item",
+    "page": 250,
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Torch",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "1 lb.",
+    "cost": "1 CP"
+  },
+  {
+    "name": "Trident",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Piercing · Thrown (Range 20/60), Versatile (1d10) · Topple",
+    "weight": "4 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Trident of Fish Command",
+    "kind": "Weapon",
+    "page": 250,
+    "detail": "Trident",
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Universal Solvent",
+    "kind": "Wondrous Item",
+    "page": 250,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Vial",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "cost": "1 GP"
+  },
+  {
+    "name": "Vicious Weapon",
+    "kind": "Weapon",
+    "page": 250,
+    "detail": "Any Simple or Martial",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Viol",
+    "kind": "Musical Instrument",
+    "page": 94,
+    "weight": "1 lb.",
+    "cost": "30 GP"
+  },
+  {
+    "name": "Vorpal Sword",
+    "kind": "Weapon",
+    "page": 250,
+    "detail": "Glaive, Greatsword, Longsword, or Scimitar",
+    "rarity": "Legendary",
+    "attunement": "Required"
+  },
+  {
+    "name": "Wagon",
+    "kind": "Tack & Vehicles",
+    "page": 100,
+    "weight": "400 lb.",
+    "cost": "35 GP"
+  },
+  {
+    "name": "Wand",
+    "kind": "Arcane Focus",
+    "page": 96,
+    "weight": "1 lb.",
+    "cost": "10 GP"
+  },
+  {
+    "name": "Wand of Binding",
+    "kind": "Wand",
+    "page": 250,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Wand of Enemy Detection",
+    "kind": "Wand",
+    "page": 250,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Wand of Fear",
+    "kind": "Wand",
+    "page": 250,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Wand of Fireballs",
+    "kind": "Wand",
+    "page": 250,
+    "rarity": "Rare",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of Lightning Bolts",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Rare",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of Magic Detection",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Wand of Magic Missiles",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Wand of Paralysis",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Rare",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of Polymorph",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Very Rare",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of Secrets",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Wand of the War Mage, +1",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Uncommon",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of the War Mage, +2",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Rare",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of the War Mage, +3",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Very Rare",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of Web",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Uncommon",
+    "attunement": "a Spellcaster"
+  },
+  {
+    "name": "Wand of Wonder",
+    "kind": "Wand",
+    "page": 251,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "War Pick",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Piercing · Versatile (1d10) · Sap",
+    "weight": "2 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Warhammer",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d8 Bludgeoning · Versatile (1d10) · Push",
+    "weight": "5 lb.",
+    "cost": "15 GP"
+  },
+  {
+    "name": "Warhorse",
+    "kind": "Mount",
+    "page": 100,
+    "detail": "Capacity 540 lb.",
+    "cost": "400 GP"
+  },
+  {
+    "name": "Warship",
+    "kind": "Vehicle",
+    "page": 101,
+    "detail": "2½ mph · Crew 60 · Cargo 200 tons",
+    "cost": "25,000 GP"
+  },
+  {
+    "name": "Waterskin",
+    "kind": "Adventuring Gear",
+    "page": 95,
+    "weight": "5 lb. (full)",
+    "cost": "2 SP"
+  },
+  {
+    "name": "Weapon of Warning",
+    "kind": "Weapon",
+    "page": 253,
+    "detail": "Any Simple or Martial",
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Weapon, +1",
+    "kind": "Weapon",
+    "page": 253,
+    "detail": "Any Simple or Martial",
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Weapon, +2",
+    "kind": "Weapon",
+    "page": 253,
+    "detail": "Any Simple or Martial",
+    "rarity": "Rare"
+  },
+  {
+    "name": "Weapon, +3",
+    "kind": "Weapon",
+    "page": 253,
+    "detail": "Any Simple or Martial",
+    "rarity": "Very Rare"
+  },
+  {
+    "name": "Weaver’s Tools",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Dexterity",
+    "weight": "5 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Well of Many Worlds",
+    "kind": "Wondrous Item",
+    "page": 253,
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Whip",
+    "kind": "Martial Melee Weapon",
+    "page": 91,
+    "detail": "1d4 Slashing · Finesse, Reach · Slow",
+    "weight": "3 lb.",
+    "cost": "2 GP"
+  },
+  {
+    "name": "Wind Fan",
+    "kind": "Wondrous Item",
+    "page": 253,
+    "rarity": "Uncommon"
+  },
+  {
+    "name": "Winged Boots",
+    "kind": "Wondrous Item",
+    "page": 253,
+    "rarity": "Uncommon",
+    "attunement": "Required"
+  },
+  {
+    "name": "Wings of Flying",
+    "kind": "Wondrous Item",
+    "page": 253,
+    "rarity": "Rare",
+    "attunement": "Required"
+  },
+  {
+    "name": "Woodcarver’s Tools",
+    "kind": "Tool",
+    "page": 94,
+    "detail": "Dexterity",
+    "weight": "5 lb.",
+    "cost": "1 GP"
+  },
+  {
+    "name": "Wooden staff",
+    "kind": "Druidic Focus",
+    "page": 97,
+    "detail": "also a Quarterstaff",
+    "weight": "4 lb.",
+    "cost": "5 GP"
+  },
+  {
+    "name": "Yew wand",
+    "kind": "Druidic Focus",
+    "page": 97,
+    "weight": "1 lb.",
+    "cost": "10 GP"
+  }
+]

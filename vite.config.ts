@@ -44,6 +44,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules\/(react|react-dom|scheduler)\// },
+            { name: "srdItems", test: /\/srdItems\.json$/ },
             // Shared icons otherwise turn into dozens of tiny page dependencies.
             { name: "icons", test: /node_modules\/lucide-react\//, minShareCount: 2 },
             // The npm build of DiceBox inlines Three.js and Cannon in one oversized

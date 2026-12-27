@@ -109,6 +109,7 @@ export function computeGary(items: InventoryItem[]): GaryStats {
   };
   const scores = { ...BASE.scores };
   const sets: Partial<Record<Ability, { value: number; from: string }>> = {};
+  const capped: { ability: Ability; value: number; max: number; from: string }[] = [];
 
   const note = (key: StatKey, text: string) => {
     (sources[key] ??= []).push(text);
@@ -124,6 +125,10 @@ export function computeGary(items: InventoryItem[]): GaryStats {
         if (value > (sets[ability]?.value ?? 0)) sets[ability] = { value, from: text };
       } else if (target.startsWith("add:")) {
         const ability = target.slice(4) as Ability;
+        if (effect.maxScore !== undefined) {
+          capped.push({ ability, value, max: effect.maxScore, from: text });
+          continue;
+        }
         scores[ability] += value;
         note(ability, text);
       } else {
@@ -131,6 +136,13 @@ export function computeGary(items: InventoryItem[]): GaryStats {
         note(target as StatKey, text);
       }
     }
+  }
+
+  // Apply capped bonuses after ordinary adjustments, regardless of inventory order.
+  for (const { ability, value, max, from } of capped) {
+    if (scores[ability] >= max) continue;
+    scores[ability] = Math.min(scores[ability] + value, max);
+    note(ability, from);
   }
 
   for (const { id } of ABILITIES) {

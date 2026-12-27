@@ -46,6 +46,50 @@ test("bookmarks and refresh restore the requested subpage", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Blinded", exact: true })).toBeVisible();
 });
 
+test("Gear browses official items, preserves nicknames and saves quantities", async ({
+  page,
+}) => {
+  await page.goto(gary + "/gear");
+  await page.getByRole("button", { name: "Browse official items" }).click();
+  const catalog = page.getByRole("dialog", { name: "Item catalog" });
+  const search = catalog.getByRole("searchbox", { name: "Search items" });
+  await expect(catalog.getByText("533 items")).toBeVisible();
+  await search.fill("bag of holding");
+  await catalog.getByText("Bag of Holding", { exact: true }).click();
+  await expect(catalog.getByRole("link", { name: /Rules/ })).toHaveAttribute(
+    "href",
+    /\.pdf#page=212$/,
+  );
+  const addBag = catalog.getByRole("button", { name: "Add Bag of Holding" });
+  await addBag.click();
+  await addBag.click();
+  await expect(addBag).toHaveText("×2");
+  await catalog.getByRole("tab", { name: "Boosts" }).click();
+  await expect(catalog.getByRole("button", { name: "Clear filters" })).toBeVisible();
+  await search.fill("hill giant");
+  await catalog.getByRole("button", { name: "Add Belt of Hill Giant Strength" }).click();
+  await expect(catalog.getByRole("status")).toContainText("Lifting Belt");
+  await search.fill("ring of protection");
+  await catalog.getByRole("button", { name: "Add Ring of Protection" }).click();
+  await catalog.getByRole("button", { name: "Done" }).click();
+  const equip = page.getByRole("switch", { name: "Equip Ring of Protection" });
+  await expect(equip).toHaveAttribute("aria-checked", "false");
+  await equip.click();
+  await expect(page.getByRole("button", { name: /^Ring of Protection/ })).toContainText(
+    "Not attuned (3/3 used)",
+  );
+  await page.reload();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "One more Bag of Holding" }) }),
+  ).toContainText("2");
+  await expect(page.getByRole("button", { name: "One more Lifting Belt" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "One more Belt of Hill Giant Strength" }),
+  ).toHaveCount(0);
+});
+
 test.describe("production routes", () => {
   test.skip(process.env.PLAYWRIGHT_PRODUCTION !== "1", "Requires the built app");
   test.describe("page loading", () => {
@@ -103,7 +147,7 @@ test.describe("production routes", () => {
       await expect
         .poll(() => [...requested], { timeout: 12000 })
         .toEqual(expect.arrayContaining(["Tool", "Play", "Hit", "Roll", "Conds"]));
-      for (const name of ["Rest", "Gear", "Bio", "DiceBox", "three"]) {
+      for (const name of ["Rest", "Gear", "srdItems", "Bio", "DiceBox", "three"]) {
         expect(requested.has(name)).toBe(false);
       }
       if (isMobile) await tab(page, "More").click();
@@ -114,6 +158,7 @@ test.describe("production routes", () => {
       if (isMobile) await gear.dispatchEvent("pointerdown", { pointerType: "touch" });
       else await gear.hover();
       await expect.poll(() => requested.has("Gear")).toBe(true);
+      await expect.poll(() => requested.has("srdItems")).toBe(true);
       await expect(page).toHaveURL(/\/play$/);
       await gear.click();
       await expect(

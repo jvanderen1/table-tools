@@ -33,7 +33,7 @@ export type EffectTarget =
   | `set:${Ability}`
   | `add:${Ability}`;
 
-export type ItemEffect = { target: EffectTarget; value: number };
+export type ItemEffect = { target: EffectTarget; value: number; maxScore?: number };
 
 export const EFFECT_TARGETS: {
   id: EffectTarget;
@@ -65,7 +65,7 @@ export const EFFECT_TARGETS: {
   })),
 ];
 
-export function effectLabel({ target, value }: ItemEffect) {
+export function effectLabel({ target, value, maxScore }: ItemEffect) {
   const signed = `${value >= 0 ? "+" : "−"}${Math.abs(value)}`;
   if (target.startsWith("set:")) {
     const ability = ABILITIES.find((a) => a.id === target.slice(4));
@@ -73,7 +73,7 @@ export function effectLabel({ target, value }: ItemEffect) {
   }
   if (target.startsWith("add:")) {
     const ability = ABILITIES.find((a) => a.id === target.slice(4));
-    return `${ability?.label ?? target} ${signed}`;
+    return `${ability?.label ?? target} ${signed}${maxScore ? ` (max ${maxScore})` : ""}`;
   }
   switch (target) {
     case "ac":
@@ -111,6 +111,11 @@ export const MAGIC_ITEMS: {
   effects: ItemEffect[];
 }[] = [
   { name: "Amulet of Health", attune: true, effects: [{ target: "set:con", value: 19 }] },
+  {
+    name: "Belt of Dwarvenkind",
+    attune: true,
+    effects: [{ target: "add:con", value: 2, maxScore: 20 }],
+  },
   {
     name: "Belt of Hill Giant Strength",
     attune: true,
@@ -163,12 +168,27 @@ export const MAGIC_ITEMS: {
   {
     name: "Ioun Stone of Agility",
     attune: true,
-    effects: [{ target: "add:dex", value: 2 }],
+    effects: [{ target: "add:dex", value: 2, maxScore: 20 }],
   },
   {
     name: "Ioun Stone of Fortitude",
     attune: true,
-    effects: [{ target: "add:con", value: 2 }],
+    effects: [{ target: "add:con", value: 2, maxScore: 20 }],
+  },
+  {
+    name: "Ioun Stone of Insight",
+    attune: true,
+    effects: [{ target: "add:wis", value: 2, maxScore: 20 }],
+  },
+  {
+    name: "Ioun Stone of Intellect",
+    attune: true,
+    effects: [{ target: "add:int", value: 2, maxScore: 20 }],
+  },
+  {
+    name: "Ioun Stone of Leadership",
+    attune: true,
+    effects: [{ target: "add:cha", value: 2, maxScore: 20 }],
   },
   {
     name: "Ioun Stone of Protection",
@@ -178,8 +198,9 @@ export const MAGIC_ITEMS: {
   {
     name: "Ioun Stone of Strength",
     attune: true,
-    effects: [{ target: "add:str", value: 2 }],
+    effects: [{ target: "add:str", value: 2, maxScore: 20 }],
   },
+  { name: "Luck Blade", attune: true, effects: [{ target: "saves", value: 1 }] },
   {
     name: "Ring of Protection",
     attune: true,
@@ -187,6 +208,11 @@ export const MAGIC_ITEMS: {
       { target: "ac", value: 1 },
       { target: "saves", value: 1 },
     ],
+  },
+  {
+    name: "Robe of Stars",
+    attune: true,
+    effects: [{ target: "saves", value: 1 }],
   },
   {
     name: "Stone of Good Luck",

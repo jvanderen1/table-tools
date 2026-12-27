@@ -12,9 +12,9 @@ Character and UI context for that tool: [`src/tools/gary-grapplesauce-combat/REA
 
 ## Use at the table
 
-Open [the site](https://jvanderen1.github.io/table-tools/) on a phone. Each tool is a hash route, so it stays on one page and works after the app has been cached:
+Open [Table Tools](https://jvanderen1.github.io/table-tools/) on your phone. [Gary’s sheet](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat) resumes the last tab you used. Bookmark [Play](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/play) or [Skill checks](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/roll/skills) to start there every time. Back and Forward keep your current turn in place.
 
-[Gary Grapplesauce](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat)
+Each tab has a hash route that works on GitHub Pages. Append `/play`, `/hp`, `/hp/heal`, `/roll`, `/roll/checks`, `/roll/skills`, `/status`, `/rest`, `/gear` or `/bio` to the sheet link. HP opens Damage and Roll opens Saves.
 
 ### Offline and data safety
 
@@ -40,7 +40,7 @@ bun run test:e2e      # playwright use-case tests
 bun run check         # lint, format, types, and unit tests
 ```
 
-The first end-to-end run needs `bun --bun playwright install chromium`.
+The first end-to-end run needs `bun --bun playwright install chromium`. To run the production checks from CI, install WebKit too, then run `bun run build` and `PLAYWRIGHT_PRODUCTION=1 bun run test:e2e`. Those checks exercise the built app in Chromium and mobile WebKit and verify offline access in Chromium.
 
 This repo is **colocated Jujutsu + Git**. Prefer `jj` for day-to-day changes (`jj describe`, `jj new`). Push with `bun run push -- --bookmark main`. See [AGENTS.md](./AGENTS.md).
 
@@ -48,6 +48,12 @@ This repo is **colocated Jujutsu + Git**. Prefer `jj` for day-to-day changes (`j
 # first clone only — if you already have the git repo:
 jj git init --colocate
 ```
+
+### Page loading
+
+Home loads the catalog. Opening a tool loads its shared controls and the requested page. Gary’s sheet prepares Play, HP, Roll and Status during idle time. Hover, keyboard focus and touch-down start loading the corresponding page. Rest, Gear and Bio wait for one of those signals or a direct visit. The service worker still caches every page for offline use.
+
+Keep screen imports in `src/tools/gary-grapplesauce-combat/pages.ts` dynamic. The HP and Roll subpages share their parent’s code. Vite’s experimental [chunk import map](https://vite.dev/guide/features#chunk-import-map-optimization) lets a page change its filename without forcing new filenames for every file that imports it.
 
 ## Add another Cursor-generated tool
 

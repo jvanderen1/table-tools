@@ -1,0 +1,135 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const gary = "./#/tools/gary-grapplesauce-combat";
+const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+
+test("the old link opens Play and browser history keeps a strike in progress", async ({
+  page,
+}) => {
+  await page.goto(gary);
+  await expect(page).toHaveURL(/\/play$/);
+  await page.getByRole("button", { name: /^Attack \+9/ }).click();
+  await page.getByRole("button", { name: "Use my dice" }).click();
+  await page.getByRole("button", { name: "Hit", exact: true }).click();
+  const damage = page.getByRole("button", { name: /^Damage at table/ });
+  await expect(damage).toBeVisible();
+  await tab(page, "Roll").click();
+  await tab(page, "Skills").click();
+  await expect(page).toHaveURL(/\/roll\/skills$/);
+  await page.goBack();
+  await expect(tab(page, "Saves")).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(damage).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/roll$/);
+  await tab(page, "Play").click();
+  await expect(damage).toBeVisible();
+});
+
+test("bookmarks and refresh restore the requested subpage", async ({ page }) => {
+  await page.goto(gary + "/roll/skills");
+  const skills = page.getByRole("region", { name: "Skill checks" });
+  await expect(skills).toBeVisible();
+  await page.reload();
+  await expect(skills).toBeVisible();
+  await tab(page, "Checks").click();
+  await expect(page).toHaveURL(/\/roll\/checks$/);
+  await page.goto(gary + "/hp/heal");
+  await expect(page.getByLabel("Healing amount")).toBeVisible();
+  await tab(page, "Damage").click();
+  await expect(page).toHaveURL(/\/hp$/);
+  await page.getByLabel("Damage amount").fill("9");
+  await page.goBack();
+  await expect(page.getByLabel("Healing amount")).toHaveValue("0");
+  await tab(page, "Status").click();
+  await expect(page).toHaveURL(/\/status$/);
+  await expect(page.getByRole("button", { name: "Blinded", exact: true })).toBeVisible();
+});
+
+test.describe("production routes", () => {
+  test.skip(process.env.PLAYWRIGHT_PRODUCTION !== "1", "Requires the built app");
+  test.describe("page loading", () => {
+    // Observe module requests separately from the worker's full offline download.
+    test.use({ serviceWorkers: "block" });
+    test("keeps the current strike visible until a cold page is ready", async ({
+      page,
+      isMobile,
+    }) => {
+      let release!: () => void;
+      const blocked = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(/\/assets\/Rest-[^/]+\.js$/, async (route) => {
+        await blocked;
+        await route.continue();
+      });
+      await page.goto(gary + "/play");
+      await page.getByRole("button", { name: /^Attack \+9/ }).click();
+      await page.getByRole("button", { name: "Use my dice" }).click();
+      if (isMobile) await tab(page, "More").click();
+      const hit = page.getByRole("button", { name: "Hit", exact: true });
+      try {
+        await page
+          .getByRole(isMobile ? "button" : "tab", { name: "Rest", exact: true })
+          .click();
+        await expect(page).toHaveURL(/\/rest$/);
+        await expect(hit).toBeVisible();
+      } finally {
+        release();
+      }
+      await expect(
+        page.getByRole("button", { name: "Short rest", exact: true }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(hit).toBeVisible();
+    });
+
+    test("imports likely pages when idle and secondary pages on intent", async ({
+      page,
+      isMobile,
+    }) => {
+      const requested = new Set<string>();
+      page.on("request", (request) => {
+        const match = new URL(request.url()).pathname.match(/\/assets\/(\w+)-[^/]+\.js$/);
+        if (match) requested.add(match[1]!);
+      });
+      await page.goto("./");
+      const card = page.getByRole("link", { name: /Gary Grapplesauce/ });
+      await expect(card).toBeVisible();
+      expect(requested.has("Tool")).toBe(false);
+      expect(requested.has("Play")).toBe(false);
+      await card.click();
+      await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+      await expect
+        .poll(() => [...requested], { timeout: 12000 })
+        .toEqual(expect.arrayContaining(["Tool", "Play", "Hit", "Roll", "Conds"]));
+      for (const name of ["Rest", "Gear", "Bio", "DiceBox", "three"]) {
+        expect(requested.has(name)).toBe(false);
+      }
+      if (isMobile) await tab(page, "More").click();
+      const gear = page.getByRole(isMobile ? "button" : "tab", {
+        name: "Gear",
+        exact: true,
+      });
+      if (isMobile) await gear.dispatchEvent("pointerdown", { pointerType: "touch" });
+      else await gear.hover();
+      await expect.poll(() => requested.has("Gear")).toBe(true);
+      await expect(page).toHaveURL(/\/play$/);
+      await gear.click();
+      await expect(
+        page.getByRole("switch", { name: "Equip Lifting Belt" }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/gear$/);
+      if (isMobile) await tab(page, "Gear").click();
+      const bio = page.getByRole(isMobile ? "button" : "tab", {
+        name: "Bio",
+        exact: true,
+      });
+      await bio.focus();
+      await expect.poll(() => requested.has("Bio")).toBe(true);
+      expect(requested.has("Rest")).toBe(false);
+      await bio.click();
+      await expect(page.getByText("Personality & biography")).toBeVisible();
+    });
+  });
+});

@@ -1,0 +1,399 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Dices, Eraser, Minus, Plus, X, LoaderCircle, Trash2 } from "lucide-react";
+import { clockTime, timeAgo, useNow } from "../../../lib/time";
+import { cx } from "../../../lib/cx";
+import { Button } from "../../../ui";
+import { rollDie } from "../rules/d20";
+import { signed, withModifier } from "../rules/format";
+import { dieFaces, useRollLog, type RollLogEntry } from "../rules/rollLog";
+import { clamp } from "../rules/sheet";
+
+/** Hide a rolled number until that throw's dice have stopped, or the player dismisses them. */
+export function RollHold({
+  rollId,
+  hold,
+  children,
+}: {
+  rollId?: string | null;
+  hold: ReactNode;
+  children: ReactNode;
+}) {
+  const { pendingId } = useRollLog();
+  if (rollId == null || rollId !== pendingId) return children;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5" aria-busy="true">
+      <LoaderCircle
+        className="size-3.5 shrink-0 animate-spin text-gold-soft"
+        aria-label="Dice still rolling"
+      />
+      <span className="min-w-0">{hold}</span>
+    </span>
+  );
+}
+
+const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100] as const;
+const MAX_PER_DIE = 20;
+const MAX_MODIFIER = 30;
+
+type DieSides = (typeof DICE_SIDES)[number];
+type DicePool = Partial<Record<DieSides, number>>;
+
+function poolGroups(pool: DicePool) {
+  return DICE_SIDES.filter((sides) => (pool[sides] ?? 0) > 0)
+    .reverse()
+    .map((sides) => ({ sides, count: pool[sides] ?? 0 }));
+}
+
+function diceExpression(groups: { sides: number; count: number }[], modifier: number) {
+  return withModifier(groups.map((g) => `${g.count}d${g.sides}`).join(" + "), modifier);
+}
+
+const FLAG_TONE: Record<NonNullable<RollLogEntry["flag"]>, string> = {
+  crit: "text-gold-soft",
+  miss: "text-crimson-soft",
+  fail: "text-crimson-soft",
+};
+
+export function DiceRoller({
+  showing,
+  onDismiss,
+}: {
+  showing: boolean;
+  onDismiss: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pool, setPool] = useState<DicePool>({ 20: 1 });
+  const [modifier, setModifier] = useState(0);
+  const { log, record, clear, pendingId } = useRollLog();
+  const latest = log[0];
+  const now = useNow(open);
+  const groups = poolGroups(pool);
+  const expression = diceExpression(groups, modifier);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: globalThis.KeyboardEvent) {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  function adjust(sides: DieSides, delta: number) {
+    setPool((p) => ({
+      ...p,
+      [sides]: clamp((p[sides] ?? 0) + delta, 0, MAX_PER_DIE),
+    }));
+  }
+
+  function clearPool() {
+    setPool({});
+    setModifier(0);
+  }
+
+  function roll() {
+    if (groups.length === 0) return;
+    const rolled = groups.map((g) => ({
+      sides: g.sides,
+      faces: Array.from({ length: g.count }, () => rollDie(g.sides)),
+    }));
+    const total =
+      rolled.reduce((sum, g) => sum + g.faces.reduce((s, face) => s + face, 0), 0) +
+      modifier;
+    record({
+      label: "Dice tray",
+      expression,
+      breakdown: withModifier(
+        rolled
+          .map((g) => `${g.faces.length}d${g.sides} (${g.faces.join(", ")})`)
+          .join(" + "),
+        modifier,
+      ),
+      total,
+      faces: rolled.flatMap((g) => dieFaces(g.sides, g.faces)),
+    });
+  }
+
+  const STEP =
+    "grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-well/70 text-ink hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-40";
+  const HEADER_BTN =
+    "inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
+  const SECTION_LABEL =
+    "text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-faint";
+
+  return (
+    <div className="flex items-stretch justify-center pl-1">
+      {open ? (
+        <div
+          className="fixed right-2 bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),41rem)] w-[min(360px,calc(100vw-16px))] animate-pop-in flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
+          role="dialog"
+          aria-label="Dice"
+        >
+          <div className="flex h-7 shrink-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 font-display text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">
+              <Dices className="size-4 shrink-0 text-gold" aria-hidden />
+              <span className="truncate">Dice tray</span>
+            </div>
+            <div className="flex shrink-0 items-center">
+              <button
+                type="button"
+                className={HEADER_BTN}
+                disabled={groups.length === 0 && modifier === 0}
+                onClick={clearPool}
+              >
+                <Eraser className="size-3.5" aria-hidden />
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <div className="grid shrink-0 grid-cols-2 gap-1.5">
+            {DICE_SIDES.map((n) => {
+              const count = pool[n] ?? 0;
+              const active = count > 0;
+              return (
+                <div
+                  key={n}
+                  className={cx(
+                    "grid h-11 grid-cols-[1fr_2rem_1fr] overflow-hidden rounded-lg border",
+                    active
+                      ? "border-gold/80 bg-gold/15 text-gold-soft"
+                      : "border-line bg-well/70 text-ink",
+                  )}
+                >
+                  <button
+                    type="button"
+                    className="grid cursor-pointer place-items-center disabled:cursor-not-allowed disabled:opacity-30"
+                    aria-label={`Remove a d${n}`}
+                    disabled={count === 0}
+                    onClick={() => adjust(n, -1)}
+                  >
+                    <Minus className="size-3.5" aria-hidden />
+                  </button>
+                  <span className="flex flex-col items-center justify-center px-0.5">
+                    <span className="text-[0.68rem] leading-none font-medium tabular-nums">
+                      d{n}
+                    </span>
+                    <span
+                      className={cx(
+                        "mt-0.5 text-xs leading-none font-semibold tabular-nums",
+                        active ? "" : "text-faint",
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="grid cursor-pointer place-items-center disabled:cursor-not-allowed disabled:opacity-30"
+                    aria-label={`Add a d${n}`}
+                    disabled={count >= MAX_PER_DIE}
+                    onClick={() => adjust(n, 1)}
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex h-9 shrink-0 items-center justify-between gap-2 rounded-lg bg-well/60 pr-1 pl-2.5">
+            <span className="text-sm text-muted">Modifier</span>
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                className={STEP}
+                aria-label="Lower modifier"
+                disabled={modifier <= -MAX_MODIFIER}
+                onClick={() => setModifier((m) => Math.max(-MAX_MODIFIER, m - 1))}
+              >
+                <Minus className="size-3.5" aria-hidden />
+              </button>
+              <span className="w-[3ch] text-center text-sm font-semibold tabular-nums">
+                {signed(modifier)}
+              </span>
+              <button
+                type="button"
+                className={STEP}
+                aria-label="Raise modifier"
+                disabled={modifier >= MAX_MODIFIER}
+                onClick={() => setModifier((m) => Math.min(MAX_MODIFIER, m + 1))}
+              >
+                <Plus className="size-3.5" aria-hidden />
+              </button>
+            </span>
+          </div>
+
+          <Button
+            variant="primary"
+            icon={Dices}
+            className="w-full shrink-0"
+            disabled={groups.length === 0}
+            onClick={roll}
+          >
+            <span className="min-w-0 truncate">
+              {groups.length === 0 ? "Add a die" : `Roll ${expression}`}
+            </span>
+          </Button>
+
+          <div
+            className={cx(
+              "flex h-[6.5rem] shrink-0 flex-col rounded-xl border px-2.5 pt-1.5 pb-2 text-center",
+              latest ? "border-gold/45 bg-gold/[0.07]" : "border-line bg-well/50",
+            )}
+          >
+            <div className="flex h-4 shrink-0 items-center justify-between gap-2">
+              <span className={SECTION_LABEL}>Latest roll</span>
+              {latest ? (
+                <time
+                  className="text-[0.68rem] tabular-nums text-muted"
+                  dateTime={new Date(latest.at).toISOString()}
+                  title={clockTime(latest.at)}
+                >
+                  {timeAgo(latest.at, now)}
+                </time>
+              ) : null}
+            </div>
+            {latest ? (
+              <div
+                className="flex min-h-0 flex-1 flex-col items-center justify-center"
+                aria-busy={latest.id === pendingId}
+              >
+                {latest.id === pendingId ? (
+                  <LoaderCircle
+                    className="size-8 animate-spin text-gold-soft"
+                    aria-label="Dice still rolling"
+                  />
+                ) : (
+                  <div
+                    key={latest.id}
+                    className={cx(
+                      "animate-pop-in font-display text-[2.4rem] leading-none font-semibold tabular-nums",
+                      latest.flag ? FLAG_TONE[latest.flag] : "text-gold-soft",
+                    )}
+                  >
+                    {latest.result ?? latest.total}
+                  </div>
+                )}
+                <div className="mt-1 line-clamp-2 h-8 w-full text-[0.72rem] leading-4 tabular-nums text-faint">
+                  <span className="text-muted">{latest.label}</span>
+                  {" · "}
+                  {latest.id === pendingId ? latest.expression : latest.breakdown}
+                </div>
+              </div>
+            ) : (
+              <span className="grid flex-1 place-items-center text-[0.8rem] text-faint">
+                Nothing rolled yet.
+              </span>
+            )}
+          </div>
+
+          <div className="flex h-6 shrink-0 items-center justify-between gap-2">
+            <span className={SECTION_LABEL}>
+              Roll log{log.length > 0 ? ` · ${log.length}` : ""}
+            </span>
+            <button
+              type="button"
+              className={HEADER_BTN}
+              disabled={log.length === 0}
+              onClick={clear}
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              Clear log
+            </button>
+          </div>
+
+          <ol className="m-0 flex min-h-32 flex-1 list-none flex-col gap-1 overflow-y-auto border-t border-line p-0 pt-2">
+            {log.length > 0 ? (
+              log.map((entry, i) => (
+                <li
+                  key={entry.id}
+                  title={`${entry.label} · ${clockTime(entry.at)}`}
+                  className={cx(
+                    "flex h-11 shrink-0 items-center gap-2 rounded-lg border px-2 tabular-nums",
+                    i === 0 ? "border-gold/45 bg-gold/[0.07]" : "border-transparent",
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-[0.8rem] text-ink/90">
+                        {entry.label}
+                      </span>
+                      {i === 0 ? (
+                        <span className="shrink-0 rounded bg-gold/20 px-1 text-[0.58rem] font-semibold tracking-[0.1em] text-gold-soft uppercase">
+                          Latest
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="truncate text-[0.7rem] text-faint">
+                      {entry.expression} ·{" "}
+                      <time dateTime={new Date(entry.at).toISOString()}>
+                        {timeAgo(entry.at, now)}
+                      </time>
+                    </div>
+                  </div>
+                  {entry.id === pendingId ? (
+                    <LoaderCircle
+                      className="size-4 shrink-0 animate-spin text-gold-soft"
+                      aria-label="Dice still rolling"
+                    />
+                  ) : (
+                    <span
+                      className={cx(
+                        "shrink-0 text-base font-semibold",
+                        entry.flag
+                          ? FLAG_TONE[entry.flag]
+                          : i === 0
+                            ? "text-gold-soft"
+                            : "text-ink",
+                      )}
+                    >
+                      {entry.result ?? entry.total}
+                    </span>
+                  )}
+                </li>
+              ))
+            ) : (
+              <li className="text-[0.8rem] text-faint">No rolls yet.</li>
+            )}
+          </ol>
+        </div>
+      ) : null}
+      <button
+        type="button"
+        aria-label={showing ? "Clear dice" : "Latest roll"}
+        title={showing ? "Clear dice" : "Latest roll"}
+        className="flex min-w-11 flex-col items-center justify-center rounded-lg text-sm font-semibold text-gold-soft tabular-nums hover:bg-raised"
+        onClick={() => (showing ? onDismiss() : setOpen(true))}
+      >
+        {latest?.id === pendingId ? (
+          <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        ) : (
+          (latest?.result ?? latest?.total ?? "—")
+        )}
+        {showing && <span className="text-xs text-muted">Clear</span>}
+      </button>
+      <button
+        type="button"
+        className={cx(
+          "flex min-w-11 flex-1 flex-col items-center justify-center rounded-lg border text-[0.8125rem] font-semibold text-gold-soft sm:flex-row sm:gap-1 sm:text-sm",
+          open ? "border-gold bg-well" : "border-gold/60 bg-gold/10",
+        )}
+        aria-expanded={open}
+        aria-label={
+          latest
+            ? `Dice, latest ${latest.id === pendingId ? "rolling" : (latest.result ?? latest.total)}`
+            : "Dice"
+        }
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? (
+          <X className="size-4" aria-hidden />
+        ) : (
+          <Dices className="size-4" aria-hidden />
+        )}{" "}
+        Dice
+      </button>
+    </div>
+  );
+}

@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { onIntent } from "../lib/pages";
 import { Stack, Text } from "./index";
 
 /** Home-screen card for one play aid. The whole card is the link. */
 export function ToolCard({
   to,
+  onPrepare,
   title,
   summary,
   meta,
 }: {
   to: string;
+  onPrepare?: () => void;
   title: string;
   summary: string;
   meta?: string;
@@ -18,6 +21,7 @@ export function ToolCard({
   return (
     <Link
       to={to}
+      {...onIntent(onPrepare)}
       className="group flex items-center gap-4 rounded-xl border border-line bg-surface/85 p-4 text-ink no-underline transition-colors hover:border-gold/60 hover:no-underline"
     >
       <Stack gap={4} className="min-w-0 flex-1">

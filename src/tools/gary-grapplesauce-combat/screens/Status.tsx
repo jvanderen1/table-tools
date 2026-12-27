@@ -25,6 +25,8 @@ import {
   Flame,
 } from "lucide-react";
 import { cx } from "../../../lib/cx";
+import { onIntent } from "../../../lib/pages";
+import { screens } from "../pages";
 import { Button, Card, Drawer, IconButton, Stack, Text, Eyebrow } from "../../../ui";
 import {
   acBonus,
@@ -739,6 +741,7 @@ export function CompactStatus({
           type="button"
           className="flex cursor-pointer flex-col items-center justify-center hover:bg-raised"
           aria-label={`Open hit points, ${sheet.hp} of ${gary.hpMax}${sheet.tempHp ? `, ${sheet.tempHp} temporary` : ""}`}
+          {...onIntent(screens.hp.preload)}
           onClick={onHp}
         >
           <span className="text-[0.8125rem] font-medium text-muted">
@@ -781,6 +784,7 @@ export function CompactStatus({
               ? `Open status, AC ${ac.base}`
               : `Open status, AC ${ac.base} against ${sheet.grappleCount === 1 ? "the grappled target" : "both grappled targets"}, ${ac.covered} against others`
           }
+          {...onIntent(screens.status.preload)}
           onClick={onStatus}
         >
           <span className="text-[0.8125rem] font-medium text-muted">AC</span>
@@ -810,6 +814,7 @@ export function CompactStatus({
               ? "text-gold-soft"
               : "text-verdant",
         )}
+        {...onIntent(screens.status.preload)}
         onClick={onStatus}
       >
         <Icon className="size-4 shrink-0" aria-hidden />
@@ -851,6 +856,7 @@ export function StatusBar({
           <button
             className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-ink hover:text-gold-soft"
             type="button"
+            {...onIntent(screens.status.preload)}
             onClick={onEffectsDetails}
           >
             Full breakdown <ChevronRight className="size-4" aria-hidden />

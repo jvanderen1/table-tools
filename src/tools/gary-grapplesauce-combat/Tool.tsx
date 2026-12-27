@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Activity,
   Ban,
@@ -15,7 +22,9 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { storeGet, storeRemove } from "../../lib/kv";
+import { useNavigate, useParams } from "react-router-dom";
+import { onIntent, warmWhenIdle } from "../../lib/pages";
+import { storeGet, storeRemove, storeSet } from "../../lib/kv";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { useUndoableState } from "../../lib/useUndoableState";
 import { DiceShow } from "../../ui/DiceShow";
@@ -38,23 +47,27 @@ import { meta } from "./meta";
 import { buffName } from "./rules/buffs";
 import { resolveD20, rollDie, withEdge } from "./rules/d20";
 import { TurnContext, normalizeTurn, type TurnApi, type TurnTrack } from "./rules/turn";
-import { InventoryPanel } from "./screens/Gear";
 import {
   DEFAULT_INVENTORY,
   describeInventory,
   normalizeInventory,
   type Inventory,
 } from "./rules/inventoryData";
-import { PersonaPanel } from "./screens/Bio";
 import { GaryContext, computeGary, type GaryStats } from "./rules/stats";
 import { reasonText, signed } from "./rules/format";
 import { edgeFrame, effectWithBuff, modeNote, shownMode } from "./rules/advantage";
 import { EdgeSwitch } from "./screens/advantage";
-import { DamageAdjuster } from "./screens/Hit";
-import { Play } from "./screens/Play";
-import { ConditionsPanel } from "./screens/Conds";
-import { RestPanel } from "./screens/Rest";
-import { DiceRoller, RollPanel } from "./screens/Roll";
+import { DiceRoller } from "./screens/Dice";
+import {
+  screens,
+  hpPage,
+  prepareTab,
+  resolvePage,
+  tabFor,
+  TAB_KEY,
+  type MainTab,
+  type Page,
+} from "./pages";
 import { CompactStatus, ConditionEffectsCard, StatusBar } from "./screens/Status";
 import {
   ROLL_LOG_MAX,
@@ -78,9 +91,15 @@ import {
   type Sheet,
 } from "./rules/sheet";
 
-/** A result line that includes a die face, held until that throw stops. */
-
-type MainTab = "play" | "hit" | "roll" | "conds" | "rest" | "gear" | "bio";
+const {
+  play: Play,
+  hp: DamageAdjuster,
+  roll: RollPanel,
+  status: ConditionsPanel,
+  rest: RestPanel,
+  gear: InventoryPanel,
+  bio: PersonaPanel,
+} = screens;
 
 /** Plain-language state for the AI voice prompt. */
 function personaStatus(sheet: Sheet, gary: GaryStats) {
@@ -157,10 +176,28 @@ export function GaryCombatTool() {
       }),
     [setSheetRaw, hpMax],
   );
-  const [tab, setTab] = usePersistentState<MainTab>(
-    "gary-grapplesauce-combat:tab",
-    "play",
-  );
+  const path = useParams()["*"] ?? "";
+  const go = useNavigate();
+  const page = resolvePage(path);
+  const tab = tabFor[page];
+  // Leave an active playbook mounted across subroutes without blocking a direct link.
+  const [played, setPlayed] = useState(tab === "play");
+  if (tab === "play" && !played) setPlayed(true);
+  useEffect(() => {
+    if (path !== page) {
+      void go(`/tools/${meta.id}/${page}`, { replace: true });
+    } else {
+      storeSet(TAB_KEY, JSON.stringify(page));
+    }
+  }, [go, path, page]);
+  useEffect(() => warmWhenIdle([Play, DamageAdjuster, RollPanel, ConditionsPanel]), []);
+  const focusBreakdown = useRef(false);
+  useLayoutEffect(() => {
+    document.getElementById("root")?.scrollTo({ top: 0 });
+    if (tab === "status" && focusBreakdown.current) showEffects();
+    focusBreakdown.current = false;
+  }, [tab]);
+
   const playApi = useRef({
     reset() {},
     onUndo() {},
@@ -270,11 +307,17 @@ export function GaryCombatTool() {
 
   const [more, setMore] = useState(false);
 
+  function openPage(next: Page, replace = false) {
+    if (next !== page) void go(`/tools/${meta.id}/${next}`, { replace });
+  }
+
   function navigate(id: MainTab) {
-    if (id === "play" && tab === "play") playApi.current.reset();
-    else setTab(id);
+    if (id !== tab) openPage(id === "hp" ? hpPage() : id);
+    else {
+      if (id === "play") playApi.current.reset();
+      document.getElementById("root")?.scrollTo({ top: 0 });
+    }
     setMore(false);
-    document.getElementById("root")?.scrollTo({ top: 0 });
   }
   const initiative = effects.dead ? (
     <div className="flex min-h-12 items-center justify-center gap-2 text-sm font-semibold text-crimson-soft">
@@ -328,8 +371,8 @@ export function GaryCombatTool() {
     <CompactStatus
       sheet={sheet}
       onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
-      onHp={() => navigate("hit")}
-      onStatus={() => navigate("conds")}
+      onHp={() => navigate("hp")}
+      onStatus={() => navigate("status")}
     />
   );
   const statusControls = (
@@ -337,17 +380,11 @@ export function GaryCombatTool() {
       sheet={sheet}
       setSheet={setSheet}
       onEffectsDetails={() => {
-        navigate("conds");
-        requestAnimationFrame(() => {
-          const details = document.getElementById(EFFECTS_CARD_ID);
-          details?.focus({ preventScroll: true });
-          details?.scrollIntoView({
-            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-              ? "instant"
-              : "smooth",
-            block: "start",
-          });
-        });
+        if (tab === "status") showEffects();
+        else {
+          focusBreakdown.current = true;
+          navigate("status");
+        }
       }}
     />
   );
@@ -409,6 +446,7 @@ export function GaryCombatTool() {
                 <div className="lg:hidden">
                   <Segmented<MainTab | "more">
                     label="Main mode"
+                    onPrepare={prepareTab}
                     columns={5}
                     icons
                     value={current ? "more" : tab}
@@ -422,6 +460,7 @@ export function GaryCombatTool() {
                 <div className="hidden lg:block">
                   <Segmented
                     label="Main mode"
+                    onPrepare={prepareTab}
                     columns={7}
                     icons
                     value={tab}
@@ -441,6 +480,7 @@ export function GaryCombatTool() {
                     <Button
                       key={item.id}
                       icon={item.icon}
+                      {...onIntent(screens[item.id].preload)}
                       onClick={() => navigate(item.id)}
                       aria-current={item.id === tab ? "page" : undefined}
                       className="aria-[current=page]:text-verdant"
@@ -450,7 +490,7 @@ export function GaryCombatTool() {
                   ))}
                 </Stack>
               </Drawer>
-              {(effects.dead && tab !== "conds" && tab !== "gear" && tab !== "bio") ||
+              {(effects.dead && tab !== "status" && tab !== "gear" && tab !== "bio") ||
               (tab === "play" && cantAct) ? (
                 <Callout
                   title={
@@ -479,26 +519,36 @@ export function GaryCombatTool() {
                 <Button
                   variant="primary"
                   icon={HeartCrack}
-                  onClick={() => navigate("hit")}
+                  {...onIntent(DamageAdjuster.preload)}
+                  onClick={() => openPage("hp/heal")}
                 >
                   {sheet.stable ? "Heal Gary" : "Death saves & healing"}
                 </Button>
               )}
-              <Play
-                hidden={tab !== "play"}
-                sheet={sheet}
-                setSheet={setSheet}
-                onBind={bindPlay}
-                initiative={<div className="lg:hidden">{initiative}</div>}
-              />
+              {played && (
+                <Play
+                  hidden={tab !== "play"}
+                  sheet={sheet}
+                  setSheet={setSheet}
+                  onBind={bindPlay}
+                  initiative={<div className="lg:hidden">{initiative}</div>}
+                />
+              )}
 
-              {tab === "hit" ? (
+              {tab === "hp" ? (
                 <Card>
                   <div className="hidden lg:block">
                     <CardHeader icon={HeartCrack}>Hit points</CardHeader>
                   </div>
                   <CardBody>
-                    <DamageAdjuster sheet={sheet} setSheet={setSheet} />
+                    <DamageAdjuster
+                      sheet={sheet}
+                      setSheet={setSheet}
+                      intent={page === "hp/heal" ? "heal" : "hit"}
+                      onIntentChange={(intent, replace) =>
+                        openPage(intent === "heal" ? "hp/heal" : "hp", replace)
+                      }
+                    />
                   </CardBody>
                 </Card>
               ) : null}
@@ -509,12 +559,25 @@ export function GaryCombatTool() {
                     <CardHeader icon={Dices}>Roll</CardHeader>
                   </div>
                   <CardBody>
-                    <RollPanel sheet={sheet} setSheet={setSheet} />
+                    <RollPanel
+                      sheet={sheet}
+                      setSheet={setSheet}
+                      group={
+                        page === "roll/skills"
+                          ? "skills"
+                          : page === "roll/checks"
+                            ? "checks"
+                            : "saves"
+                      }
+                      onGroupChange={(group) =>
+                        openPage(group === "saves" ? "roll" : `roll/${group}`)
+                      }
+                    />
                   </CardBody>
                 </Card>
               ) : null}
 
-              {tab === "conds" ? (
+              {tab === "status" ? (
                 <Stack gap={12}>
                   <div className="flex flex-col gap-2 lg:hidden">
                     {statusControls}
@@ -612,11 +675,22 @@ export function GaryCombatTool() {
 
 const EFFECTS_CARD_ID = "gary-effects-now";
 
+function showEffects() {
+  const details = document.getElementById(EFFECTS_CARD_ID);
+  details?.focus({ preventScroll: true });
+  details?.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+    block: "start",
+  });
+}
+
 const MAIN_TABS: { id: MainTab; label: string; icon: LucideIcon }[] = [
   { id: "play", label: "Play", icon: Swords },
-  { id: "hit", label: "HP", icon: HeartCrack },
+  { id: "hp", label: "HP", icon: HeartCrack },
   { id: "roll", label: "Roll", icon: Dices },
-  { id: "conds", label: "Status", icon: ShieldAlert },
+  { id: "status", label: "Status", icon: ShieldAlert },
   { id: "rest", label: "Rest", icon: Tent },
   { id: "gear", label: "Gear", icon: Backpack },
   { id: "bio", label: "Bio", icon: UserRound },

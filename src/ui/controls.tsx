@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { type LucideIcon } from "lucide-react";
 import { cx } from "../lib/cx";
+import { onIntent } from "../lib/pages";
 
 const CHIP =
   "inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-[0.8125rem] font-medium tabular-nums";
@@ -63,6 +64,7 @@ export function Segmented<T extends string>({
   label,
   value,
   onChange,
+  onPrepare,
   options,
   columns,
   icons = false,
@@ -70,6 +72,7 @@ export function Segmented<T extends string>({
   label: string;
   value: T;
   onChange: (id: T) => void;
+  onPrepare?: (id: T) => void;
   options: readonly SegmentedOption<T>[];
   columns: 2 | 3 | 4 | 5 | 7;
   icons?: boolean;
@@ -97,6 +100,7 @@ export function Segmented<T extends string>({
             type="button"
             role="tab"
             aria-selected={selected}
+            {...onIntent(onPrepare && !selected ? () => onPrepare(option.id) : undefined)}
             className={cx(
               "cursor-pointer font-semibold transition-colors",
               icons

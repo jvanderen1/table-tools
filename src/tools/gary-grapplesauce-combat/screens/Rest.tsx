@@ -31,7 +31,7 @@ import {
   type Sheet,
 } from "../rules/sheet";
 import { useGary } from "../rules/stats";
-import { RollHold } from "./Roll";
+import { RollHold } from "./Dice";
 
 function ResourceRow({
   icon: Icon,

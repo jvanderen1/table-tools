@@ -1,8 +1,10 @@
 /** @vitest-environment happy-dom */
-import { createElement } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createElement, Suspense } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GaryCombatTool } from "../Tool";
+import { resolvePage } from "../pages";
 import { type Sheet, DEFAULT_SHEET } from "../rules/sheet";
 import { makeBuff } from "../rules/buffs";
 import { rollDie } from "../rules/d20";
@@ -17,6 +19,23 @@ const saved = (): Sheet => JSON.parse(localStorage.getItem(prefix + "sheet")!);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const tap = (name: string | RegExp) => fireEvent.click(button(name));
 
+const base = "/tools/gary-grapplesauce-combat";
+async function mountTool(path = base) {
+  const router = createMemoryRouter(
+    [{ path: "/tools/:toolId/*", element: createElement(GaryCombatTool) }],
+    { initialEntries: [path] },
+  );
+  const result = render(
+    createElement(
+      Suspense,
+      { fallback: null },
+      createElement(RouterProvider, { router }),
+    ),
+  );
+  await screen.findAllByRole("tab", { name: "Play" });
+  return { ...result, router };
+}
+
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(prefix + "dice-motion", "false");
@@ -24,9 +43,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it("resumes old HP links, prefers explicit subpages and safely handles unknown routes", () => {
+  localStorage.setItem(prefix + "tab", JSON.stringify("hit"));
+  localStorage.setItem(prefix + "damage-ui", JSON.stringify({ intent: "heal" }));
+  expect(resolvePage("")).toBe("hp/heal");
+  expect(resolvePage("hp")).toBe("hp");
+  expect(resolvePage("roll/skills/")).toBe("roll/skills");
+  expect(resolvePage("roll/unknown")).toBe("play");
+  expect(resolvePage("constructor")).toBe("play");
+  localStorage.setItem(prefix + "tab", "invalid");
+  expect(resolvePage("")).toBe("play");
+});
+
 describe("a guided strike", () => {
-  it("calls each hit, rolls damage once, and resumes after the roll log is cleared", () => {
-    const tool = render(createElement(GaryCombatTool));
+  it("calls each hit, rolls damage once, and resumes after the roll log is cleared", async () => {
+    const tool = await mountTool();
     tap("Choose a move");
     tap("Deal damage");
     tap("Roll to hit");
@@ -41,7 +72,7 @@ describe("a guided strike", () => {
     expect(screen.queryByRole("button", { name: /Roll damage/ })).toBeNull();
     tool.unmount();
     localStorage.removeItem(prefix + "roll-log");
-    render(createElement(GaryCombatTool));
+    await mountTool();
     tap(/^Attack \+9/);
     expect(screen.getByText("12")).toBeTruthy();
     tap("Next strike");
@@ -55,12 +86,12 @@ describe("a guided strike", () => {
     expect(saved().swings[1]).toMatchObject({ roll: "table", call: "miss" });
   });
 
-  it("resolves natural rolls, consumes Haymaker once and restores it on Undo", () => {
+  it("resolves natural rolls, consumes Haymaker once and restores it on Undo", async () => {
     localStorage.setItem(
       prefix + "sheet",
       JSON.stringify({ ...DEFAULT_SHEET, buffs: [makeBuff("bardic")] }),
     );
-    render(createElement(GaryCombatTool));
+    await mountTool();
     tap(/^Attack \+9/);
     tap(/^Use Haymaker/);
     vi.mocked(rollDie).mockReturnValueOnce(20);
@@ -82,12 +113,12 @@ describe("a guided strike", () => {
     expect(screen.queryByRole("button", { name: /damage/i })).toBeNull();
   });
 
-  it("pays for One-Two only once and reserves the last Moxie for the move", () => {
+  it("pays for One-Two only once and reserves the last Moxie for the move", async () => {
     localStorage.setItem(
       prefix + "sheet",
       JSON.stringify({ ...DEFAULT_SHEET, moxie: 1 }),
     );
-    render(createElement(GaryCombatTool));
+    await mountTool();
     tap("Choose a move");
     tap("Deal damage");
     tap("Other strikes");
@@ -117,8 +148,8 @@ describe("a guided strike", () => {
     expect(saved().swings.at(-1)?.shoved).toBeUndefined();
   });
 
-  it("holds two enemies on separate hits and remembers which hits were used", () => {
-    const tool = render(createElement(GaryCombatTool));
+  it("holds two enemies on separate hits and remembers which hits were used", async () => {
+    const tool = await mountTool();
     tap(/^Attack \+9/);
     tap("Use my dice");
     tap("Hit");
@@ -142,7 +173,7 @@ describe("a guided strike", () => {
     expect(saved().swings[1]?.grappled).toBeUndefined();
     tap(/^Redo/);
     tool.unmount();
-    render(createElement(GaryCombatTool));
+    await mountTool();
     expect(button("Add a grapple").hasAttribute("disabled")).toBe(true);
     tap("Release one grapple");
     expect(saved().grappleCount).toBe(1);
@@ -156,8 +187,8 @@ describe("a guided strike", () => {
     expect(saved().swings.map((s) => s.spends)).toEqual([true, false]);
   });
 
-  it("carries both grapples into the next turn and rolls Compression Lock once for both", () => {
-    render(createElement(GaryCombatTool));
+  it("carries both grapples into the next turn and rolls Compression Lock once for both", async () => {
+    await mountTool();
     tap("Add a grapple");
     tap("Add a grapple");
     tap(/^Attack \+9/);
@@ -187,8 +218,8 @@ describe("a guided strike", () => {
     expect(button("Grapple first").hasAttribute("disabled")).toBe(true);
   });
 
-  it("refunds a table Haymaker on a hit only once, including after Undo and Redo", () => {
-    render(createElement(GaryCombatTool));
+  it("refunds a table Haymaker on a hit only once, including after Undo and Redo", async () => {
+    await mountTool();
     tap(/^Attack \+9/);
     tap(/^Use Haymaker/);
     tap("Use my dice");
@@ -204,12 +235,12 @@ describe("a guided strike", () => {
     expect(rollDie).not.toHaveBeenCalled();
   });
 
-  it("keeps the attack cost, one-use buff and roll together through Undo", () => {
+  it("keeps the attack cost, one-use buff and roll together through Undo", async () => {
     localStorage.setItem(
       prefix + "sheet",
       JSON.stringify({ ...DEFAULT_SHEET, buffs: [makeBuff("bardic")] }),
     );
-    render(createElement(GaryCombatTool));
+    await mountTool();
     tap(/^Attack \+9/);
     vi.mocked(rollDie).mockReturnValueOnce(9).mockReturnValueOnce(3);
     tap("Roll to hit");
@@ -222,13 +253,13 @@ describe("a guided strike", () => {
   });
 });
 
-it("ends both holds when Gary is stunned and restores them together on Undo", () => {
+it("ends both holds when Gary is stunned and restores them together on Undo", async () => {
   localStorage.setItem(prefix + "tab", JSON.stringify("conds"));
   localStorage.setItem(
     prefix + "sheet",
     JSON.stringify({ ...DEFAULT_SHEET, grappleCount: 2 }),
   );
-  render(createElement(GaryCombatTool));
+  await mountTool();
   tap("Stunned");
   expect(saved().grappleCount).toBe(0);
   expect(
@@ -241,7 +272,7 @@ it("ends both holds when Gary is stunned and restores them together on Undo", ()
   expect(saved().conditions.stunned).toBe(false);
 });
 
-it("shows both grapple AC values with Shield of Faith and applies cover only against others", () => {
+it("shows both grapple AC values with Shield of Faith and applies cover only against others", async () => {
   localStorage.setItem(
     prefix + "sheet",
     JSON.stringify({
@@ -252,7 +283,7 @@ it("shows both grapple AC values with Shield of Faith and applies cover only aga
     }),
   );
   localStorage.setItem(prefix + "tab", JSON.stringify("roll"));
-  render(createElement(GaryCombatTool));
+  await mountTool();
   expect(saved().grappleCount).toBe(1);
   expect(
     screen.getAllByRole("button", {
@@ -280,7 +311,7 @@ it("shows both grapple AC values with Shield of Faith and applies cover only aga
   expect(button(/^Roll Dexterity save \+4/)).toBeTruthy();
 });
 
-it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidance", () => {
+it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidance", async () => {
   localStorage.setItem(prefix + "tab", JSON.stringify("roll"));
   localStorage.setItem(
     prefix + "sheet",
@@ -290,8 +321,9 @@ it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidanc
       buffs: [makeBuff("advantage", { ability: "int" }), makeBuff("guidance")],
     }),
   );
-  render(createElement(GaryCombatTool));
+  await mountTool();
   fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
+  await screen.findByRole("region", { name: "Skill checks" });
   vi.mocked(rollDie)
     .mockReturnValueOnce(5)
     .mockReturnValueOnce(16)
@@ -305,4 +337,36 @@ it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidanc
     { label: "Sleight of Hand", expression: "1d20 + 1", total: 15 },
     { label: "Nature", expression: "1d20 + 2 + 1d4 (adv)", total: 21 },
   ]);
+});
+
+it("restores the same active strike and sheet through Back and Forward", async () => {
+  const { router } = await mountTool(base + "/play");
+  tap(/^Attack \+9/);
+  tap("Use my dice");
+  tap("Hit");
+  const strike = saved().swings[0];
+  await act(() => router.navigate(base + "/roll/skills"));
+  await screen.findByRole("region", { name: "Skill checks" });
+  expect(screen.queryByRole("button", { name: /^Damage at table/ })).toBeNull();
+  await act(() => router.navigate(-1));
+  expect(button(/^Damage at table/)).toBeTruthy();
+  expect(saved().swings[0]).toEqual(strike);
+  await act(() => router.navigate(1));
+  expect(screen.getByRole("region", { name: "Skill checks" })).toBeTruthy();
+  tap("Undo");
+  expect(saved().swings[0]?.call).toBeUndefined();
+});
+
+it("uses the explicit HP route and clears the amount on Back to damage", async () => {
+  localStorage.setItem(prefix + "tab", JSON.stringify("gear"));
+  const { router } = await mountTool(base + "/hp");
+  const amount = screen.getByLabelText("Damage amount") as HTMLInputElement;
+  fireEvent.change(amount, { target: { value: "7" } });
+  fireEvent.click(screen.getByRole("tab", { name: "Heal" }));
+  const heal = (await screen.findByLabelText("Healing amount")) as HTMLInputElement;
+  expect(router.state.location.pathname).toBe(base + "/hp/heal");
+  expect(heal.value).toBe("0");
+  fireEvent.change(heal, { target: { value: "4" } });
+  await act(() => router.navigate(-1));
+  expect((screen.getByLabelText("Damage amount") as HTMLInputElement).value).toBe("0");
 });

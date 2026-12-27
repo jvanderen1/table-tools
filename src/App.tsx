@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   DatabaseBackup,
@@ -11,7 +11,7 @@ import { BackupDrawer } from "./BackupDrawer";
 import { SettingsDrawer } from "./SettingsDrawer";
 import { UpdatePrompt } from "./UpdatePrompt";
 import { loadStore, saveFailed, subscribeSaves } from "./lib/kv";
-import { getTool, tools } from "./tools/registry";
+import { getTool, preloadTool, tools } from "./tools/registry";
 import { BackLink, Button, Drawer, Stack, Text, ToolCard } from "./ui";
 
 function Home() {
@@ -22,13 +22,14 @@ function Home() {
         <Text tone="secondary">Phone-friendly play aids for the table.</Text>
       </Stack>
       <div className="grid grid-cols-1 gap-3">
-        {tools.map(({ meta }) => (
+        {tools.map((tool) => (
           <ToolCard
-            key={meta.id}
-            to={`/tools/${meta.id}`}
-            title={meta.title}
-            summary={meta.summary}
-            meta={meta.tags.join(" · ")}
+            key={tool.meta.id}
+            to={`/tools/${tool.meta.id}`}
+            onPrepare={() => preloadTool(tool)}
+            title={tool.meta.title}
+            summary={tool.meta.summary}
+            meta={tool.meta.tags.join(" · ")}
           />
         ))}
       </div>
@@ -48,7 +49,9 @@ function ToolPage() {
       <div className="hidden lg:block">
         <BackLink to="/">All tools</BackLink>
       </div>
-      <Component key={meta.id} />
+      <Suspense fallback={null}>
+        <Component key={meta.id} />
+      </Suspense>
     </Stack>
   );
 }
@@ -73,8 +76,10 @@ function SaveBanner({ onBackup }: { onBackup: () => void }) {
 }
 
 export default function App() {
-  const match = useMatch("/tools/:toolId");
-  const meta = getTool(match?.params.toolId ?? "")?.meta;
+  const match = useMatch("/tools/:toolId/*");
+  const tool = getTool(match?.params.toolId ?? "");
+  const meta = tool?.meta;
+  const path = match?.params["*"] ?? "";
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -82,6 +87,12 @@ export default function App() {
   useEffect(() => {
     void loadStore().finally(() => setReady(true));
   }, []);
+  useEffect(() => {
+    if (!tool) return;
+    // The old bare link needs the stored tab. Start its shell while IndexedDB opens.
+    if (!ready && !path) tool.Component.preload();
+    else preloadTool(tool, path);
+  }, [tool, path, ready]);
   if (!ready) return null;
   return (
     <div className="mx-auto max-w-5xl px-3 pb-6 sm:px-4 lg:pt-5">
@@ -189,7 +200,7 @@ export default function App() {
       <UpdatePrompt />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/tools/:toolId" element={<ToolPage />} />
+        <Route path="/tools/:toolId/*" element={<ToolPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>

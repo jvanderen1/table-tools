@@ -40,7 +40,7 @@ import { useGary } from "../rules/stats";
 import { edgeFrame } from "../rules/advantage";
 import { EdgeSwitch } from "./advantage";
 import { FieldLabel, Select } from "./fields";
-import { RollHold } from "./Roll";
+import { RollHold } from "./Dice";
 
 type HpIntent = "hit" | "heal";
 
@@ -297,9 +297,13 @@ function DeathSaves({
 export function DamageAdjuster({
   sheet,
   setSheet,
+  intent,
+  onIntentChange,
 }: {
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
+  intent: HpIntent;
+  onIntentChange: (intent: HpIntent, replace?: boolean) => void;
 }) {
   const gary = useGary();
   const { pendingId } = useRollLog();
@@ -321,7 +325,8 @@ export function DamageAdjuster({
   const preview = modifyDamage(raw, resolved);
   const landing = previewHit(sheet, preview, gary.hpMax, zeroCrit);
   const canTakeDamage = preview > 0 && !diedOf(sheet);
-  const intent: HpIntent = ui.intent === "heal" ? "heal" : "hit";
+  // Back, Forward and bookmarks must never reuse a damage amount for healing.
+  if ((ui.intent ?? "hit") !== intent) setUi({ ...ui, intent, amount: "0" });
 
   function setAmount(next: string) {
     const cleaned = next.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
@@ -407,7 +412,7 @@ export function DamageAdjuster({
       tone = "warning";
     }
 
-    if (after.hp === 0) setUi((u) => ({ ...u, intent: "heal", amount: "0" }));
+    if (after.hp === 0) onIntentChange("heal", true);
     setOutcome({ tone, title, detail: bits.join(" · ") });
   }
 
@@ -451,7 +456,7 @@ export function DamageAdjuster({
 
   function setIntent(next: HpIntent) {
     if (next === intent) return;
-    setUi((u) => ({ ...u, intent: next, amount: "0" }));
+    onIntentChange(next);
     setOutcome(null);
   }
 

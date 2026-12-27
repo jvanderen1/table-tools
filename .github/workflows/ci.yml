@@ -23,7 +23,11 @@ jobs:
         run: bun --bun tsc -b
       - name: Unit tests
         run: bun run test
-      - name: Install browser
-        run: bun --bun playwright install --with-deps chromium
-      - name: End-to-end tests
+      - name: Build for browser tests
+        run: bun --bun vite build
+      - name: Install browsers
+        run: bun --bun playwright install --with-deps chromium webkit
+      - name: End-to-end tests on the production build
+        env:
+          PLAYWRIGHT_PRODUCTION: "1"
         run: bun run test:e2e

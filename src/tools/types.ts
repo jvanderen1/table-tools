@@ -14,5 +14,6 @@ export type ToolMeta = {
 
 export type ToolModule = {
   meta: ToolMeta;
-  Component: ComponentType;
+  Component: ComponentType & { preload: () => void };
+  preloadPage?: (path: string) => void;
 };

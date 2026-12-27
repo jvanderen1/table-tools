@@ -37,11 +37,15 @@ export default defineConfig({
   ],
   base,
   build: {
+    // Resolve chunk IDs in index.html so editing a page won't rehash its importers.
+    chunkImportMap: true,
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules\/(react|react-dom|scheduler)\// },
+            // Shared icons otherwise turn into dozens of tiny page dependencies.
+            { name: "icons", test: /node_modules\/lucide-react\//, minShareCount: 2 },
             // The npm build of DiceBox inlines Three.js and Cannon in one oversized
             // file. The pinned 0.0.12 source lets Vite split the renderer from physics.
             { name: "three", test: /node_modules\/three\// },

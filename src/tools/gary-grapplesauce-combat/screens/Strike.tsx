@@ -12,7 +12,7 @@ import { diceText, useGary } from "../rules/stats";
 import { unarmedDamage } from "../rules/strike";
 import { economyKey, swingMax, type Swing } from "../rules/turn";
 import { EdgeSwitch } from "./advantage";
-import { RollHold } from "./Roll";
+import { RollHold } from "./Dice";
 import { HitFollowup } from "./Outcome";
 import { Explain } from "./Tip";
 

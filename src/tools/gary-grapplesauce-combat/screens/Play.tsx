@@ -11,6 +11,7 @@ import {
   ListOrdered,
   RotateCcw,
   Sparkles,
+  Sword,
   Swords,
   Zap,
   type LucideIcon,
@@ -68,7 +69,7 @@ import {
   type ReactionKind,
 } from "../rules/plan";
 import { MOXIE_MAX, effectsFor, isBloodied, type Sheet } from "../rules/sheet";
-import { useGary } from "../rules/stats";
+import { diceText, useGary } from "../rules/stats";
 import {
   FRESH_TURN,
   economyKey,
@@ -78,7 +79,7 @@ import {
   type Swing,
   type Economy,
 } from "../rules/turn";
-import { CompressionLockRoll, RollHold } from "./Roll";
+import { RollHold } from "./Dice";
 import { Strike } from "./Strike";
 
 type Phase = "timing" | "reaction" | "goal" | "result";
@@ -1273,6 +1274,51 @@ export function Play({
         setCustomPlaybooks={setCustomPlaybooks}
         sheet={sheet}
       />
+    </div>
+  );
+}
+
+/** Roll once for all held creatures. This is not an attack or a critical hit. */
+function CompressionLockRoll({ count }: { count: number }) {
+  const gary = useGary();
+  const { record } = useRollLog();
+  const [result, setResult] = useState<{ id: string; total: number } | null>(null);
+  const die = gary.fisticuffsDie;
+  const bonus = gary.mods.str;
+  const expression = diceText(die, bonus);
+  function roll() {
+    const face = rollDie(die);
+    const total = Math.max(0, face + bonus);
+    const id = record({
+      label: count > 1 ? "Compression Lock · per enemy" : "Compression Lock",
+      expression,
+      breakdown: withModifier(`d${die} (${face})`, bonus),
+      total,
+      faces: dieFaces(die, [face]),
+    });
+    setResult({ id, total });
+  }
+  return (
+    <div className="grid grid-cols-[1fr_4rem] items-center gap-2">
+      <Button
+        icon={Sword}
+        disabled={count === 0}
+        onClick={roll}
+        className="h-12 px-1! text-sm!"
+      >
+        {count ? `Roll ${expression}${count > 1 ? " for both" : ""}` : "Grapple first"}
+      </Button>
+      <span
+        aria-live="polite"
+        className="text-center text-2xl font-bold leading-6 tabular-nums"
+      >
+        <RollHold rollId={result?.id} hold="…">
+          {result?.total ?? "—"}
+          {count > 1 && (
+            <span className="block text-xs font-medium text-muted">each</span>
+          )}
+        </RollHold>
+      </span>
     </div>
   );
 }

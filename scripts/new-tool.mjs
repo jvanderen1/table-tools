@@ -62,17 +62,16 @@ const registryPath = join(root, "src/tools/registry.ts");
 let registry = readFileSync(registryPath, "utf8");
 
 const importMeta = `import { meta as ${componentName}Meta } from "./${id}/meta";\n`;
-const importComp = `import { ${componentName} } from "./${id}/Tool";\n`;
 
 if (!registry.includes(`from "./${id}/meta"`)) {
   registry = registry.replace(
     'import type { ToolModule } from "./types";\n',
-    `import type { ToolModule } from "./types";\n${importMeta}${importComp}`,
+    `import type { ToolModule } from "./types";\n${importMeta}`,
   );
 }
 
-const entry = `  {\n    meta: ${componentName}Meta,\n    Component: ${componentName},\n  },\n`;
-if (!registry.includes(`${componentName}Meta`)) {
+const entry = `  {\n    meta: ${componentName}Meta,\n    Component: lazyPage(() => import("./${id}/Tool").then(m => m.${componentName})),\n  },\n`;
+if (!registry.includes(`meta: ${componentName}Meta,`)) {
   registry = registry.replace(
     "export const tools: ToolModule[] = [\n",
     `export const tools: ToolModule[] = [\n${entry}`,

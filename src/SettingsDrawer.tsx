@@ -8,6 +8,7 @@ import {
   useDicePrefs,
 } from "./lib/dicePrefs";
 import { Drawer, Eyebrow, IconButton, Stack, Text, ToggleButton } from "./ui";
+import { SyncSettings } from "./SyncSettings";
 
 export function SettingsDrawer({
   open,
@@ -18,7 +19,10 @@ export function SettingsDrawer({
 }) {
   return (
     <Drawer open={open} onClose={onClose} title="Settings" icon={SlidersHorizontal}>
-      <DiceSettings />
+      <Stack gap={16}>
+        <SyncSettings />
+        <DiceSettings />
+      </Stack>
     </Drawer>
   );
 }

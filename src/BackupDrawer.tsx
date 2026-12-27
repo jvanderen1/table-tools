@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePresence } from "./ui/usePresence";
+import { pauseForRestore, syncAvailable } from "./lib/sync";
+import { saveFailed, whenStored } from "./lib/kv";
 import {
   ClipboardCopy,
   ClipboardPaste,
@@ -111,7 +113,7 @@ function BackupPanel() {
     }
   }
 
-  function restore(text: string) {
+  async function restore(text: string) {
     try {
       const file = parseBackup(text);
       const count = Object.keys(file.data).length;
@@ -123,7 +125,11 @@ function BackupPanel() {
       ) {
         return;
       }
+      pauseForRestore();
       restoreBackup(file);
+      await whenStored();
+      if (saveFailed())
+        throw new Error("Couldn’t finish saving the backup. Keep the original file.");
       window.location.reload();
     } catch (err) {
       setNotice({
@@ -137,7 +143,7 @@ function BackupPanel() {
   async function restoreFromFile(fileList: FileList | null) {
     const file = fileList?.[0];
     if (!file) return;
-    restore(await file.text());
+    await restore(await file.text());
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -146,8 +152,8 @@ function BackupPanel() {
   return (
     <Stack gap={16}>
       <Text tone="secondary">
-        Everything (HP, Moxie, conditions, settings) lives only in this browser. A backup
-        file lets you recover it on a new phone or after the browser clears data.
+        A backup saves this browser’s copy of your sheets, settings and undo history. Keep
+        a file somewhere safe so you can recover an earlier save.
       </Text>
 
       <div className="flex items-start gap-3 rounded-xl border border-line bg-well/60 px-3.5 py-3">
@@ -232,6 +238,7 @@ function BackupPanel() {
         </div>
         <Text tone="tertiary">
           Restoring replaces what’s on this device, then reloads.
+          {syncAvailable && " Sync pauses until you sign in again."}
         </Text>
         <input
           ref={fileRef}
@@ -257,7 +264,7 @@ function BackupPanel() {
           variant="secondary"
           icon={ClipboardPaste}
           disabled={pasted.trim() === ""}
-          onClick={() => restore(pasted)}
+          onClick={() => void restore(pasted)}
         >
           Restore pasted text
         </Button>

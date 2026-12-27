@@ -16,6 +16,14 @@ Open [Table Tools](https://jvanderen1.github.io/table-tools/) on your phone. [Ga
 
 Each tab has a hash route that works on GitHub Pages. Append `/play`, `/hp`, `/hp/heal`, `/roll`, `/roll/checks`, `/roll/skills`, `/status`, `/rest`, `/gear` or `/bio` to the sheet link. HP opens Damage and Roll opens Saves.
 
+### Sync Gary between devices
+
+You can play without an account. To sync, open **Settings → Sign in with Google** on the device with your latest save. Wait for **Synced**, then sign in with the same Google account on your other device. On a phone, tap the sliders in the top right to find **Settings**.
+
+Gary’s combat sheet, gear, coins, biography, custom moves, playbooks and dice history follow you. Each browser keeps its own tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
+
+Play offline as usual. When you reconnect, edits to different sections merge. If both devices changed the same section, open **Settings** to compare the changes and choose a version for each conflict. Restoring a backup pauses sync until you sign in again.
+
 ### Offline and data safety
 
 - A service worker (`vite-plugin-pwa`, `vite.config.ts`) precaches the app, icons, and fonts, so once opened it loads with no connection. `src/UpdatePrompt.tsx` checks for a new version on launch, whenever the app comes back to the foreground, and every five minutes while it stays open. The timer stops in the background so a long session does not keep the radio awake. If you haven’t tapped anything yet it reloads straight into the new version; otherwise a “New version ready · Reload” banner waits for you, so a reload never lands mid-fight. Saved data survives either way.
@@ -75,6 +83,12 @@ That formats, runs the same lint, format, typecheck, and unit tests as Check, th
 
 The Pages build sets `BASE_PATH` from the repository name (`/table-tools/`). A fork with another name picks that up from the workflow. For a custom domain at the site root, build with `BASE_PATH=/`.
 
+## Configure optional sync
+
+Builds without `VITE_FIREBASE_CONFIG` run locally with sync hidden. To enable sync for your deployment, create a Firebase web app, enable Google sign-in, authorize your site’s hostname and create a Cloud Firestore database. Deploy the owner-only rules with `firebase deploy --only firestore:rules --project <project-id>`. Repeat that command when changing [firestore.rules](./firestore.rules). The Pages workflow only deploys the web app.
+
+Set `VITE_FIREBASE_CONFIG` to the Firebase web app’s public JSON configuration in your build environment. GitHub Actions reads it from the repository variable of the same name. This value ships to browsers. Keep admin credentials and service account keys out of it.
+
 ## Mirror on Cloudflare Pages (backup URL)
 
 Optional second host, deployed from the same `main` pushes as a Worker with static assets (`wrangler.jsonc`). One-time setup in the Cloudflare dashboard:
@@ -83,7 +97,7 @@ Optional second host, deployed from the same `main` pushes as a Worker with stat
 2. Project name `table-tools` (must match `name` in `wrangler.jsonc`).
 3. Build command `BASE_PATH=/ bun run build` (the site lives at the domain root there), deploy command `bun --bun wrangler deploy`, preview command left as the default. The lockfile is `bun.lock`, so the build image should use Bun 1.4.5.
 
-Each browser keeps its own copy, so use **Backup → Save backup file** on one and **Restore from file** on the other to move state.
+The mirror has its own browser storage. Configure the same Firebase project and authorize the mirror’s hostname to share Gary’s save. You can also use **Backup → Save backup file** on one site and **Restore from file** on the other.
 
 ## Stack
 

@@ -1,0 +1,86 @@
+/** @vitest-environment happy-dom */
+import { createElement } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { loadStore, resetStoreForTests, storeGet, storeSet, whenStored } from "../kv";
+import { defaults, prefix, type Revision, type Save } from "./data";
+
+const login = vi.fn();
+const logout = vi.fn();
+const unwatch = vi.fn();
+const commit = vi.fn(async (revision: number, data: Save) => ({
+  saved: true,
+  latest: { revision: revision + 1, data },
+}));
+let account = "first";
+const watch = vi.fn((receive: (snapshot: Revision) => void) => {
+  receive({
+    revision: 1,
+    data: {
+      ...defaults,
+      sheet: JSON.stringify({ ...JSON.parse(defaults.sheet), hp: 21 }),
+    },
+  });
+  return unwatch;
+});
+vi.mock("./firebase", () => ({
+  firebaseClient: () => ({
+    login,
+    logout,
+    observe(notify: (user: { uid: string }) => void) {
+      const uid = account;
+      queueMicrotask(() => notify({ uid }));
+      return () => {};
+    },
+    cloud: () => ({ watch, commit }),
+  }),
+}));
+
+afterEach(async () => {
+  cleanup();
+  vi.unstubAllEnvs();
+  await whenStored();
+  resetStoreForTests();
+});
+
+it("waits for opt-in, lets the player resolve conflicts, and protects the local save across account changes", async () => {
+  vi.stubEnv("VITE_FIREBASE_CONFIG", "{}");
+  resetStoreForTests({
+    readAll: async () => [],
+    put: async () => {},
+    remove: async () => {},
+  });
+  await loadStore();
+  const sheet = JSON.stringify({ ...JSON.parse(defaults.sheet), hp: 62 });
+  storeSet(prefix + "sheet", sheet);
+  const { SyncSettings } = await import("../../SyncSettings");
+  render(createElement(SyncSettings));
+  const google = await screen.findByRole("button", { name: "Sign in with Google" });
+  expect(watch).not.toHaveBeenCalled();
+  login.mockRejectedValueOnce({ code: "auth/popup-closed-by-user" });
+  fireEvent.click(google);
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
+  await screen.findByText("Conflict");
+  expect(screen.getByText("62")).toBeTruthy();
+  expect(screen.getByText("21")).toBeTruthy();
+  expect(commit).not.toHaveBeenCalled();
+  const confirm = screen.getByRole("button", { name: "Sync selected versions" });
+  expect(confirm.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Keep device" }));
+  fireEvent.click(confirm);
+  await screen.findByText("Synced");
+  expect(commit).toHaveBeenCalledWith(1, { ...defaults, sheet });
+  expect(storeGet("table-tools-sync:enabled")).toBe("1");
+  fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
+  await waitFor(() => expect(logout).toHaveBeenCalledOnce());
+  expect(unwatch).toHaveBeenCalledOnce();
+  expect(storeGet(prefix + "sheet")).toBe(sheet);
+  expect(storeGet("table-tools-sync:enabled")).toBeNull();
+  account = "second";
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
+  await screen.findByText(/belongs to another Google account/);
+  expect(watch).toHaveBeenCalledOnce();
+  expect(commit).toHaveBeenCalledOnce();
+  const { disconnect } = await import("./index");
+  await act(async () => disconnect());
+});

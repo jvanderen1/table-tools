@@ -30,6 +30,34 @@ let driver: StoreDriver | null = null;
 let forced: StoreDriver | null = null;
 let failed = false;
 const listeners = new Set<() => void>();
+const changes = new Set<(key: string) => void>();
+const replacements = new Set<(key: string) => void>();
+
+/** Local writes wake the sync queue. Remote replacements also hydrate mounted controls. */
+export function subscribeWrites(listener: (key: string) => void) {
+  changes.add(listener);
+  return () => {
+    changes.delete(listener);
+  };
+}
+
+export function onReplacement(key: string, listener: () => void) {
+  const notify = (changed: string) => {
+    if (key === changed) listener();
+  };
+  replacements.add(notify);
+  return () => {
+    replacements.delete(notify);
+  };
+}
+
+export function replaceSavedValue(key: string, value: string) {
+  if (storeGet(key) === value) return;
+  storeSet(key, value);
+  // Undo entries refer to the previous local value, not the incoming one.
+  if (storeGet(key + "-history") != null) storeRemove(key + "-history");
+  for (const notify of replacements) notify(key);
+}
 const queue: Job[] = [];
 let drainTail: Promise<void> = Promise.resolve();
 let draining = false;
@@ -54,7 +82,9 @@ export function storeGet(key: string): string | null {
 }
 
 export function storeSet(key: string, value: string) {
+  if (loaded && cache.get(key) === value) return;
   cache.set(key, value);
+  for (const notify of changes) notify(key);
   if (!loaded || mode === "local") {
     writeLocal(key, value);
     return;
@@ -64,6 +94,7 @@ export function storeSet(key: string, value: string) {
 
 export function storeRemove(key: string) {
   cache.delete(key);
+  for (const notify of changes) notify(key);
   if (!loaded || mode === "local") {
     try {
       localStorage.removeItem(key);
@@ -154,7 +185,7 @@ function loadLocal() {
   driver = null;
   try {
     for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(PREFIX)) continue;
+      if (!key.startsWith(PREFIX) && !key.startsWith("table-tools-sync:")) continue;
       const value = localStorage.getItem(key);
       if (value != null) adopt(key, value);
     }

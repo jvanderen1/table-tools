@@ -1,0 +1,137 @@
+import { DEFAULT_BIO } from "../../tools/gary-grapplesauce-combat/rules/bio";
+import {
+  DEFAULT_INVENTORY,
+  normalizeInventory,
+} from "../../tools/gary-grapplesauce-combat/rules/inventoryData";
+import {
+  DEFAULT_SHEET,
+  normalizeSheet,
+} from "../../tools/gary-grapplesauce-combat/rules/sheet";
+import {
+  ROLL_LOG_MAX,
+  type RollLogEntry,
+} from "../../tools/gary-grapplesauce-combat/rules/rollLog";
+import { replaceSavedValue, storeGet } from "../kv";
+
+import { sections, type Save, type Section } from "./sections";
+export type { Save, Section } from "./sections";
+export { sections } from "./sections";
+export type Revision = { revision: number; data: Save };
+
+export const prefix = "table-tools:gary-grapplesauce-combat:";
+export const defaults: Save = {
+  sheet: JSON.stringify(normalizeSheet(DEFAULT_SHEET)),
+  inventory: JSON.stringify(normalizeInventory(DEFAULT_INVENTORY)),
+  bio: JSON.stringify(DEFAULT_BIO),
+  "custom-actions": "[]",
+  "custom-playbooks": "[]",
+  "roll-log": "[]",
+};
+
+function validSection(key: Section, text: string) {
+  if (typeof text !== "string") return false;
+  const value = JSON.parse(text);
+  if (!value || typeof value !== "object") return false;
+  switch (key) {
+    case "sheet":
+      return (
+        Number.isFinite(value.hp) &&
+        Number.isFinite(value.moxie) &&
+        Array.isArray(value.buffs) &&
+        Array.isArray(value.swings) &&
+        !!value.conditions &&
+        !!value.turn
+      );
+    case "inventory":
+      return (
+        !!value.coins &&
+        Array.isArray(value.items) &&
+        value.items.every(
+          (item: { name: string; id: string; effects: unknown }) =>
+            typeof item?.name === "string" &&
+            typeof item.id === "string" &&
+            Array.isArray(item.effects),
+        )
+      );
+    case "bio":
+      return (
+        !Array.isArray(value) &&
+        Object.values(value).every((field) => typeof field === "string")
+      );
+    default:
+      return Array.isArray(value) && value.every((item) => typeof item?.id === "string");
+  }
+}
+
+export function readRevision(raw: unknown): Revision {
+  const value = raw as Revision & { schema: number };
+  if (
+    value?.schema !== 1 ||
+    !Number.isSafeInteger(value.revision) ||
+    value.revision < 1 ||
+    !value.data ||
+    Object.keys(value.data).length !== sections.length ||
+    !sections.every((key) => validSection(key, value.data[key]))
+  )
+    throw new Error("Invalid cloud save");
+  return { revision: value.revision, data: value.data };
+}
+
+export function readLocal() {
+  const data = { ...defaults };
+  for (const key of sections) {
+    const raw = storeGet(prefix + key);
+    if (raw === null) continue;
+    if (!validSection(key, raw)) throw new Error("Invalid device save");
+    data[key] = raw;
+  }
+  return data;
+}
+
+export function applyLocal(previous: Save, next: Save) {
+  for (const key of sections) {
+    if (previous[key] !== next[key]) replaceSavedValue(prefix + key, next[key]);
+  }
+}
+
+export function equal(a: Save, b: Save) {
+  return sections.every((key) => a[key] === b[key]);
+}
+
+// Independent rolls can be interleaved. Don't undo a deliberate clear on either device.
+function combineRolls(base: string, device: string, cloud: string) {
+  const before: RollLogEntry[] = JSON.parse(base);
+  const left: RollLogEntry[] = JSON.parse(device);
+  const right: RollLogEntry[] = JSON.parse(cloud);
+  if (!left.length || !right.length) return null;
+  for (const log of [left, right]) {
+    if (
+      log.length < ROLL_LOG_MAX &&
+      before.some((roll) => !log.some((entry) => entry.id === roll.id))
+    )
+      return null;
+  }
+  const byId = new Map([...left, ...right].map((roll) => [roll.id, roll]));
+  return JSON.stringify(
+    [...byId.values()]
+      .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
+      .slice(0, ROLL_LOG_MAX),
+  );
+}
+
+/** One combat action can change several fields. Never split the sheet mid-action. */
+export function reconcile(base: Save, local: Save, cloud: Save) {
+  const merged = { ...local };
+  const conflicts: Section[] = [];
+  for (const key of sections) {
+    if (local[key] === cloud[key] || cloud[key] === base[key]) continue;
+    if (local[key] === base[key]) {
+      merged[key] = cloud[key];
+      continue;
+    }
+    const rolls = key === "roll-log" && combineRolls(base[key], local[key], cloud[key]);
+    if (rolls) merged[key] = rolls;
+    else conflicts.push(key);
+  }
+  return { merged, conflicts };
+}

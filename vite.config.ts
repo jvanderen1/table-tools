@@ -20,12 +20,20 @@ export default defineConfig({
       injectRegister: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,jpg,webmanifest}", "**/*latin*.woff2"],
+        // Local play doesn't download Firebase. Cache the SDK after first use.
+        globIgnores: ["**/firebase-*.js"],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
         // Prompt mode waits for SKIP_WAITING. Claiming clients lets the
         // waiting worker take this page so Reload can refresh into it.
         clientsClaim: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && /\/assets\/firebase-[^/]+\.js$/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "firebase-sdk", expiration: { maxEntries: 10 } },
+          },
           {
             urlPattern: ({ url }) => url.pathname.endsWith(".woff2"),
             handler: "CacheFirst",
@@ -45,6 +53,8 @@ export default defineConfig({
           groups: [
             { name: "react", test: /node_modules\/(react|react-dom|scheduler)\// },
             { name: "srdItems", test: /\/srdItems\.json$/ },
+            { name: "firebase-auth", test: /node_modules\/@firebase\/auth\// },
+            { name: "firebase-firestore", test: /node_modules\/@firebase\/firestore\// },
             // Shared icons otherwise turn into dozens of tiny page dependencies.
             { name: "icons", test: /node_modules\/lucide-react\//, minShareCount: 2 },
             // The npm build of DiceBox inlines Three.js and Cannon in one oversized

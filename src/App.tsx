@@ -10,6 +10,8 @@ import {
 import { Link, Navigate, Route, Routes, useParams, useMatch } from "react-router-dom";
 import { BackupDrawer } from "./BackupDrawer";
 import { SettingsDrawer } from "./SettingsDrawer";
+import { SyncIndicator } from "./SyncSettings";
+import { resumeSync } from "./lib/sync";
 import { UpdatePrompt } from "./UpdatePrompt";
 import { loadStore, saveFailed, subscribeSaves } from "./lib/kv";
 import { getTool, preloadTool, tools } from "./tools/registry";
@@ -94,6 +96,9 @@ export default function App() {
     void loadStore().finally(() => setReady(true));
   }, []);
   useEffect(() => {
+    if (ready) resumeSync();
+  }, [ready]);
+  useEffect(() => {
     if (!tool) return;
     // The old bare link needs the stored tab. Start its shell while IndexedDB opens.
     if (!ready && !path) tool.Component.preload();
@@ -144,10 +149,11 @@ export default function App() {
           type="button"
           aria-haspopup="dialog"
           aria-label="Settings and backup"
-          className="grid size-11 place-items-center rounded-lg text-ink hover:bg-raised"
+          className="relative grid size-11 place-items-center rounded-lg text-ink hover:bg-raised"
           onClick={() => setMenuOpen(true)}
         >
           <SlidersHorizontal className="size-5" aria-hidden />
+          <SyncIndicator compact />
         </button>
       </header>
       <Drawer open={menuOpen} title="Table Tools" onClose={() => setMenuOpen(false)}>
@@ -159,7 +165,7 @@ export default function App() {
               setSettingsOpen(true);
             }}
           >
-            Settings
+            Settings <SyncIndicator />
           </Button>
           <Button
             icon={DatabaseBackup}
@@ -183,6 +189,7 @@ export default function App() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
+          <SyncIndicator />
           <Button
             size="sm"
             variant="secondary"

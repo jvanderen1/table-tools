@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useReducer } from "react";
-import { storeGet, storeSet } from "./kv";
+import { useCallback, useLayoutEffect, useMemo, useReducer } from "react";
+import { onReplacement, storeGet, storeSet } from "./kv";
 
 /** One step in the timeline. `state` is what undo (past) or redo (future) restores. */
 export type HistoryEntry<T> = {
@@ -20,6 +20,7 @@ type Store<T> = {
 };
 
 type Action<T> =
+  | { type: "replace"; value: T }
   | { type: "set"; next: T | ((prev: T) => T); at: number; id: string }
   | { type: "undo"; steps: number }
   | { type: "redo"; steps: number }
@@ -75,6 +76,8 @@ export function useUndoableState<T>(
 
   const reducer = useCallback(
     (s: Store<T>, a: Action<T>): Store<T> => {
+      if (a.type === "replace")
+        return { value: normalize(a.value), past: [], future: [] };
       if (a.type === "set") {
         const next = normalize(
           typeof a.next === "function" ? (a.next as (prev: T) => T)(s.value) : a.next,
@@ -143,8 +146,15 @@ export function useUndoableState<T>(
     };
   });
 
-  useEffect(() => write(valueKey, store.value), [valueKey, store.value]);
-  useEffect(
+  useLayoutEffect(
+    () =>
+      onReplacement(valueKey, () => {
+        dispatch({ type: "replace", value: read(valueKey, defaultValue) });
+      }),
+    [valueKey, defaultValue],
+  );
+  useLayoutEffect(() => write(valueKey, store.value), [valueKey, store.value]);
+  useLayoutEffect(
     () => write(historyKey, { past: store.past, future: store.future }),
     [historyKey, store.past, store.future],
   );

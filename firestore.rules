@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      function validSave() {
+        let save = request.resource.data;
+        let data = save.data;
+        return save.keys().hasOnly(['schema', 'revision', 'updatedAt', 'data'])
+          && save.schema == 1 && save.revision is int
+          && save.updatedAt == request.time
+          && data is map
+          && data.keys().hasOnly(['sheet', 'inventory', 'bio', 'custom-actions', 'custom-playbooks', 'roll-log'])
+          && data.sheet is string && data.inventory is string && data.bio is string
+          && data['custom-actions'] is string && data['custom-playbooks'] is string
+          && data['roll-log'] is string;
+      }
+
+      allow get: if owner();
+      allow create: if owner() && validSave() && request.resource.data.revision == 1;
+      allow update: if owner() && validSave() && request.resource.data.revision == resource.data.revision + 1;
+    }
+  }
+}

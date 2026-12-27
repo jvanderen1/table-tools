@@ -95,6 +95,31 @@ test.describe("production routes", () => {
   test.describe("page loading", () => {
     // Observe module requests separately from the worker's full offline download.
     test.use({ serviceWorkers: "block" });
+    test("loads Google sync on demand and keeps local play signed out", async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!process.env.VITE_FIREBASE_CONFIG, "Requires a Firebase-enabled build");
+      const requested = new Set<string>();
+      page.on("request", (request) => {
+        const match = new URL(request.url()).pathname.match(
+          /\/assets\/firebase-(auth|firestore)-[^/]+\.js$/,
+        );
+        if (match) requested.add(match[1]!);
+      });
+      await page.goto(gary + "/play");
+      await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+      expect([...requested]).toEqual([]);
+      if (isMobile)
+        await page.getByRole("button", { name: "Settings and backup" }).click();
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: "Sign in with Google" }),
+      ).toBeEnabled();
+      expect([...requested].sort()).toEqual(["auth", "firestore"]);
+      await expect(page.getByRole("button", { name: /Sign out/ })).toHaveCount(0);
+    });
+
     test("keeps the current strike visible until a cold page is ready", async ({
       page,
       isMobile,

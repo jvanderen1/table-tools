@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePresence } from "./ui/usePresence";
 import {
   ArrowLeft,
   DatabaseBackup,
@@ -16,7 +17,7 @@ import { BackLink, Button, Drawer, Stack, Text, ToolCard } from "./ui";
 
 function Home() {
   return (
-    <Stack gap={20}>
+    <Stack gap={20} className="animate-fade-in">
       <Stack gap={6}>
         <h1 className="text-3xl font-semibold text-gold-soft">Table Tools</h1>
         <Text tone="secondary">Phone-friendly play aids for the table.</Text>
@@ -58,11 +59,16 @@ function ToolPage() {
 
 function SaveBanner({ onBackup }: { onBackup: () => void }) {
   const failed = useSyncExternalStore(subscribeSaves, saveFailed, () => false);
-  if (!failed) return null;
+  const ref = useRef<HTMLDivElement>(null);
+  const present = usePresence(failed, ref);
+  if (!present) return null;
   return (
     <div
+      ref={ref}
+      inert={!failed}
+      data-closing={!failed || undefined}
       role="alert"
-      className="fixed inset-x-3 top-3 z-[70] flex animate-pop-in items-center gap-3 rounded-xl border border-crimson/60 bg-surface px-3.5 py-2.5 shadow-[0_16px_36px_-10px_rgba(0,0,0,0.9)] sm:left-auto sm:w-[28rem]"
+      className="floating-notice fixed inset-x-3 top-3 z-[70] flex items-center gap-3 rounded-xl border border-crimson/60 bg-surface px-3.5 py-2.5 shadow-[0_16px_36px_-10px_rgba(0,0,0,0.9)] sm:left-auto sm:w-[28rem]"
     >
       <TriangleAlert className="size-4 shrink-0 text-crimson-soft" aria-hidden />
       <p className="m-0 min-w-0 flex-1 text-sm leading-5 text-ink">
@@ -110,7 +116,7 @@ export default function App() {
           )}
         </Link>
         {meta ? (
-          <div className="flex min-w-0 items-center justify-center gap-2.5">
+          <div className="flex min-w-0 animate-fade-in items-center justify-center gap-2.5">
             {meta.portrait && (
               <img
                 src={meta.portrait}

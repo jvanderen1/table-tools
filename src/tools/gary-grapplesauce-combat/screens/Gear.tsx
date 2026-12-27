@@ -49,6 +49,7 @@ import {
   Card,
   CardBody,
   CardHeader,
+  Drawer,
   Pill,
   Stack,
   Text,
@@ -306,7 +307,7 @@ export function InventoryPanel({
   }
 
   return (
-    <Stack gap={14}>
+    <Stack gap={14} className="animate-fade-in">
       <GearStats />
       <Card>
         <CardHeader
@@ -366,13 +367,18 @@ export function InventoryPanel({
             >
               Browse official items
             </Button>
-            {browsing && (
+            <Drawer
+              open={browsing}
+              title="Item catalog"
+              icon={BookOpen}
+              onClose={() => setBrowsing(false)}
+            >
               <ItemCatalog
                 items={items}
                 onAdd={addOfficial}
                 onClose={() => setBrowsing(false)}
               />
-            )}
+            </Drawer>
             <form className="flex gap-2" onSubmit={addItem}>
               <input
                 className={FIELD}
@@ -595,7 +601,7 @@ function ItemEditor({
   }
 
   return (
-    <li className="flex shrink-0 flex-col gap-2 rounded-lg border border-gold/50 bg-surface p-2.5">
+    <li className="flex shrink-0 animate-fade-in flex-col gap-2 rounded-lg border border-gold/50 bg-surface p-2.5">
       <label className="flex flex-col gap-1">
         <span className={LABEL}>Name</span>
         <input

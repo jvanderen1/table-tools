@@ -385,17 +385,19 @@ export function RollPanel({
           </div>
         </div>
       )}
-      {group === "skills" ? (
-        <div
-          role="region"
-          aria-label="Skill checks"
-          className="h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-24rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-20rem),52rem)]"
-        >
-          <RollButtons specs={skills} onRoll={rollD20} />
-        </div>
-      ) : (
-        <RollButtons specs={group === "saves" ? saves : checks} onRoll={rollD20} />
-      )}
+      <div key={group} className="animate-fade-in">
+        {group === "skills" ? (
+          <div
+            role="region"
+            aria-label="Skill checks"
+            className="h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-24rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-20rem),52rem)]"
+          >
+            <RollButtons specs={skills} onRoll={rollD20} />
+          </div>
+        ) : (
+          <RollButtons specs={group === "saves" ? saves : checks} onRoll={rollD20} />
+        )}
+      </div>
     </Stack>
   );
 }

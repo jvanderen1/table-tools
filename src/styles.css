@@ -19,22 +19,14 @@
   --font-display: "Cinzel Variable", "Iowan Old Style", Georgia, serif;
   --font-sans: "Inter Variable", "SF Pro Text", system-ui, sans-serif;
 
-  --animate-drawer-in: drawer-in 180ms ease-out;
-  --animate-fade-in: fade-in 150ms ease-out;
-  --animate-pop-in: pop-in 140ms ease-out;
-
-  @keyframes drawer-in {
-    from {
-      transform: translateX(100%);
-    }
-    to {
-      transform: translateX(0);
-    }
-  }
+  --default-transition-duration: 130ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.75, 0.3, 1);
+  --animate-fade-in: fade-in 155ms var(--ease-arrive);
+  --animate-pop-in: pop-in 165ms var(--ease-arrive);
 
   @keyframes fade-in {
     from {
-      opacity: 0;
+      opacity: 0.55;
     }
     to {
       opacity: 1;
@@ -44,17 +36,19 @@
   @keyframes pop-in {
     from {
       opacity: 0;
-      transform: translateY(6px) scale(0.98);
+      transform: scale(0.975);
     }
     to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: scale(1);
     }
   }
 }
 
 @layer base {
   :root {
+    --ease-arrive: cubic-bezier(0.2, 0.85, 0.25, 1);
+    --ease-leave: cubic-bezier(0.4, 0, 0.75, 0.4);
     color-scheme: dark;
     scrollbar-color: var(--color-line) transparent;
   }
@@ -92,6 +86,17 @@
     @apply text-gold-soft underline-offset-2 hover:underline;
   }
 
+  /* Only interpolate paint. Hover, focus and pressed controls keep their hit boxes. */
+  :where(a, button, input, select, textarea, summary, label:has(input)) {
+    transition: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: var(--default-transition-duration);
+    transition-timing-function: var(--default-transition-timing-function);
+  }
+
+  summary > svg {
+    transition: rotate 170ms var(--ease-arrive);
+  }
+
   ::selection {
     @apply bg-gold/30;
   }
@@ -114,7 +119,91 @@
   }
 }
 
+.drawer::backdrop {
+  background: color-mix(in oklab, var(--color-void) 70%, transparent);
+  backdrop-filter: blur(2px);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  /* The sheet moves inside a clipped viewport. Only its body can scroll. */
+  .drawer::backdrop {
+    transition: opacity 215ms var(--ease-arrive);
+  }
+  .drawer-sheet {
+    transform: translateX(0);
+    transition:
+      transform 265ms var(--ease-arrive),
+      opacity 145ms ease-out;
+  }
+  .drawer[data-closing]::backdrop {
+    opacity: 0;
+    transition-duration: 160ms;
+  }
+  .drawer[data-closing] .drawer-sheet {
+    transform: translateX(100%);
+    opacity: 0;
+    transition:
+      transform 175ms var(--ease-leave),
+      opacity 175ms ease-in;
+  }
+
+  .dice-tray {
+    transform-origin: bottom right;
+  }
+  .dice-tray,
+  .floating-notice {
+    transition:
+      transform 190ms var(--ease-arrive),
+      opacity 150ms ease-out;
+  }
+  .dice-tray[data-closing],
+  .floating-notice[data-closing] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    transition-duration: 125ms;
+    transition-timing-function: ease-in;
+  }
+
+  @starting-style {
+    .drawer[open]::backdrop {
+      opacity: 0;
+    }
+    .drawer[open] .drawer-sheet {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+    .dice-tray,
+    .floating-notice {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+
+  /* Native disclosures keep keyboard handling and instant fallback in older browsers. */
+  details::details-content {
+    opacity: 0;
+    transition:
+      opacity 145ms ease-out,
+      content-visibility 145ms allow-discrete;
+  }
+  details[open]::details-content {
+    opacity: 1;
+  }
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      transition:
+        block-size 200ms var(--ease-arrive),
+        opacity 145ms ease-out,
+        content-visibility 200ms allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+    }
+  }
+
   .strike-stamp {
     animation: stamp 160ms cubic-bezier(0.2, 0.8, 0.25, 1);
   }
@@ -137,7 +226,8 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop {
     animation: none;
     transition: none;
     scroll-behavior: auto;
@@ -147,8 +237,13 @@
 :root {
   --toolbar-height: calc(3.75rem + env(safe-area-inset-bottom));
 }
-body:has(dialog[open]) {
-  overflow: hidden;
+/* Reserve space on the actual page scroller, never twice on desktop. */
+:root:not(:has([data-combat-toolbar])),
+body:has([data-combat-toolbar]) #root,
+.drawer-body,
+.dice-tray,
+:where(ul, ol, [role="region"]).overflow-y-auto {
+  scrollbar-gutter: stable;
 }
 body:has([data-combat-toolbar]) #root {
   min-height: 0;
@@ -156,6 +251,8 @@ body:has([data-combat-toolbar]) #root {
   overflow-y: auto;
   scroll-padding-top: 4rem;
 }
+:root:has(dialog[open]),
+body:has(dialog[open]),
 body:has(dialog[open]) #root {
   overflow: hidden;
 }

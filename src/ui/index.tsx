@@ -8,6 +8,7 @@ import {
 import { createPortal } from "react-dom";
 import { ChevronDown, X, type LucideIcon } from "lucide-react";
 import { cx } from "../lib/cx";
+import { usePresence } from "./usePresence";
 
 export function Stack({
   children,
@@ -325,32 +326,50 @@ export function Drawer({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const present = usePresence(open, sheet);
   useLayoutEffect(() => {
     const dialog = ref.current;
-    if (!open || !dialog) return;
+    if (!present || !dialog) return;
+    const trigger = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
-  }, [open]);
+    return () => {
+      dialog.close();
+      // React may have removed the portal before the browser can restore focus.
+      if (
+        document.activeElement === document.body &&
+        trigger instanceof HTMLElement &&
+        trigger.isConnected
+      ) {
+        trigger.focus({ preventScroll: true });
+      }
+    };
+  }, [present]);
 
-  if (!open) return null;
+  if (!present) return null;
 
   return createPortal(
     <dialog
       ref={ref}
       aria-label={title}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-ink backdrop:bg-void/70 backdrop:backdrop-blur-[2px]"
+      data-closing={!open || undefined}
+      className="drawer fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip overscroll-contain bg-transparent p-0 text-ink"
       onCancel={(event) => {
         event.stopPropagation();
         event.preventDefault();
-        onClose();
+        if (open) onClose();
       }}
       onClick={(event) => {
         event.stopPropagation();
-        if (event.target === event.currentTarget) onClose();
+        if (open && event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="ml-auto flex h-full w-full max-w-md animate-drawer-in flex-col bg-surface shadow-2xl">
-        <header className="flex items-center gap-2 border-b border-line px-4 py-2">
+      <div
+        ref={sheet}
+        inert={!open}
+        className="drawer-sheet relative ml-auto flex h-full w-full max-w-md flex-col bg-surface shadow-2xl"
+      >
+        <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-2">
           {Icon ? <Icon className="size-5 shrink-0 text-gold-soft" aria-hidden /> : null}
           <h2 className="flex-1 font-sans text-lg leading-snug font-semibold">{title}</h2>
           <button
@@ -362,7 +381,7 @@ export function Drawer({
             <X className="size-5" aria-hidden />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="drawer-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {children}
         </div>
       </div>

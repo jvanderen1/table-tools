@@ -82,7 +82,7 @@ export function Segmented<T extends string>({
       role="tablist"
       aria-label={label}
       className={cx(
-        "grid gap-1",
+        "relative isolate grid gap-1",
         icons ? "border-b border-line" : "rounded-xl bg-well p-1",
         columns === 2 && "grid-cols-2",
         columns === 3 && "grid-cols-3",
@@ -91,6 +91,17 @@ export function Segmented<T extends string>({
         columns === 7 && "grid-cols-7",
       )}
     >
+      {/* One track moves between the grid cells while the tap targets stay put. */}
+      <span
+        aria-hidden
+        className={cx(
+          "pointer-events-none absolute col-start-1 col-end-2 row-start-1 row-end-2 -z-10 transition-transform duration-200",
+          icons ? "inset-x-0 bottom-0 h-0.5 bg-gold" : "inset-0 rounded-lg bg-raised",
+        )}
+        style={{
+          transform: `translateX(calc(${options.findIndex((option) => option.id === value)} * (100% + 0.25rem)))`,
+        }}
+      />
       {options.map((option) => {
         const selected = option.id === value;
         const Icon = option.icon;
@@ -108,8 +119,8 @@ export function Segmented<T extends string>({
                 : "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm",
               selected
                 ? icons
-                  ? "text-gold-soft shadow-[inset_0_-2px_var(--color-gold)]"
-                  : "bg-raised text-ink"
+                  ? "text-gold-soft"
+                  : "text-ink"
                 : "text-muted hover:bg-surface/60 hover:text-ink",
             )}
             onClick={() => onChange(option.id)}

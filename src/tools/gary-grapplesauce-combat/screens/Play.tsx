@@ -671,7 +671,7 @@ export function Play({
           </div>
         )}
         {!effects.dead && phase === "timing" && (
-          <Stack gap={6}>
+          <Stack gap={6} className="animate-fade-in">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-gold-soft">
               What’s happening?
             </h2>
@@ -761,7 +761,7 @@ export function Play({
         </Drawer>
 
         {!effects.dead && phase === "reaction" && (
-          <Card>
+          <Card className="animate-fade-in">
             <CardHeader icon={Zap}>Reaction</CardHeader>
             <CardBody>
               <Stack gap={12}>
@@ -838,7 +838,7 @@ export function Play({
         )}
 
         {!effects.dead && phase === "goal" && (
-          <Card>
+          <Card className="animate-fade-in">
             <CardHeader icon={Target}>What are you trying to do?</CardHeader>
             <CardBody>
               <Stack gap={14}>
@@ -1024,7 +1024,7 @@ export function Play({
           plan &&
           supportingPlan &&
           (!strike || !!otherChoices?.length) && (
-            <Card>
+            <Card className="animate-fade-in">
               <CardHeader icon={ScrollText}>{plan.title}</CardHeader>
               <CardBody>
                 <Stack gap={14}>

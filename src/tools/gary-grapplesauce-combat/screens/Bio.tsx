@@ -197,7 +197,7 @@ export function PersonaPanel({ status }: { status: string }) {
     DEFAULT_BIO,
   );
   return (
-    <Stack gap={14}>
+    <Stack gap={14} className="animate-fade-in">
       <details
         open={Boolean(loadAiSettings())}
         className="group rounded-xl bg-surface/80"

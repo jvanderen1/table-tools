@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { usePresence } from "./ui/usePresence";
 import {
   ClipboardCopy,
   ClipboardPaste,
@@ -39,6 +39,8 @@ function BackupPanel() {
   const [lastBackup, setLastBackup] = useState(lastBackupAt);
   const [pasted, setPasted] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const message = usePresence(notice, noticeRef);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -195,32 +197,32 @@ function BackupPanel() {
         </div>
       </Stack>
 
-      {notice
-        ? createPortal(
-            <div
-              className="fixed inset-x-3 bottom-3 z-[60] animate-pop-in sm:left-auto sm:w-[24rem]"
-              role="status"
-            >
-              <Callout
-                tone={notice.tone}
-                title={notice.title}
-                icon={notice.tone === "warning" ? TriangleAlert : ClipboardCopy}
-                className="bg-surface pr-10 shadow-2xl"
-              >
-                {notice.detail}
-              </Callout>
-              <button
-                type="button"
-                aria-label="Dismiss"
-                className="absolute top-2 right-2 grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:text-ink"
-                onClick={() => setNotice(null)}
-              >
-                <X className="size-4" aria-hidden />
-              </button>
-            </div>,
-            document.body,
-          )
-        : null}
+      {message && (
+        <div
+          ref={noticeRef}
+          inert={!notice}
+          data-closing={!notice || undefined}
+          className="floating-notice absolute inset-x-3 bottom-3 z-10"
+          role="status"
+        >
+          <Callout
+            tone={message.tone}
+            title={message.title}
+            icon={message.tone === "warning" ? TriangleAlert : ClipboardCopy}
+            className="bg-surface pr-10 shadow-2xl"
+          >
+            {message.detail}
+          </Callout>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            className="absolute top-2 right-2 grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:text-ink"
+            onClick={() => setNotice(null)}
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
 
       <Divider />
 

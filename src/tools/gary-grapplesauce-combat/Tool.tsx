@@ -578,7 +578,7 @@ export function GaryCombatTool() {
               ) : null}
 
               {tab === "status" ? (
-                <Stack gap={12}>
+                <Stack gap={12} className="animate-fade-in">
                   <div className="flex flex-col gap-2 lg:hidden">
                     {statusControls}
                     {initiative}
@@ -601,7 +601,7 @@ export function GaryCombatTool() {
               ) : null}
 
               {tab === "rest" ? (
-                <Card>
+                <Card className="animate-fade-in">
                   <CardHeader icon={Tent}>Rests & limited uses</CardHeader>
                   <CardBody>
                     <RestPanel

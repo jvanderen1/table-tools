@@ -4,6 +4,7 @@ import { History, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 
 import { clockTime, timeAgo, useNow } from "../lib/time";
 import { Button, Drawer, Stack, Text } from "./index";
+import { usePresence } from "./usePresence";
 
 type Step = { id: string; at: number; label: string };
 
@@ -47,6 +48,8 @@ export function UndoBar({
 }) {
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const toastRef = useRef<HTMLDivElement>(null);
+  const message = usePresence(toast, toastRef);
   const timer = useRef<number | undefined>(undefined);
 
   const past: TaggedStep[] = tracks
@@ -149,13 +152,15 @@ export function UndoBar({
           data-combat-toolbar
           className="fixed inset-x-0 bottom-0 z-30 h-[var(--toolbar-height)] border-t border-line bg-well px-2 pt-1.5"
         >
-          {toast ? (
+          {message ? (
             <div
-              key={toast.id}
+              key={message.id}
+              ref={toastRef}
+              data-closing={!toast || undefined}
               role="status"
-              className="pointer-events-none absolute bottom-full left-1/2 mb-2 w-max max-w-[90vw] -translate-x-1/2 animate-pop-in rounded-lg border border-gold/40 bg-surface px-3 py-2 text-[0.8rem] text-gold-soft shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)]"
+              className="floating-notice pointer-events-none absolute bottom-full left-1/2 mb-2 w-max max-w-[90vw] -translate-x-1/2 rounded-lg border border-gold/40 bg-surface px-3 py-2 text-[0.8rem] text-gold-soft shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)]"
             >
-              {toast.text}
+              {message.text}
             </div>
           ) : null}
           <div

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { BookOpen, ChevronRight, ExternalLink, Plus, Search } from "lucide-react";
-import { Button, Drawer, Segmented, fieldClass } from "../../../ui";
+import { ChevronRight, ExternalLink, Plus, Search } from "lucide-react";
+import { Button, Segmented, fieldClass } from "../../../ui";
 import {
   carriedEntry,
   itemSummary,
@@ -107,133 +107,130 @@ export function ItemCatalog({
     if (list.current) list.current.scrollTop = 0;
   }
   return (
-    <Drawer open onClose={onClose} title="Item catalog" icon={BookOpen}>
-      <div className="flex h-full min-h-96 flex-col">
-        <label className="relative mb-2 block">
-          <Search
-            className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted"
-            aria-hidden
-          />
-          <input
-            className={fieldClass + " pl-9"}
-            type="search"
-            aria-label="Search items"
-            placeholder="Search by name, type, or bonus"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              resetResults();
-            }}
-          />
-        </label>
-        <Segmented
-          label="Item type"
-          columns={4}
-          options={FILTERS}
-          value={filter}
-          onChange={(id) => {
-            setFilter(id);
+    <div className="flex h-full min-h-96 flex-col">
+      <label className="relative mb-2 block">
+        <Search
+          className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted"
+          aria-hidden
+        />
+        <input
+          className={fieldClass + " pl-9"}
+          type="search"
+          aria-label="Search items"
+          placeholder="Search by name, type, or bonus"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
             resetResults();
           }}
         />
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className="shrink-0 text-xs font-semibold tabular-nums text-muted"
-            aria-live="polite"
-          >
-            {results.length} {results.length === 1 ? "item" : "items"}
-          </span>
-          <Attribution />
-        </div>
-        <ul
-          ref={list}
-          aria-label="Catalog results"
-          className="m-0 min-h-32 flex-1 list-none divide-y divide-line overflow-y-auto overscroll-contain border-y border-line p-0"
+      </label>
+      <Segmented
+        label="Item type"
+        columns={4}
+        options={FILTERS}
+        value={filter}
+        onChange={(id) => {
+          setFilter(id);
+          resetResults();
+        }}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="shrink-0 text-xs font-semibold tabular-nums text-muted"
+          aria-live="polite"
         >
-          {results.length === 0 && (
-            <li className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted">
-              No matches. You can add custom items in Gear.
-              <Button
-                size="sm"
+          {results.length} {results.length === 1 ? "item" : "items"}
+        </span>
+        <Attribution />
+      </div>
+      <ul
+        key={filter}
+        ref={list}
+        aria-label="Catalog results"
+        className="m-0 min-h-32 flex-1 animate-fade-in list-none divide-y divide-line overflow-y-auto overscroll-contain border-y border-line p-0"
+      >
+        {results.length === 0 && (
+          <li className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted">
+            No matches. You can add custom items in Gear.
+            <Button
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setFilter("all");
+                resetResults();
+              }}
+            >
+              Clear filters
+            </Button>
+          </li>
+        )}
+        {results.slice(0, limit).map((entry) => {
+          const owned = carried.get(entry.name);
+          const qty = owned?.qty ?? 0;
+          const effects = magicItem(entry.name)?.effects.map(effectLabel).join(" · ");
+          return (
+            <li key={entry.name} className="flex items-start gap-2 py-2">
+              <details className="group min-w-0 flex-1">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-1.5 rounded-lg hover:bg-raised/60 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted group-open:rotate-90"
+                    aria-hidden
+                  />
+                  <span className="flex flex-col text-sm">
+                    <span className="font-semibold text-ink">{entry.name}</span>
+                    <span className="text-xs text-muted">{itemSummary(entry)}</span>
+                    {effects && (
+                      <span className="text-xs font-medium text-verdant">
+                        Auto · {effects}
+                      </span>
+                    )}
+                    {entry.attunement && (
+                      <span className="text-xs text-gold-soft">Requires attunement</span>
+                    )}
+                  </span>
+                </summary>
+                <div className="pl-[1.375rem] text-xs text-muted">
+                  {!effects && <p>Track manually. No automatic stat changes.</p>}
+                  {owned && owned.name !== entry.name && <p>Carried as {owned.name}</p>}
+                  <ItemReference entry={entry} />
+                </div>
+              </details>
+              <button
+                type="button"
+                aria-label={`Add ${entry.name}`}
+                title={owned ? `${owned.name} · ${qty} carried` : undefined}
+                disabled={qty >= QTY_MAX}
+                className="mt-1 flex min-h-12 w-14 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-line bg-well text-gold-soft hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
-                  setQuery("");
-                  setFilter("all");
-                  resetResults();
+                  onAdd(entry);
+                  setNotice(`Added ${owned?.name || entry.name} · ×${qty + 1}`);
                 }}
               >
-                Clear filters
-              </Button>
+                <Plus className="size-4" aria-hidden />
+                <span className="text-xs font-medium tabular-nums">
+                  {qty ? `×${qty}` : "Add"}
+                </span>
+              </button>
             </li>
-          )}
-          {results.slice(0, limit).map((entry) => {
-            const owned = carried.get(entry.name);
-            const qty = owned?.qty ?? 0;
-            const effects = magicItem(entry.name)?.effects.map(effectLabel).join(" · ");
-            return (
-              <li key={entry.name} className="flex items-start gap-2 py-2">
-                <details className="group min-w-0 flex-1">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center gap-1.5 rounded-lg hover:bg-raised/60 [&::-webkit-details-marker]:hidden">
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted group-open:rotate-90"
-                      aria-hidden
-                    />
-                    <span className="flex flex-col text-sm">
-                      <span className="font-semibold text-ink">{entry.name}</span>
-                      <span className="text-xs text-muted">{itemSummary(entry)}</span>
-                      {effects && (
-                        <span className="text-xs font-medium text-verdant">
-                          Auto · {effects}
-                        </span>
-                      )}
-                      {entry.attunement && (
-                        <span className="text-xs text-gold-soft">
-                          Requires attunement
-                        </span>
-                      )}
-                    </span>
-                  </summary>
-                  <div className="pl-[1.375rem] text-xs text-muted">
-                    {!effects && <p>Track manually. No automatic stat changes.</p>}
-                    {owned && owned.name !== entry.name && <p>Carried as {owned.name}</p>}
-                    <ItemReference entry={entry} />
-                  </div>
-                </details>
-                <button
-                  type="button"
-                  aria-label={`Add ${entry.name}`}
-                  title={owned ? `${owned.name} · ${qty} carried` : undefined}
-                  disabled={qty >= QTY_MAX}
-                  className="mt-1 flex min-h-12 w-14 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-line bg-well text-gold-soft hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => {
-                    onAdd(entry);
-                    setNotice(`Added ${owned?.name || entry.name} · ×${qty + 1}`);
-                  }}
-                >
-                  <Plus className="size-4" aria-hidden />
-                  <span className="text-xs font-medium tabular-nums">
-                    {qty ? `×${qty}` : "Add"}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-          {results.length > limit && (
-            <li className="py-3">
-              <Button className="w-full" onClick={() => setLimit(limit + PAGE_SIZE)}>
-                Show more items
-              </Button>
-            </li>
-          )}
-        </ul>
-        <div className="flex shrink-0 items-center gap-3 pt-3">
-          <p className="line-clamp-2 min-w-0 flex-1 text-sm text-muted" role="status">
-            {notice || "New items start unequipped. Equip boosts in Gear."}
-          </p>
-          <Button variant="primary" onClick={onClose}>
-            Done
-          </Button>
-        </div>
+          );
+        })}
+        {results.length > limit && (
+          <li className="py-3">
+            <Button className="w-full" onClick={() => setLimit(limit + PAGE_SIZE)}>
+              Show more items
+            </Button>
+          </li>
+        )}
+      </ul>
+      <div className="flex shrink-0 items-center gap-3 pt-3">
+        <p className="line-clamp-2 min-w-0 flex-1 text-sm text-muted" role="status">
+          {notice || "New items start unequipped. Equip boosts in Gear."}
+        </p>
+        <Button variant="primary" onClick={onClose}>
+          Done
+        </Button>
       </div>
-    </Drawer>
+    </div>
   );
 }

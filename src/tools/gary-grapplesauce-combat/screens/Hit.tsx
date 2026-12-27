@@ -484,8 +484,9 @@ export function DamageAdjuster({
       />
 
       <div
+        key={intent}
         className={cx(
-          "grid gap-2",
+          "grid animate-fade-in gap-2",
           intent === "hit" ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-1",
         )}
       >
@@ -525,7 +526,7 @@ export function DamageAdjuster({
 
       {intent === "hit" ? (
         <>
-          <details className="group rounded-lg bg-well/50">
+          <details className="group animate-fade-in rounded-lg bg-well/50">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-1 px-3 py-2 text-sm font-medium text-ink">
               <span>
                 {ui.effectiveness === "auto" ? "Auto" : "Override"} · {effHint}

@@ -154,7 +154,7 @@ export function Strike({
   return (
     <section
       aria-label={choice.label}
-      className="flex min-w-0 flex-col rounded-xl bg-well px-3 sm:px-4"
+      className="flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
     >
       <div className="flex h-12 items-center justify-between gap-1 [@media(max-height:700px)]:h-10">
         <h2 className="truncate text-lg font-semibold text-ink">{choice.label}</h2>

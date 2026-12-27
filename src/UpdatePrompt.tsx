@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { RefreshCw, X } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { Button } from "./ui";
+import { usePresence } from "./ui/usePresence";
 
 function lookForUpdate(registration: ServiceWorkerRegistration) {
   if (!navigator.onLine || registration.installing) return;
@@ -98,12 +99,17 @@ export function UpdatePrompt() {
     };
   }, []);
 
-  if (!needRefresh) return null;
+  const ref = useRef<HTMLDivElement>(null);
+  const present = usePresence(needRefresh, ref);
+  if (!present) return null;
 
   return createPortal(
     <div
+      ref={ref}
+      inert={!needRefresh}
+      data-closing={!needRefresh || undefined}
       role="status"
-      className="fixed inset-x-3 top-3 z-[60] flex animate-pop-in items-center gap-3 rounded-xl border border-gold/50 bg-surface px-3.5 py-2.5 shadow-[0_16px_36px_-10px_rgba(0,0,0,0.9)] sm:left-auto sm:w-[24rem]"
+      className="floating-notice fixed inset-x-3 top-3 z-[60] flex items-center gap-3 rounded-xl border border-gold/50 bg-surface px-3.5 py-2.5 shadow-[0_16px_36px_-10px_rgba(0,0,0,0.9)] sm:left-auto sm:w-[24rem]"
     >
       <RefreshCw className="size-4 shrink-0 text-gold" aria-hidden />
       <div className="min-w-0 flex-1 text-sm leading-5">

@@ -23,7 +23,7 @@ export default defineConfig({
       ? [
           {
             name: "mobile-webkit",
-            testMatch: /routes\.spec\.ts/,
+            testMatch: /(?:routes|motion)\.spec\.ts/,
             use: { ...devices["iPhone 13"] },
           },
         ]

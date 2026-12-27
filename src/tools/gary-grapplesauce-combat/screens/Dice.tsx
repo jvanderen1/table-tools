@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dices, Eraser, Minus, Plus, X, LoaderCircle, Trash2 } from "lucide-react";
 import { clockTime, timeAgo, useNow } from "../../../lib/time";
 import { cx } from "../../../lib/cx";
 import { Button } from "../../../ui";
+import { usePresence } from "../../../ui/usePresence";
 import { rollDie } from "../rules/d20";
 import { signed, withModifier } from "../rules/format";
 import { dieFaces, useRollLog, type RollLogEntry } from "../rules/rollLog";
@@ -62,6 +63,8 @@ export function DiceRoller({
   onDismiss: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const tray = useRef<HTMLDivElement>(null);
+  const present = usePresence(open, tray);
   const [pool, setPool] = useState<DicePool>({ 20: 1 });
   const [modifier, setModifier] = useState(0);
   const { log, record, clear, pendingId } = useRollLog();
@@ -123,9 +126,12 @@ export function DiceRoller({
 
   return (
     <div className="flex items-stretch justify-center pl-1">
-      {open ? (
+      {present ? (
         <div
-          className="fixed right-2 bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),41rem)] w-[min(360px,calc(100vw-16px))] animate-pop-in flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
+          ref={tray}
+          inert={!open}
+          data-closing={!open || undefined}
+          className="dice-tray fixed right-2 bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),41rem)] w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
           role="dialog"
           aria-label="Dice"
         >

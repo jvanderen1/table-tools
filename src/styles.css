@@ -135,6 +135,9 @@
       transform 265ms var(--ease-arrive),
       opacity 145ms ease-out;
   }
+  .drawer[data-replacing] .drawer-body {
+    animation: var(--animate-fade-in);
+  }
   .drawer[data-closing]::backdrop {
     opacity: 0;
     transition-duration: 160ms;
@@ -165,10 +168,10 @@
   }
 
   @starting-style {
-    .drawer[open]::backdrop {
+    .drawer[open]:not([data-replacing])::backdrop {
       opacity: 0;
     }
-    .drawer[open] .drawer-sheet {
+    .drawer[open]:not([data-replacing]) .drawer-sheet {
       transform: translateX(100%);
       opacity: 0;
     }

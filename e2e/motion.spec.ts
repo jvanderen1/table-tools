@@ -82,6 +82,25 @@ for (const preference of ["no-preference", "reduce"] as const) {
   });
 }
 
+test("the phone menu hands off a single backdrop and restores keyboard focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  const opener = page.getByRole("button", { name: "Settings and backup" });
+  await opener.press("Enter");
+  const settings = page
+    .getByRole("dialog", { name: "Table Tools" })
+    .getByRole("button", { name: "Settings" });
+  await settings.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute("data-replacing", "");
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
 test("mode and subpage indicators settle over their selected tabs", async ({ page }) => {
   await page.goto(gary + "/play");
   await page.getByRole("tab", { name: "Roll", exact: true }).click();

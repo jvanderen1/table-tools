@@ -331,6 +331,13 @@ export function Drawer({
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!present || !dialog) return;
+    // A menu can swap directly to another drawer. Transfer the modal before
+    // paint so the backdrops never stack and focus returns to the first opener.
+    const previous = document.querySelector<HTMLDialogElement>(
+      "dialog.drawer[open][data-closing]",
+    );
+    previous?.close();
+    dialog.toggleAttribute("data-replacing", !!previous);
     const trigger = document.activeElement;
     dialog.showModal();
     return () => {

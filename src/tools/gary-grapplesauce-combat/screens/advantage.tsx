@@ -9,16 +9,19 @@ const names = {
   advantage: "Advantage",
   disadvantage: "Disadvantage",
 };
+const shortNames = { normal: "Normal", advantage: "Adv", disadvantage: "Disadv" };
 
 /** Show the effective mode. A manual source can cancel an automatic one. */
 export function EdgeSwitch({
   id,
   label,
   effect,
+  compact = false,
 }: {
   id: string;
   label: string;
   effect?: RollEffect;
+  compact?: boolean;
 }) {
   const { edgeFor, setEdge } = useRollLog();
   const manual = edgeFor(id);
@@ -28,7 +31,8 @@ export function EdgeSwitch({
   return (
     <label
       className={cx(
-        "relative flex h-11 w-[7.75rem] shrink-0 cursor-pointer items-center justify-between gap-0.5 rounded-md bg-void/60 px-1.5 text-[0.8125rem] font-medium",
+        "relative flex h-11 shrink-0 cursor-pointer items-center justify-between gap-0.5 rounded-md bg-void/60 px-1.5 text-[0.8125rem] font-medium",
+        compact ? "w-20 min-[380px]:w-[7.75rem]" : "w-[7.75rem]",
         mode === "advantage"
           ? "text-verdant"
           : mode === "disadvantage"
@@ -39,7 +43,14 @@ export function EdgeSwitch({
       )}
       title={reason || undefined}
     >
-      <span aria-hidden>{names[mode]}</span>
+      {compact && (
+        <span aria-hidden className="min-[380px]:hidden">
+          {shortNames[mode]}
+        </span>
+      )}
+      <span aria-hidden className={compact ? "hidden min-[380px]:inline" : undefined}>
+        {names[mode]}
+      </span>
       <ChevronDown className="size-4 shrink-0" aria-hidden />
       <select
         className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"

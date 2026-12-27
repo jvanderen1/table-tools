@@ -297,3 +297,32 @@ test("shows full roll names and resets an added disadvantage", async ({ page }) 
   await page.getByRole("tab", { name: "Skills" }).click();
   await expect(page.getByRole("button", { name: /Roll Athletics/ })).toBeVisible();
 });
+
+test("a phone can roll the last skill and read the result without scrolling back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("tab", { name: "Roll", exact: true }).click();
+  await page.getByRole("tab", { name: "Skills" }).click();
+  const skills = page.getByRole("region", { name: "Skill checks" });
+  await expect(skills.getByRole("button")).toHaveCount(18);
+  await expect(
+    skills.getByRole("button", { name: /Animal Handling \+6.*WIS.*Proficient/ }),
+  ).toBeVisible();
+  await expect(
+    skills.getByRole("button", { name: /Athletics \+13.*STR.*Expertise/ }),
+  ).toBeVisible();
+  expect(await skills.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const mode = skills.getByRole("combobox", { name: /Survival mode/ });
+  await mode.selectOption("advantage");
+  const survival = skills.getByRole("button", { name: /Roll Survival \+2/ });
+  await survival.click();
+  await expect(mode).toHaveValue("normal");
+  await expect(survival).toBeInViewport({ ratio: 1 });
+  const result = page.getByRole("button", { name: /Survival.*Roll details/ });
+  await expect(result).toBeInViewport({ ratio: 1 });
+  await result.click();
+  const details = page.getByRole("dialog", { name: "Roll details" });
+  await expect(details.getByText(/keep \d+ \+2 =/)).toBeVisible();
+});

@@ -38,6 +38,7 @@ import { EdgeSwitch } from "./advantage";
 type D20Spec = {
   id: string;
   label: string;
+  skillNote?: string;
   /** Modifier after Exhaustion */
   bonus: number;
   effect: RollEffect;
@@ -110,11 +111,20 @@ function RollButtons({
           type="button"
           title={note || undefined}
           disabled={disabled}
-          aria-label={`Roll ${spec.label} ${signed(spec.bonus)}${note ? ". " + note : ""}`}
+          aria-label={[`Roll ${spec.label} ${signed(spec.bonus)}`, spec.skillNote, note]
+            .filter(Boolean)
+            .join(". ")}
           className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-1 rounded-md px-1.5 text-left text-sm font-medium hover:bg-raised"
           onClick={() => onRoll(spec)}
         >
-          <span>{spec.label.replace(/ (save|check)$/, "")}</span>
+          <span>
+            {spec.label.replace(/ (save|check)$/, "")}
+            {spec.skillNote && (
+              <span className="block text-xs font-normal text-muted">
+                {spec.skillNote}
+              </span>
+            )}
+          </span>
           <span
             className={cx(
               "font-semibold tabular-nums",
@@ -124,7 +134,12 @@ function RollButtons({
             {spec.autoFail.length ? "Auto-fail" : signed(spec.bonus)}
           </span>
         </button>
-        <EdgeSwitch id={spec.id} label={spec.label} effect={spec.effect} />
+        <EdgeSwitch
+          id={spec.id}
+          label={spec.label}
+          effect={spec.effect}
+          compact={!!spec.skillNote}
+        />
       </div>
     );
   });
@@ -139,6 +154,8 @@ const ABILITY_NAME: Record<Ability, string> = {
   wis: "Wisdom",
   cha: "Charisma",
 };
+
+const TRAINING = ["", "Proficient", "Expertise"] as const;
 
 export function RollPanel({
   sheet,
@@ -171,28 +188,26 @@ export function RollPanel({
     ability: id,
   }));
 
-  const checks: D20Spec[] = [
-    ...ABILITIES.map(({ id }) => ({
-      id: `check-${id}`,
-      label: `${ABILITY_NAME[id]} check`,
-      bonus: gary.checks[id] - penalty,
-      effect: effectWithBuff(effects.checks, sheet.buffs, "check", id),
+  function check(id: string, label: string, ability: Ability, bonus: number): D20Spec {
+    return {
+      id,
+      label,
+      bonus: bonus - penalty,
+      effect: effectWithBuff(effects.checks, sheet.buffs, "check", ability),
       autoFail: [],
-      swagger: sheet.swagger && SWAGGER_ABILITIES.has(id),
-      kind: "check" as const,
-      ability: id,
-    })),
-    ...gary.skills.map((skill) => ({
-      id: skill.id,
-      label: skill.label,
-      bonus: skill.bonus - penalty,
-      effect: effectWithBuff(effects.checks, sheet.buffs, "check", skill.ability),
-      autoFail: [],
-      swagger: sheet.swagger && SWAGGER_ABILITIES.has(skill.ability),
-      kind: "check" as const,
-      ability: skill.ability,
-    })),
-  ];
+      swagger: sheet.swagger && SWAGGER_ABILITIES.has(ability),
+      kind: "check",
+      ability,
+    };
+  }
+
+  const checks = ABILITIES.map(({ id }) =>
+    check(`check-${id}`, `${ABILITY_NAME[id]} check`, id, gary.checks[id]),
+  );
+  const skills = gary.skills.map(({ id, label, ability, bonus, proficiency }) => ({
+    ...check(id, label, ability, bonus),
+    skillNote: [ability.toUpperCase(), TRAINING[proficiency]].filter(Boolean).join(" · "),
+  }));
 
   function rollD20(spec: D20Spec) {
     const built = resolveD20({
@@ -315,6 +330,8 @@ export function RollPanel({
             </RollHold>
             <ChevronRight className="size-4" aria-hidden />
           </>
+        ) : group === "skills" ? (
+          `Tap a skill to roll. Scroll for all ${skills.length}.`
         ) : (
           "Tap a name to roll. Choose the mode on the right."
         )}
@@ -363,16 +380,17 @@ export function RollPanel({
           </div>
         </div>
       )}
-      <RollButtons
-        specs={
-          group === "saves"
-            ? saves
-            : group === "checks"
-              ? checks.slice(0, ABILITIES.length)
-              : checks.slice(ABILITIES.length)
-        }
-        onRoll={rollD20}
-      />
+      {group === "skills" ? (
+        <div
+          role="region"
+          aria-label="Skill checks"
+          className="h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-24rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-20rem),52rem)]"
+        >
+          <RollButtons specs={skills} onRoll={rollD20} />
+        </div>
+      ) : (
+        <RollButtons specs={group === "saves" ? saves : checks} onRoll={rollD20} />
+      )}
     </Stack>
   );
 }

@@ -175,3 +175,30 @@ it("shows both grapple AC values with Shield of Faith and applies cover only aga
   const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
   expect(log[0].total).toBe(18);
 });
+
+it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidance", () => {
+  localStorage.setItem(prefix + "tab", JSON.stringify("roll"));
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({
+      ...DEFAULT_SHEET,
+      exhaustion: 1,
+      buffs: [makeBuff("advantage", { ability: "int" }), makeBuff("guidance")],
+    }),
+  );
+  render(createElement(GaryCombatTool));
+  fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
+  vi.mocked(rollDie)
+    .mockReturnValueOnce(5)
+    .mockReturnValueOnce(16)
+    .mockReturnValueOnce(3);
+  tap(/^Roll Nature \+2/);
+  expect(button(/Nature.*Roll details/)).toBeTruthy();
+  tap(/^Roll Sleight of Hand \+1/);
+  expect(button(/Sleight of Hand.*Details & Swagger/)).toBeTruthy();
+  const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
+  expect(log).toMatchObject([
+    { label: "Sleight of Hand", expression: "1d20 + 1", total: 15 },
+    { label: "Nature", expression: "1d20 + 2 + 1d4 (adv)", total: 21 },
+  ]);
+});

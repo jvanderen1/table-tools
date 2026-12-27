@@ -136,7 +136,9 @@ Buttons use the same condition math as the effects card (Exhaustion −2 per lev
 | -------------- | ---------------------------------------------------------------- |
 | Saves          | Str +10, Dex +4, Con +8, Int +1, Wis +3, Cha +2 (Towel included) |
 | Ability checks | Str +5, Dex +3, Con +3, Int +0, Wis +2, Cha +1                   |
-| Skills         | Athletics +13, Perception +6, Insight +6                         |
+| Skills         | All 18 skills in D&D Beyond order                                |
+
+Under **Roll → Skills**, tap a skill to roll it. Each row shows the ability and current bonus. Gary has expertise in Athletics (+13) and proficiency in Animal Handling (+6), Insight (+6), Nature (+4) and Perception (+6). The other skills use the corresponding ability check bonus.
 
 Tap **Roll initiative** on Play or Status on a phone, or under the stats on desktop. The mode selector shows the effect of conditions, buffs and your manual choice. A manual choice lasts one roll.
 

@@ -7,6 +7,14 @@ import {
   type InventoryItem,
 } from "./inventoryData";
 
+type Skill = {
+  id: string;
+  label: string;
+  ability: Ability;
+  /** Number of times to add Gary's proficiency bonus. Expertise adds it twice. */
+  proficiency: 0 | 1 | 2;
+};
+
 /**
  * Gary with no gear. Every number on screen is built from this plus whatever
  * is equipped (and attuned) in the Gear tab.
@@ -27,10 +35,25 @@ const BASE = {
   /** Pugilist d10 hit die: 10 at level 1 + 6 × 8, plus Tough (+2/level). Con is added per level. */
   hpBeforeCon: 10 + 6 * 8 + 2 * 9,
   skills: [
-    { id: "athletics", label: "Athletics", ability: "str" as const, expertise: true },
-    { id: "perception", label: "Perception", ability: "wis" as const, expertise: false },
-    { id: "insight", label: "Insight", ability: "wis" as const, expertise: false },
-  ],
+    { id: "acrobatics", label: "Acrobatics", ability: "dex", proficiency: 0 },
+    { id: "animal-handling", label: "Animal Handling", ability: "wis", proficiency: 1 },
+    { id: "arcana", label: "Arcana", ability: "int", proficiency: 0 },
+    { id: "athletics", label: "Athletics", ability: "str", proficiency: 2 },
+    { id: "deception", label: "Deception", ability: "cha", proficiency: 0 },
+    { id: "history", label: "History", ability: "int", proficiency: 0 },
+    { id: "insight", label: "Insight", ability: "wis", proficiency: 1 },
+    { id: "intimidation", label: "Intimidation", ability: "cha", proficiency: 0 },
+    { id: "investigation", label: "Investigation", ability: "int", proficiency: 0 },
+    { id: "medicine", label: "Medicine", ability: "wis", proficiency: 0 },
+    { id: "nature", label: "Nature", ability: "int", proficiency: 1 },
+    { id: "perception", label: "Perception", ability: "wis", proficiency: 1 },
+    { id: "performance", label: "Performance", ability: "cha", proficiency: 0 },
+    { id: "persuasion", label: "Persuasion", ability: "cha", proficiency: 0 },
+    { id: "religion", label: "Religion", ability: "int", proficiency: 0 },
+    { id: "sleight-of-hand", label: "Sleight of Hand", ability: "dex", proficiency: 0 },
+    { id: "stealth", label: "Stealth", ability: "dex", proficiency: 0 },
+    { id: "survival", label: "Survival", ability: "wis", proficiency: 0 },
+  ] satisfies Skill[],
 };
 
 export type StatKey =
@@ -56,7 +79,7 @@ export type GaryStats = {
   speed: number;
   saves: Record<Ability, number>;
   checks: Record<Ability, number>;
-  skills: { id: string; label: string; ability: Ability; bonus: number }[];
+  skills: (Skill & { bonus: number })[];
   conMod: number;
   fisticuffsDie: number;
   fisticuffsBonus: number;
@@ -131,11 +154,9 @@ export function computeGary(items: InventoryItem[]): GaryStats {
       mods[id] + (BASE.saveProficiencies.includes(id) ? prof : 0) + bonus.saves,
     ]),
   ) as Record<Ability, number>;
-  const skills = BASE.skills.map((s) => ({
-    id: s.id,
-    label: s.label,
-    ability: s.ability,
-    bonus: mods[s.ability] + prof * (s.expertise ? 2 : 1) + bonus.checks,
+  const skills = BASE.skills.map((skill) => ({
+    ...skill,
+    bonus: checks[skill.ability] + prof * skill.proficiency,
   }));
   const fisticuffsBonus = mods.str + bonus.damage;
   const hpMax = Math.max(1, BASE.hpBeforeCon + mods.con * BASE.level);

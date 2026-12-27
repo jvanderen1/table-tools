@@ -116,9 +116,11 @@ test("a condition changes what Gary can do", async ({ page }) => {
 test("the dice tray rolls a die into the log", async ({ page }) => {
   await page.getByRole("button", { name: "Dice", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Dice" });
+  await expect(page.locator("#dice-box-stage canvas")).toHaveCount(0);
   await tray.getByRole("button", { name: "Roll 1d20" }).click();
   await expect(tray.getByText("1d20").first()).toBeVisible();
-  await expect(page.locator("[data-dice-show]")).toBeVisible();
+  await expect(page.locator("[data-dice-show] canvas")).toBeVisible();
+  await expect(tray.getByLabel("Dice still rolling")).toHaveCount(0);
 });
 
 test("dice can be turned off from Settings without losing the log", async ({ page }) => {

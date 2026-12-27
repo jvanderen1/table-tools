@@ -36,6 +36,20 @@ export default defineConfig({
     }),
   ],
   base,
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules\/(react|react-dom|scheduler)\// },
+            // The npm build of DiceBox inlines Three.js and Cannon in one oversized
+            // file. The pinned 0.0.12 source lets Vite split the renderer from physics.
+            { name: "three", test: /node_modules\/three\// },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],

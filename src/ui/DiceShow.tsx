@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import DiceBox from "@3d-dice/dice-box-threejs";
+import type { DiceBox } from "@3d-dice/dice-box-threejs/src/DiceBox.js";
 import { cx } from "../lib/cx";
 import { diceBoxNotation, type DieFace } from "./diceGeometry";
 
@@ -122,23 +122,12 @@ export function DiceShow({
   }, [rollId, dismiss]);
 
   useEffect(() => {
-    const host = stage.current;
-    if (!host) return;
-    const box = new DiceBox(`#${host.id}`, {
-      sounds: false,
-      shadows: true,
-      theme_colorset: "white",
-      theme_texture: "",
-      theme_material: "plastic",
-      theme_surface: "green-felt",
-    });
-    let dead = false;
-    let released = false;
-    function release() {
-      if (released) return;
+    return () => {
+      const box = boxRef.current?.box;
+      boxRef.current = null;
+      if (!box?.renderer) return;
       const renderer = box.renderer;
-      if (!renderer) return;
-      released = true;
+      // DiceBox can still render from a pending initialization or animation frame.
       box.renderer = {
         render() {},
         dispose() {},
@@ -150,56 +139,56 @@ export function DiceShow({
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
-    }
-    const ready = box.initialize().then(() => {
-      if (dead) {
-        release();
-        return;
-      }
-      if (box.desk) box.desk.visible = false;
-    });
-    boxRef.current = { box, ready };
-    return () => {
-      dead = true;
-      release();
-      boxRef.current = null;
     };
   }, []);
 
   useEffect(() => {
-    const current = boxRef.current;
-    if (!current) return;
-    if (!notation) {
-      if (current.box.renderer) current.box.clearDice();
+    if (!rollId || !notation) {
+      const box = boxRef.current?.box;
+      if (box?.renderer) box.clearDice();
       return;
     }
-    let cancelled = false;
+    let done = false;
     let stopWatching = () => {};
-    let fallback = 0;
-    const settle = () => {
-      if (cancelled || !rollId) return;
-      setSettledId(rollId);
-      onSettledRef.current?.(rollId);
-    };
-    current.ready
-      .then(() => {
-        if (cancelled) return;
-        if (current.box.desk) current.box.desk.visible = false;
-        const pending = current.box.roll(notation);
-        stopWatching = watchUntilStill(current.box, settle);
-        fallback = window.setTimeout(settle, 4000);
-        return pending;
-      })
-      .then(settle)
-      .catch(() => {
-        // A failed scene must not hide the logged number.
-        settle();
-      });
-    return () => {
-      cancelled = true;
+    const stop = () => {
+      done = true;
       stopWatching();
       window.clearTimeout(fallback);
     };
+    const settle = () => {
+      if (done) return;
+      stop();
+      setSettledId(rollId);
+      onSettledRef.current?.(rollId);
+    };
+    // Bound the wait for the first download and WebGL setup as well as the roll.
+    const fallback = window.setTimeout(settle, 4000);
+    async function show() {
+      if (!boxRef.current) {
+        const { DiceBox } = await import("@3d-dice/dice-box-threejs/src/DiceBox.js");
+        const host = stage.current;
+        if (done || !host) return;
+        const box = new DiceBox(`#${host.id}`, {
+          sounds: false,
+          shadows: true,
+          theme_colorset: "white",
+          theme_texture: "",
+          theme_material: "plastic",
+          theme_surface: "green-felt",
+        });
+        boxRef.current = { box, ready: box.initialize() };
+      }
+      const { box, ready } = boxRef.current;
+      await ready;
+      if (done) return;
+      if (box.desk) box.desk.visible = false;
+      const pending = box.roll(notation);
+      stopWatching = watchUntilStill(box, settle);
+      await pending;
+    }
+    // A failed import or scene must not hide the logged number.
+    void show().then(settle, settle);
+    return stop;
   }, [rollId, notation]);
 
   if (typeof document === "undefined") return null;

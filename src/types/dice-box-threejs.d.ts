@@ -1,5 +1,5 @@
-declare module "@3d-dice/dice-box-threejs" {
-  export default class DiceBox {
+declare module "@3d-dice/dice-box-threejs/src/DiceBox.js" {
+  export class DiceBox {
     constructor(
       selector: string,
       options?: {

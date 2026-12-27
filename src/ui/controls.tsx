@@ -2,13 +2,6 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { type LucideIcon } from "lucide-react";
 import { cx } from "../lib/cx";
 
-/**
- * Shared class strings. Reach for a component first.
- * These exist so a one-off field still matches the library.
- */
-export const fieldClass =
-  "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
-
 const CHIP =
   "inline-flex h-6 shrink-0 items-center rounded-full border px-1.5 text-[0.8125rem] font-semibold tracking-wide tabular-nums";
 

@@ -394,6 +394,10 @@ export function Drawer({
   );
 }
 
+/** Shared styles for native inputs and selects. */
+export const fieldClass =
+  "w-full appearance-none rounded-lg border border-line bg-well px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-gold/70";
+
 export {
   Chip,
   Choice,
@@ -402,7 +406,6 @@ export {
   Reserved,
   Segmented,
   ToggleButton,
-  fieldClass,
   type ChipTone,
 } from "./controls";
 export { BackLink, ToolCard } from "./chrome";

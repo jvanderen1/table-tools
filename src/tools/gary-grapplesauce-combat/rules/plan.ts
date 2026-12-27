@@ -138,7 +138,7 @@ export function planFor(goal: Goal, sheet: Sheet, gary: GaryStats): Plan {
           : "Fisticuffs Unarmed, or shove prone if already grappled. Inescapable needs 1 Moxie.",
         cost: 0,
         costLabel: canSpend ? "0 now · 1 later" : "0",
-        why: `Compression Lock deals ${unarmedDice(gary)} at the start of your turns while you hold them.`,
+        why: `At the start of your turn, Compression Lock can deal ${diceText(gary.fisticuffsDie, gary.mods.str)} to each enemy you hold.`,
         gym: "Sit Down. Still Hugging.",
         apply: canSpend ? "moxie" : "none",
         choices: canSpend

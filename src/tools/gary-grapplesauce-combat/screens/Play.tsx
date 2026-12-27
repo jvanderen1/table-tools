@@ -78,7 +78,7 @@ import {
   type Swing,
   type Economy,
 } from "../rules/turn";
-import { DamageRoll, RollHold } from "./Roll";
+import { CompressionLockRoll, RollHold } from "./Roll";
 import { Strike } from "./Strike";
 
 type Phase = "timing" | "reaction" | "goal" | "result";
@@ -676,7 +676,7 @@ export function Play({
             </h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <Button
-                variant={cantAct || sheet.holdingGrapple ? "secondary" : "primary"}
+                variant={cantAct || sheet.grappleCount ? "secondary" : "primary"}
                 disabled={cantAct}
                 className="col-span-2 sm:col-span-1"
                 icon={Swords}
@@ -703,7 +703,7 @@ export function Play({
               </Button>
             </div>
             <div className="flex items-center justify-between">
-              {sheet.holdingGrapple && !cantAct ? (
+              {sheet.grappleCount > 0 && !cantAct ? (
                 <Button
                   variant="primary"
                   icon={Grab}
@@ -713,7 +713,7 @@ export function Play({
                     pickPlaybook("while-grappling");
                   }}
                 >
-                  While grappling
+                  While grappling · {sheet.grappleCount}
                 </Button>
               ) : (
                 <h2 className="text-base font-semibold text-gold-soft">Quick actions</h2>
@@ -785,7 +785,7 @@ export function Play({
                         title: "Meat Shield",
                         icon: Grab,
                         variant: "secondary" as const,
-                        disabled: cantAct,
+                        disabled: cantAct || !sheet.grappleCount,
                       },
                       {
                         id: "react-mage",
@@ -841,15 +841,17 @@ export function Play({
             <CardHeader icon={Target}>What are you trying to do?</CardHeader>
             <CardBody>
               <Stack gap={14}>
-                {sheet.holdingGrapple ? (
+                {sheet.grappleCount ? (
                   <div className="flex flex-col gap-2 rounded-lg border border-gold/50 bg-gold/10 p-3">
                     <Text>
-                      Use Compression Lock at the start of your turn or Inescapable when
-                      they try to escape.
+                      {sheet.grappleCount === 2
+                        ? "Both hands are full."
+                        : "Holding one enemy."}{" "}
+                      You have Advantage against anyone you hold.
                     </Text>
                     <PlayPick
                       title="While you have them"
-                      detail="Compression Lock at the start of the turn. Inescapable when they try to get out."
+                      detail="Compression Lock damages each enemy you hold at the start of your turn. Use Inescapable when one tries to escape."
                       moves={moveLine(
                         ["compression-lock", "inescapable", "stop-and-drop"],
                         customActions,
@@ -908,9 +910,7 @@ export function Play({
                             detail={book.blurb}
                             moves={moveLine(book.actionIds, customActions)}
                             variant={
-                              !cantAct &&
-                              !sheet.holdingGrapple &&
-                              book.id === "deal-damage"
+                              !cantAct && !sheet.grappleCount && book.id === "deal-damage"
                                 ? "primary"
                                 : "secondary"
                             }
@@ -1083,10 +1083,10 @@ export function Play({
                                   sheet,
                                 )}
                               />
-                              {choice.dice?.includes("damage") && (
-                                <DamageRoll
-                                  key={historyVersion}
-                                  disabled={cantAct || !!blocked}
+                              {choice.id === "compression-lock" && (
+                                <CompressionLockRoll
+                                  key={`${historyVersion}-${sheet.grappleCount}`}
+                                  count={sheet.grappleCount}
                                 />
                               )}
                               {tracked && (

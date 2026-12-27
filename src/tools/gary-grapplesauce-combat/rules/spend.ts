@@ -11,9 +11,10 @@ import {
   type GameAction,
 } from "./actions";
 
-/** Fields a move can change. The rest of the sheet is left alone. */
+/** Fields a move reads or changes. */
 export type SpendFields = {
   moxie: number;
+  grappleCount: number;
   tempHp: number;
   digDeep: boolean;
   digDeepActive: boolean;
@@ -64,6 +65,8 @@ export function blockReason(
   if (ctx.cantAct && target.moxie > 0) {
     return "Moxie options are off until you can act.";
   }
+  if (target.id === "meat-shield" && !sheet.grappleCount)
+    return "Grapple an enemy first.";
   if (target.apply === "dig-deep" && !sheet.digDeep) return "Already used.";
   if (target.apply === "dig-deep-exhaustion") {
     if (sheet.digDeep) return "That use is still ready.";

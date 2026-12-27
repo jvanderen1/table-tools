@@ -8,6 +8,7 @@ import { describeBuffs, normalizeBuffs, type ActiveBuff } from "./buffs";
 import {
   CONDITION_DEFS,
   EXHAUSTION_DEATH,
+  INCAPACITATING_CONDITIONS,
   computeConditionEffects,
   type Ability,
   type ConditionEffects,
@@ -39,8 +40,8 @@ export type Sheet = {
   guardedMind: boolean;
   /** Once per long rest, after Bloodied But Unbowed while bloodied. */
   downButNotOut: boolean;
-  /** Gary has a creature grappled. Meat Shield half cover is free while this is on. */
-  holdingGrapple: boolean;
+  /** Creatures Gary holds, independent of the Grappled condition on Gary. */
+  grappleCount: number;
   conditions: ConditionFlags;
   /** 0 = none, 1–6 = Exhaustion level */
   exhaustion: number;
@@ -61,6 +62,8 @@ export type Sheet = {
 
 /** Pugilist d10, one per level. A 2024 Long Rest refills all of them. */
 export const HIT_DICE_MAX = 9;
+/** Gary can hold one creature per free hand. */
+export const MAX_GRAPPLES = 2;
 /** Swagger Streak adds 1d10 to a failed Str/Dex/Con/Cha check. */
 export const SWAGGER_ABILITIES = new Set<Ability>(["str", "dex", "con", "cha"]);
 
@@ -78,7 +81,7 @@ export const DEFAULT_SHEET: Sheet = {
   swagger: true,
   guardedMind: true,
   downButNotOut: true,
-  holdingGrapple: false,
+  grappleCount: 0,
   conditions: emptyConditions(),
   exhaustion: 0,
   hitDice: HIT_DICE_MAX,
@@ -95,10 +98,14 @@ export function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
 }
 
-export function normalizeSheet(raw: Sheet): Sheet {
-  return {
+export function normalizeSheet(
+  raw: Partial<Sheet> & { holdingGrapple?: boolean },
+): Sheet {
+  const { holdingGrapple, ...saved } = raw;
+  const count = raw.grappleCount ?? Number(holdingGrapple === true);
+  const sheet = {
     ...DEFAULT_SHEET,
-    ...raw,
+    ...saved,
     moxie: clamp(Math.trunc(raw.moxie ?? MOXIE_MAX), 0, MOXIE_MAX),
     tempHp: Math.max(0, raw.tempHp ?? 0),
     turn: normalizeTurn(raw.turn),
@@ -107,7 +114,7 @@ export function normalizeSheet(raw: Sheet): Sheet {
     exhaustion: clamp(raw.exhaustion ?? 0, 0, 6),
     guardedMind: raw.guardedMind ?? true,
     downButNotOut: raw.downButNotOut ?? true,
-    holdingGrapple: raw.holdingGrapple ?? false,
+    grappleCount: Number.isFinite(count) ? clamp(Math.trunc(count), 0, MAX_GRAPPLES) : 0,
     hitDice: clamp(raw.hitDice ?? HIT_DICE_MAX, 0, HIT_DICE_MAX),
     deathSuccesses: clamp(raw.deathSuccesses ?? 0, 0, 3),
     deathFailures: clamp(raw.deathFailures ?? 0, 0, 3),
@@ -115,6 +122,40 @@ export function normalizeSheet(raw: Sheet): Sheet {
     buffs: normalizeBuffs(raw.buffs),
     swings: normalizeSwings(raw.swings),
   };
+  if (!canHoldGrapple(sheet)) sheet.grappleCount = 0;
+  return sheet;
+}
+
+export function canHoldGrapple(sheet: Sheet) {
+  return (
+    sheet.hp > 0 &&
+    !diedOf(sheet) &&
+    !INCAPACITATING_CONDITIONS.some((id) => sheet.conditions[id])
+  );
+}
+
+/** Record a failed save once per hit. An escape frees a hand, not the old hit. */
+export function grappleOnHit(sheet: Sheet, id: string): Sheet {
+  const strike = sheet.swings.find((swing) => swing.id === id);
+  if (
+    strike?.call !== "hit" ||
+    strike.grappled ||
+    sheet.grappleCount >= MAX_GRAPPLES ||
+    !canHoldGrapple(sheet)
+  )
+    return sheet;
+  return {
+    ...sheet,
+    grappleCount: sheet.grappleCount + 1,
+    swings: sheet.swings.map((swing) =>
+      swing === strike ? { ...swing, grappled: true } : swing,
+    ),
+  };
+}
+
+/** Half cover applies once against creatures outside the grapple. */
+export function meatShieldCover(sheet: Sheet) {
+  return sheet.grappleCount > 0 ? 2 : 0;
 }
 
 export function activeConditions(sheet: Sheet) {
@@ -125,6 +166,7 @@ const SHEET_NUMBERS: [keyof Sheet, string][] = [
   ["hp", "HP"],
   ["tempHp", "Temp HP"],
   ["moxie", "Moxie"],
+  ["grappleCount", "Grapples"],
   ["exhaustion", "Exhaustion"],
   ["hitDice", "Hit dice"],
   ["deathSuccesses", "Death successes"],
@@ -137,7 +179,6 @@ const SHEET_FLAGS: [keyof Sheet, string, on: string, off: string][] = [
   ["swagger", "Swagger", "ready", "used"],
   ["guardedMind", "Guarded Mind", "ready", "used"],
   ["downButNotOut", "Down But Not Out", "ready", "used"],
-  ["holdingGrapple", "Grappling", "holding", "let go"],
   ["crit", "Critical damage", "on", "off"],
   ["stable", "Death saves", "stable", "dying"],
 ];

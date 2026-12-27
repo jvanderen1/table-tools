@@ -6,6 +6,8 @@ import {
   describeSheetChange,
   diedOf,
   effectsFor,
+  grappleOnHit,
+  meatShieldCover,
   normalizeSheet,
   wake,
   type Sheet,
@@ -15,6 +17,66 @@ import { DEFAULT_GARY } from "./stats";
 function swing(id: string, spends: boolean): Swing {
   return { id, part: "action", choiceId: "attack", spends };
 }
+
+describe("Gary's free hands", () => {
+  it("migrates the old switch and keeps the count between zero and two", () => {
+    const old = normalizeSheet({ holdingGrapple: true });
+    expect(old.grappleCount).toBe(1);
+    expect(old).not.toHaveProperty("holdingGrapple");
+    expect(normalizeSheet({ holdingGrapple: false }).grappleCount).toBe(0);
+    expect(normalizeSheet({ grappleCount: 0, holdingGrapple: true }).grappleCount).toBe(
+      0,
+    );
+    expect(normalizeSheet({ grappleCount: 3 }).grappleCount).toBe(2);
+    expect(normalizeSheet({ grappleCount: 1.7 }).grappleCount).toBe(1);
+    expect(normalizeSheet({ grappleCount: -1 }).grappleCount).toBe(0);
+    expect(normalizeSheet({ grappleCount: NaN }).grappleCount).toBe(0);
+  });
+
+  it("allows one grapple per hit and one per hand, even after releasing and reloading", () => {
+    const ready = normalizeSheet({
+      swings: [
+        { ...swing("a", true), call: "hit" },
+        { ...swing("b", false), call: "hit" },
+        { ...swing("c", false), call: "miss" },
+        { ...swing("d", false), call: "hit" },
+      ],
+    });
+    expect(grappleOnHit(ready, "c")).toBe(ready);
+    expect(grappleOnHit(ready, "missing")).toBe(ready);
+    const one = grappleOnHit(ready, "a");
+    expect(grappleOnHit(one, "a")).toBe(one);
+    const both = grappleOnHit(one, "b");
+    expect(both.grappleCount).toBe(2);
+    expect(describeSheetChange(one, both)?.label).toBe("Grapples 1 → 2");
+    expect([ready, one, both].map(meatShieldCover)).toEqual([0, 2, 2]);
+    expect(grappleOnHit(both, "d")).toBe(both);
+    const released = normalizeSheet({ ...both, grappleCount: 1 });
+    expect(grappleOnHit(released, "b")).toBe(released);
+    expect(grappleOnHit(released, "d").grappleCount).toBe(2);
+  });
+
+  it("ends both holds on incapacitation, but being grappled doesn't free Gary’s targets", () => {
+    const both = normalizeSheet({
+      grappleCount: 2,
+      conditions: { ...DEFAULT_SHEET.conditions, grappled: true },
+    });
+    expect(both.grappleCount).toBe(2);
+    for (const condition of [
+      "incapacitated",
+      "paralyzed",
+      "petrified",
+      "stunned",
+      "unconscious",
+    ]) {
+      const conditions = { ...both.conditions, [condition]: true };
+      expect(normalizeSheet({ ...both, conditions }).grappleCount).toBe(0);
+    }
+    expect(normalizeSheet({ ...both, hp: 0 }).grappleCount).toBe(0);
+    expect(normalizeSheet({ ...both, exhaustion: 6 }).grappleCount).toBe(0);
+    expect(normalizeSheet({ ...both, deathFailures: 3 }).grappleCount).toBe(0);
+  });
+});
 
 describe("sheet", () => {
   it("fills an older save and clamps the tracks", () => {

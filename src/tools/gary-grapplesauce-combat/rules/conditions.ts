@@ -157,6 +157,14 @@ function rollEffect(advantage: Reason[], disadvantage: Reason[]): RollEffect {
 
 const r = (label: string, note?: string): Reason => ({ label, note });
 
+export const INCAPACITATING_CONDITIONS = [
+  "incapacitated",
+  "paralyzed",
+  "petrified",
+  "stunned",
+  "unconscious",
+] as const;
+
 export function computeConditionEffects(
   flags: ConditionFlags,
   exhaustion: number,
@@ -168,13 +176,7 @@ export function computeConditionEffects(
   const d20Penalty = 2 * exhaustion;
 
   const cantAct: Reason[] = [];
-  for (const id of [
-    "incapacitated",
-    "paralyzed",
-    "petrified",
-    "stunned",
-    "unconscious",
-  ] as const) {
+  for (const id of INCAPACITATING_CONDITIONS) {
     if (on(id)) cantAct.push(r(label(id)));
   }
 

@@ -6,7 +6,7 @@ import { resolveD20, rollDie, withEdge } from "../rules/d20";
 import { signed } from "../rules/format";
 import { type PlanChoice } from "../rules/plan";
 import { dieFaces, rollId, useRollLog } from "../rules/rollLog";
-import { effectsFor, type Sheet } from "../rules/sheet";
+import { effectsFor, grappleOnHit, MAX_GRAPPLES, type Sheet } from "../rules/sheet";
 import { callStrike, startStrike } from "../rules/spend";
 import { diceText, useGary } from "../rules/stats";
 import { unarmedDamage } from "../rules/strike";
@@ -46,7 +46,6 @@ export function Strike({
   const { record, edgeFor, setEdge, pendingId, log } = useRollLog();
   const [advancedFrom, advance] = useState<string | null>(null);
   const [options, showOptions] = useState(false);
-  const [grappledOn, setGrappledOn] = useState<string | null>(null);
   const [knocks, setKnocks] = useState<{
     id: string;
     face: number;
@@ -125,6 +124,15 @@ export function Strike({
   function strikeNote() {
     if (locked) return blocked ?? "Gary can’t act right now.";
     if (!current) {
+      if (sheet.grappleCount > 0) {
+        return (
+          <span>
+            {spent ? "Already paid" : `1 ${choice.part}${cost}`}
+            <br />
+            Add advantage vs. a held enemy.
+          </span>
+        );
+      }
       if (spent) return "Already paid · No extra cost";
       return `Uses 1 ${choice.part}${cost} on the first roll.`;
     }
@@ -135,7 +143,7 @@ export function Strike({
         : "Compare your total with the target’s AC.";
     if (current.haymaker)
       return hit ? "Haymaker hit · Moxie refunded" : "Haymaker missed · Moxie spent";
-    if (sheet.holdingGrapple && current.id === grappledOn && hit)
+    if (sheet.grappleCount && current.grappled && hit)
       return <em className="font-serif text-base text-gold-soft">“Hug the problem.”</em>;
     if (remaining) return `${choice.part} used · One strike left`;
     if (choice.id === "one-two" && done)
@@ -372,16 +380,19 @@ export function Strike({
                 </strong>{" "}
                 Hard Knocks damage
               </RollHold>
-            ) : sheet.holdingGrapple ? (
-              "Holding a grapple · Half cover against others"
+            ) : sheet.grappleCount === MAX_GRAPPLES ? (
+              "Holding 2 of 2. Release one in Status to free a hand."
+            ) : current.grappled ? (
+              "Grapple used. Another enemy needs a new hit."
             ) : (
-              "Pick any options that apply to this hit."
+              `${sheet.grappleCount ? "1 held. " : ""}Grapple on a failed DC ${gary.grappleDC} STR or DEX save.`
             )}
           </div>
           <HitFollowup
             hardKnocks={sheet.turn.hardKnocks}
             pushUsed={sheet.turn.push}
-            grappling={sheet.holdingGrapple}
+            grappleCount={sheet.grappleCount}
+            grappled={!!current.grappled}
             shoved={!!current.shoved}
             onHardKnocks={() => {
               const face = rollDie(12);
@@ -402,10 +413,7 @@ export function Strike({
               setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "provoke" } }))
             }
             onPush={() => setSheet((s) => ({ ...s, turn: { ...s.turn, push: true } }))}
-            onGrapple={() => {
-              setGrappledOn(current.id);
-              setSheet((s) => ({ ...s, holdingGrapple: true }));
-            }}
+            onGrapple={() => setSheet((s) => grappleOnHit(s, current.id))}
             onShove={() => updateSwing({ shoved: true })}
           />
           <Button className="mt-3 w-full" onClick={() => showOptions(false)}>

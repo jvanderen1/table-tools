@@ -47,7 +47,7 @@ On phones, the four main tabs are **Play**, **HP**, **Roll** and **Status**. Ope
 | **Play**   | Start with a situation, go straight to Attack or browse All moves.                                                                                         |
 | **HP**     | Preview damage, heal, manage temporary HP and roll death saves.                                                                                            |
 | **Roll**   | Choose Saves, Checks or Skills. Tap the name to roll or the mode to adjust advantage.                                                                      |
-| **Status** | Inspect effects, manage buffs, toggle grapple, conditions and Exhaustion.                                                                                  |
+| **Status** | Track up to two grapples, manage buffs and conditions, and check their effects.                                                                            |
 | **Rest**   | Once-per-rest toggles + Short / Long rest                                                                                                                  |
 | **Gear**   | Gary’s numbers from gear, plus inventory (`screens/Gear.tsx`): coins, items with quantity, nickname → real item, effects, equip switch, attunement (max 3) |
 | **Bio**    | Personality & biography, plus optional AI “Say it like Gary” lines (`screens/Bio.tsx`)                                                                     |
@@ -99,7 +99,10 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 - **All moves** lets you search by name or browse by action type. Tap ⓘ to read a rule, even if the move is unavailable.
 - **Attack** and **Deal damage** show one strike at a time. Call **Haymaker** before rolling. It costs 1 Moxie. A hit refunds the point and deals maximum damage. A miss spends it.
 - **Roll to hit** and **Use my dice** both spend the move on the first strike. If you roll at the table, call **Hit** or **Miss** and mark **Damage at table** after a hit. Attack and One-Two Punch each allow two strikes for one payment. Open **Other strikes** for bonus or reaction choices in the plan.
-- While **Holding a grapple** is active, the AC display separates the held target from everyone else. Half cover adds 2 to AC and Dexterity saves against others. Choose **Held target** before a Dexterity save against the creature Gary is holding. The Meat Shield reaction costs 1 Moxie to redirect a miss.
+- Gary can [grapple one enemy per free hand](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary#Grappling). His [Heavy Hitter feature](https://www.dndbeyond.com/posts/2130-the-pugilist-class-comes-brawling-onto-d-d-beyond) lets him try on each hit. After the enemy fails its Strength or Dexterity save, tap **On-hit options → Grapple**. On a separate hit against another enemy, tap **Grapple second**. Choose **Add advantage** when attacking an enemy Gary holds.
+- Under **Status → Grapples**, tap **−** when one enemy escapes, moves out of reach or Gary lets go. Tap **+** to record a grapple you resolved at the table. **Reset turn** keeps both holds. Incapacitation or a rest clears them. The **Grappled** condition tracks someone else grabbing Gary.
+- With one or two enemies held, Meat Shield gives Gary +2 AC and +2 to Dexterity saves against everyone else. For a save against either enemy, select **Held target** or **Held targets**. If someone else misses Gary, he can spend his Reaction and 1 Moxie to redirect the attack to one held enemy.
+- At the start of Gary’s turn, open **While grappling** to roll Compression Lock once. Each enemy he holds takes the displayed damage.
 - For physical dice, use **Mark … used** to spend the action without rolling. Brace Up and Swagger roll and apply their costs immediately.
 - An unavailable move stays in place with the reason it’s blocked.
 
@@ -158,7 +161,7 @@ Str/Dex/Con/Cha checks (including Athletics) offer **Add Swagger +1d10** in the 
 
 Open **Status** for the effects on Gary’s rolls and movement. Athletics is under **Roll → Skills**. Update the base stats in `BASE` in `rules/stats.ts` when Gary levels up. Item bonuses come from Gear.
 
-**Buffs** (the row under the grapple switch) are spells other people put on Gary: Guidance, Resistance, Bless, Bardic Inspiration, advantage on one ability’s checks, and Shield of Faith (+2 AC). Armed buffs are added on the roll they match: Guidance on a check or initiative, Resistance on a save (including a death save), Bless on an attack or save, Bardic Inspiration on any of those, advantage on checks with that ability. One-shot dice then drop off. Pause a chip first if that roll should not spend it. A natural 1 or natural 20 on an attack or death save does not spend a one-shot die. Bless and Shield of Faith stay until removed. A short or long rest clears them.
+**Buffs** (the row under Grapples) are spells other people put on Gary: Guidance, Resistance, Bless, Bardic Inspiration, advantage on one ability’s checks, and Shield of Faith (+2 AC). Armed buffs are added on the roll they match: Guidance on a check or initiative, Resistance on a save (including a death save), Bless on an attack or save, Bardic Inspiration on any of those, advantage on checks with that ability. One-shot dice then drop off. Pause a chip first if that roll should not spend it. A natural 1 or natural 20 on an attack or death save does not spend a one-shot die. Bless and Shield of Faith stay until removed. A short or long rest clears them.
 
 **This turn** shows whether Gary’s Action, Bonus and Reaction are ready, used or blocked. Tap the pencil to record table actions. Use **Undo** to restore a move you rolled here. **Reset turn** clears all three, the strikes, Hard Knocks and the tavern push.
 

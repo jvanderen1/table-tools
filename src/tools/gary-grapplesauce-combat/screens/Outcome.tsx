@@ -1,5 +1,6 @@
 import { Button } from "../../../ui";
 import { ON_HIT_RULES } from "../rules/actions";
+import { MAX_GRAPPLES } from "../rules/sheet";
 import { Explain } from "./Tip";
 import { type HardKnocks } from "../rules/turn";
 
@@ -41,7 +42,8 @@ export function HitFollowup({
   onPush,
   onGrapple,
   onShove,
-  grappling,
+  grappleCount,
+  grappled,
   shoved,
 }: {
   hardKnocks: HardKnocks | null;
@@ -52,10 +54,12 @@ export function HitFollowup({
   onPush: () => void;
   onGrapple: () => void;
   onShove: () => void;
-  grappling: boolean;
+  grappleCount: number;
+  grappled: boolean;
   shoved: boolean;
 }) {
   const knocksUsed = hardKnocks != null;
+  const handsFull = grappleCount >= MAX_GRAPPLES;
   const note =
     hardKnocks === "endanger"
       ? "Endanger makes the next hit against them this turn deal maximum damage dice."
@@ -100,10 +104,16 @@ export function HitFollowup({
         <Rider
           label="Grapple"
           text={ON_HIT_RULES.grapple}
-          disabled={grappling}
+          disabled={grappled || handsFull}
           onClick={onGrapple}
         >
-          {grappling ? "Grappling" : "Grapple"}
+          {handsFull
+            ? "Hands full"
+            : grappled
+              ? "Grappled"
+              : grappleCount
+                ? "Grapple second"
+                : "Grapple"}
         </Rider>
         <Rider
           label="Shove"

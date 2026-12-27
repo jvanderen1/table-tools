@@ -92,6 +92,7 @@ function personaStatus(sheet: Sheet, gary: GaryStats) {
     `Moxie ${sheet.moxie} of ${MOXIE_MAX}`,
   ];
   if (sheet.tempHp > 0) parts.push(`${sheet.tempHp} temp HP`);
+  if (sheet.grappleCount) parts.push(`grappling ${sheet.grappleCount}`);
   if (sheet.digDeepActive) parts.push("Dig Deep active (gritting through it)");
   if (sheet.exhaustion > 0) parts.push(`Exhaustion ${sheet.exhaustion}`);
   if (sheet.buffs.length > 0) {

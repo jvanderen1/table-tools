@@ -4,6 +4,7 @@ import { applySpend, blockReason, toSpendTarget, type SpendFields } from "./spen
 
 const ready: SpendFields = {
   moxie: 5,
+  grappleCount: 0,
   tempHp: 0,
   digDeep: true,
   digDeepActive: false,
@@ -23,6 +24,21 @@ function action(id: string) {
 }
 
 describe("using a move from the list", () => {
+  it("requires a held enemy for Meat Shield and never charges for half cover", () => {
+    const shield = action("meat-shield");
+    expect(blockReason(shield, ready, open)).toBe("Grapple an enemy first.");
+    for (const grappleCount of [1, 2]) {
+      const holding = { ...ready, grappleCount };
+      expect(blockReason(shield, holding, open)).toBeNull();
+      expect(
+        applySpend(holding, { apply: shield.apply, cost: shield.moxie }, open),
+      ).toMatchObject({
+        moxie: 4,
+        grappleCount,
+      });
+    }
+  });
+
   it("lets Dig Deep turn on once, then only come back by Exhaustion", () => {
     expect(blockReason(action("dig-deep"), ready, open)).toBeNull();
     const on = applySpend(ready, { apply: "dig-deep", cost: 0 }, open);

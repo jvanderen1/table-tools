@@ -19,11 +19,13 @@ import {
   BicepsFlexed,
   ShieldHalf,
   Footprints,
+  Minus,
+  Plus,
   Info,
   Flame,
 } from "lucide-react";
 import { cx } from "../../../lib/cx";
-import { Button, Card, Drawer, Stack, Text, Eyebrow } from "../../../ui";
+import { Button, Card, Drawer, IconButton, Stack, Text, Eyebrow } from "../../../ui";
 import {
   acBonus,
   buffName,
@@ -44,9 +46,12 @@ import {
 import { reasonText, signed } from "../rules/format";
 import {
   activeConditions,
+  canHoldGrapple,
   diedOf,
   effectsFor,
   isBloodied,
+  MAX_GRAPPLES,
+  meatShieldCover,
   type Sheet,
   MOXIE_MAX,
 } from "../rules/sheet";
@@ -288,7 +293,7 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
   }
 
   const effects = [
-    ...(sheet.holdingGrapple ? [{ text: "Half cover +2", tone: "good" as const }] : []),
+    ...(sheet.grappleCount > 0 ? [{ text: "Half cover +2", tone: "good" as const }] : []),
     ...(sheet.digDeepActive &&
     (sheet.exhaustion ?? 0) > 0 &&
     (sheet.exhaustion ?? 0) < EXHAUSTION_DEATH
@@ -426,17 +431,17 @@ function EffectRow({
   );
 }
 
-/** Half cover protects against everyone except the creature Gary is holding. */
 function armorClass(gary: GaryStats, sheet: Sheet) {
   const base = gary.ac + acBonus(sheet.buffs);
-  return { base, covered: sheet.holdingGrapple ? base + 2 : null };
+  const cover = meatShieldCover(sheet);
+  return { base, covered: cover ? base + cover : null };
 }
 
 export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
   const gary = useGary();
   const e = effectsFor(sheet, gary);
   const ac = armorClass(gary, sheet);
-  if (!e.any && !sheet.holdingGrapple && !e.dead) {
+  if (!e.any && !sheet.grappleCount && !e.dead) {
     return (
       <Text tone="tertiary">
         No conditions. Gary has {signed(gary.attack)} to hit, {signed(gary.athletics)}{" "}
@@ -487,8 +492,8 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
         detail={joinDetail(
           rollReasons(e.attack),
           penaltyNote,
-          sheet.holdingGrapple
-            ? "Grappler grants Advantage against the creature Gary is holding."
+          sheet.grappleCount
+            ? "Grappler gives Gary Advantage against any creature he holds."
             : undefined,
         )}
       />
@@ -545,7 +550,7 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
                       : signed(
                           gary.saves[id] -
                             pen +
-                            (id === "dex" && sheet.holdingGrapple ? 2 : 0),
+                            (id === "dex" ? meatShieldCover(sheet) : 0),
                         )}
                     {!fail && s.effect.roll === "disadvantage" ? " Dis" : ""}
                   </span>
@@ -562,8 +567,8 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
                 ? `Dex Dis: ${reasonText(e.saves.dex.effect.disadvantage)}`
                 : undefined,
               penaltyNote,
-              sheet.holdingGrapple && e.saves.dex.autoFail.length === 0
-                ? `Dex saves are ${signed(gary.saves.dex - pen)} against the creature Gary is holding and ${signed(gary.saves.dex - pen + 2)} against everyone else.`
+              sheet.grappleCount > 0 && e.saves.dex.autoFail.length === 0
+                ? `Dex saves are ${signed(gary.saves.dex - pen)} against anyone Gary holds and ${signed(gary.saves.dex - pen + meatShieldCover(sheet))} against everyone else.`
                 : undefined,
             ) ?? "Unchanged"}
           </div>
@@ -575,12 +580,12 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
         value={
           ac.covered === null
             ? `AC ${ac.base}`
-            : `AC ${ac.base} vs grappled target · ${ac.covered} vs others`
+            : `AC ${ac.base} vs ${sheet.grappleCount} held · ${ac.covered} vs others`
         }
         badge={rollBadge(e.againstNear, true)}
         detail={joinDetail(
-          sheet.holdingGrapple
-            ? "Meat Shield grants half cover against everyone except the creature Gary is holding."
+          sheet.grappleCount
+            ? "Meat Shield gives half cover against anyone Gary isn’t holding. Two grapples still give +2."
             : undefined,
           e.againstNear.roll !== e.againstFar.roll
             ? `Within 5 ft: ${e.againstNear.roll} · Farther: ${e.againstFar.roll}`
@@ -713,7 +718,7 @@ export function CompactStatus({
   const active = [
     ...issues,
     ...(sheet.digDeepActive ? ["Dig Deep active"] : []),
-    ...(sheet.holdingGrapple ? ["Half cover +2"] : []),
+    ...(sheet.grappleCount ? ["Half cover +2"] : []),
     ...sheet.buffs.map(buffName),
   ];
   const ready = [
@@ -774,7 +779,7 @@ export function CompactStatus({
           aria-label={
             ac.covered === null
               ? `Open status, AC ${ac.base}`
-              : `Open status, AC ${ac.base} against the grappled target, ${ac.covered} against others`
+              : `Open status, AC ${ac.base} against ${sheet.grappleCount === 1 ? "the grappled target" : "both grappled targets"}, ${ac.covered} against others`
           }
           onClick={onStatus}
         >
@@ -787,7 +792,7 @@ export function CompactStatus({
           ) : (
             <span className="grid grid-cols-[auto_1fr] items-center gap-x-1 text-left text-xs font-medium leading-5 tabular-nums">
               <strong className="text-base leading-5">{ac.base}</strong>
-              <span>vs target</span>
+              <span>vs {sheet.grappleCount} held</span>
               <strong className="text-base leading-5 text-verdant">{ac.covered}</strong>
               <span>vs others</span>
             </span>
@@ -827,6 +832,8 @@ export function StatusBar({
 }) {
   const gary = useGary();
   const speed = effectsFor(sheet, gary).speed.value;
+  const count = sheet.grappleCount;
+  const canHold = canHoldGrapple(sheet);
   return (
     <Card>
       <div className="flex flex-col divide-y divide-line/70 px-3">
@@ -849,36 +856,46 @@ export function StatusBar({
             Full breakdown <ChevronRight className="size-4" aria-hidden />
           </button>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={sheet.holdingGrapple}
-          aria-label="Holding a grapple"
-          className="flex min-h-14 cursor-pointer items-center gap-2 text-left text-sm hover:bg-raised/60"
-          onClick={() => setSheet((s) => ({ ...s, holdingGrapple: !s.holdingGrapple }))}
+        <div
+          role="group"
+          aria-label="Grapples"
+          className="flex h-16 items-center gap-1 text-sm"
         >
-          <span
-            className={cx(
-              "relative h-6 w-10 shrink-0 rounded-full border",
-              sheet.holdingGrapple ? "border-verdant bg-verdant" : "border-line bg-well",
-            )}
-          >
-            <span
-              className={cx(
-                "absolute top-0.5 left-0.5 size-[1.125rem] rounded-full",
-                sheet.holdingGrapple ? "translate-x-4 bg-void" : "translate-x-0 bg-faint",
-              )}
-            />
-          </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-medium">Holding a grapple</span>
-            <span className="block text-xs text-faint">
-              {sheet.holdingGrapple
-                ? "Half cover against everyone else"
-                : "Turn on when Gary grabs someone"}
+            <span className="block font-medium">Grapples</span>
+            <span className="block text-xs text-muted">
+              {!canHold
+                ? "Can’t hold anyone"
+                : count === MAX_GRAPPLES
+                  ? "Both hands full"
+                  : "One per free hand"}
             </span>
           </span>
-        </button>
+          <IconButton
+            label="Release one grapple"
+            disabled={count === 0}
+            onClick={() => setSheet((s) => ({ ...s, grappleCount: s.grappleCount - 1 }))}
+          >
+            <Minus className="size-5" aria-hidden />
+          </IconButton>
+          <output
+            className={cx(
+              "w-12 text-center text-lg font-semibold tabular-nums",
+              count > 0 && "text-verdant",
+            )}
+            aria-label="Enemies held"
+          >
+            {count}
+            <span className="text-sm text-muted"> / {MAX_GRAPPLES}</span>
+          </output>
+          <IconButton
+            label="Add a grapple"
+            disabled={!canHold || count >= MAX_GRAPPLES}
+            onClick={() => setSheet((s) => ({ ...s, grappleCount: s.grappleCount + 1 }))}
+          >
+            <Plus className="size-5" aria-hidden />
+          </IconButton>
+        </div>
         <BuffControl sheet={sheet} setSheet={setSheet} />
       </div>
       <div className="flex flex-col gap-1 border-t border-line/80 px-3 pt-2 lg:gap-2 lg:pb-3">

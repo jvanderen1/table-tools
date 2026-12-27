@@ -110,11 +110,81 @@ describe("a guided strike", () => {
     tap("Grapple");
     tap("Shove");
     tap("Done");
-    expect(saved().holdingGrapple).toBe(true);
+    expect(saved().grappleCount).toBe(1);
     expect(screen.getByText(/Hug the problem/)).toBeTruthy();
     expect(saved().swings.at(-1)?.shoved).toBe(true);
     tap("Undo");
     expect(saved().swings.at(-1)?.shoved).toBeUndefined();
+  });
+
+  it("holds two enemies on separate hits and remembers which hits were used", () => {
+    const tool = render(createElement(GaryCombatTool));
+    tap(/^Attack \+9/);
+    tap("Use my dice");
+    tap("Hit");
+    tap(/On-hit options/);
+    expect(screen.getByText(/DC 17 STR or DEX/)).toBeTruthy();
+    tap("Grapple");
+    expect(button("Grappled").hasAttribute("disabled")).toBe(true);
+    tap("Done");
+    tap(/^Damage at table/);
+    tap("Next strike");
+    tap("Use my dice");
+    tap("Hit");
+    tap(/On-hit options/);
+    tap("Grapple second");
+    expect(button("Hands full").hasAttribute("disabled")).toBe(true);
+    tap("Done");
+    expect(saved().grappleCount).toBe(2);
+    expect(saved().swings.map((s) => s.grappled)).toEqual([true, true]);
+    tap("Undo");
+    expect(saved().grappleCount).toBe(1);
+    expect(saved().swings[1]?.grappled).toBeUndefined();
+    tap(/^Redo/);
+    tool.unmount();
+    render(createElement(GaryCombatTool));
+    expect(button("Add a grapple").hasAttribute("disabled")).toBe(true);
+    tap("Release one grapple");
+    expect(saved().grappleCount).toBe(1);
+    tap(/^Attack \+9/);
+    tap(/On-hit options/);
+    expect(button("Grappled").hasAttribute("disabled")).toBe(true);
+    tap("Done");
+    tap("Release one grapple");
+    expect(saved().grappleCount).toBe(0);
+    expect(button("Release one grapple").hasAttribute("disabled")).toBe(true);
+    expect(saved().swings.map((s) => s.spends)).toEqual([true, false]);
+  });
+
+  it("carries both grapples into the next turn and rolls Compression Lock once for both", () => {
+    render(createElement(GaryCombatTool));
+    tap("Add a grapple");
+    tap("Add a grapple");
+    tap(/^Attack \+9/);
+    tap("Use my dice");
+    tap("Hit");
+    tap(/On-hit options/);
+    expect(button("Hands full").hasAttribute("disabled")).toBe(true);
+    tap("Done");
+    tap("Reset turn");
+    expect(saved().grappleCount).toBe(2);
+    expect(saved().swings).toEqual([]);
+    tap("Back");
+    tap(/^While grappling/);
+    vi.mocked(rollDie).mockReturnValueOnce(1);
+    tap("Roll 1d10+5 for both");
+    const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
+    expect(log[0]).toMatchObject({
+      label: expect.stringContaining("Compression Lock"),
+      total: 6,
+    });
+    expect(rollDie).toHaveBeenCalledTimes(1);
+    expect(saved().turn.action).toBe(false);
+    expect(saved().moxie).toBe(5);
+    tap("Release one grapple");
+    expect(button("Roll 1d10+5")).toBeTruthy();
+    tap("Release one grapple");
+    expect(button("Grapple first").hasAttribute("disabled")).toBe(true);
   });
 
   it("refunds a table Haymaker on a hit only once, including after Undo and Redo", () => {
@@ -152,17 +222,38 @@ describe("a guided strike", () => {
   });
 });
 
+it("ends both holds when Gary is stunned and restores them together on Undo", () => {
+  localStorage.setItem(prefix + "tab", JSON.stringify("conds"));
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, grappleCount: 2 }),
+  );
+  render(createElement(GaryCombatTool));
+  tap("Stunned");
+  expect(saved().grappleCount).toBe(0);
+  expect(
+    screen
+      .getAllByRole("button", { name: "Add a grapple" })
+      .every((control) => control.hasAttribute("disabled")),
+  ).toBe(true);
+  tap("Undo");
+  expect(saved().grappleCount).toBe(2);
+  expect(saved().conditions.stunned).toBe(false);
+});
+
 it("shows both grapple AC values with Shield of Faith and applies cover only against others", () => {
   localStorage.setItem(
     prefix + "sheet",
     JSON.stringify({
       ...DEFAULT_SHEET,
+      grappleCount: undefined,
       holdingGrapple: true,
       buffs: [makeBuff("shield")],
     }),
   );
   localStorage.setItem(prefix + "tab", JSON.stringify("roll"));
   render(createElement(GaryCombatTool));
+  expect(saved().grappleCount).toBe(1);
   expect(
     screen.getAllByRole("button", {
       name: /AC 20 against the grappled target, 22 against others/,
@@ -174,6 +265,19 @@ it("shows both grapple AC values with Shield of Faith and applies cover only aga
   expect(button(/^Roll Dexterity save \+6/)).toBeTruthy();
   const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
   expect(log[0].total).toBe(18);
+  tap("Add a grapple");
+  expect(
+    screen.getAllByRole("button", {
+      name: /AC 20 against both grappled targets, 22 against others/,
+    }).length,
+  ).toBeGreaterThan(0);
+  expect(button(/^Roll Dexterity save \+6/)).toBeTruthy();
+  tap("Held targets");
+  expect(button(/^Roll Dexterity save \+4/)).toBeTruthy();
+  tap("Release one grapple");
+  tap("Release one grapple");
+  expect(screen.queryByRole("group", { name: "Dexterity save against" })).toBeNull();
+  expect(button(/^Roll Dexterity save \+4/)).toBeTruthy();
 });
 
 it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidance", () => {

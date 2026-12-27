@@ -10,6 +10,7 @@ describe("computeGary", () => {
     expect(gary.hpMax).toBe(103);
     expect(gary.ac).toBe(18);
     expect(gary.attack).toBe(9);
+    expect(gary.grappleDC).toBe(17);
     expect(gary.athletics).toBe(13);
     expect(gary.fisticuffsDie).toBe(10);
     expect(gary.fisticuffsBonus).toBe(5);
@@ -76,6 +77,7 @@ describe("computeGary", () => {
     expect(bare.scores.str).toBe(8);
     expect(bare.ac).toBe(15);
     expect(bare.attack).toBe(3);
+    expect(bare.grappleDC).toBe(11);
     expect(bare.athletics).toBe(7);
   });
 });

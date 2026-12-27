@@ -27,10 +27,15 @@ import {
 import { resolveD20, rollDie, withEdge } from "../rules/d20";
 import { reasonText, signed, withModifier } from "../rules/format";
 import { dieFaces, useRollLog, type RollLogEntry } from "../rules/rollLog";
-import { clamp, SWAGGER_ABILITIES, effectsFor, type Sheet, diedOf } from "../rules/sheet";
+import {
+  clamp,
+  SWAGGER_ABILITIES,
+  effectsFor,
+  type Sheet,
+  diedOf,
+  meatShieldCover,
+} from "../rules/sheet";
 import { useGary, diceText } from "../rules/stats";
-import type { StrikeResult } from "../rules/turn";
-import { unarmedDamage } from "../rules/strike";
 import { edgeFrame, effectWithBuff, modeNote, shownMode } from "../rules/advantage";
 import { resolveSwagger } from "../rules/spend";
 import { EdgeSwitch } from "./advantage";
@@ -173,14 +178,12 @@ export function RollPanel({
   const penalty = effects.d20Penalty;
 
   const [ignoreCover, setIgnoreCover] = useState(false);
-  if (ignoreCover && !sheet.holdingGrapple) setIgnoreCover(false);
+  const cover = meatShieldCover(sheet);
+  if (ignoreCover && !cover) setIgnoreCover(false);
   const saves: D20Spec[] = ABILITIES.map(({ id }) => ({
     id: `save-${id}`,
     label: `${ABILITY_NAME[id]} save`,
-    bonus:
-      gary.saves[id] -
-      penalty +
-      (id === "dex" && sheet.holdingGrapple && !ignoreCover ? 2 : 0),
+    bonus: gary.saves[id] - penalty + (id === "dex" && !ignoreCover ? cover : 0),
     effect: effectWithBuff(effects.saves[id].effect, sheet.buffs, "save", id),
     autoFail: effects.saves[id].autoFail,
     swagger: false,
@@ -358,7 +361,7 @@ export function RollPanel({
           automatically.
         </Text>
       )}
-      {group === "saves" && sheet.holdingGrapple && (
+      {group === "saves" && cover > 0 && (
         <div className="flex h-11 items-center gap-1 text-sm">
           <span className="shrink-0 font-medium">Dex save</span>
           <div
@@ -374,7 +377,11 @@ export function RollPanel({
                 className="h-11 rounded-lg text-[0.8125rem] font-medium text-muted hover:bg-raised aria-pressed:bg-raised aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-faint"
                 onClick={() => setIgnoreCover(held)}
               >
-                {held ? "Held target" : "Others +2"}
+                {held
+                  ? sheet.grappleCount === 1
+                    ? "Held target"
+                    : "Held targets"
+                  : "Others +2"}
               </button>
             ))}
           </div>
@@ -535,23 +542,45 @@ const ROLL_MATH = "text-sm tabular-nums text-muted";
 const ROLL_NOTES = "line-clamp-3 text-[0.8rem] leading-snug text-faint";
 const ROLL_FLAG = "inline-flex items-center gap-1.5 text-sm font-semibold";
 
-/** Compression Lock deals damage without spending a strike or consuming a critical hit. */
-export function DamageRoll({ disabled }: { disabled: boolean }) {
+/** Roll once for all held creatures. This is not an attack or a critical hit. */
+export function CompressionLockRoll({ count }: { count: number }) {
   const gary = useGary();
   const { record } = useRollLog();
-  const [result, setResult] = useState<StrikeResult | null>(null);
+  const [result, setResult] = useState<{ id: string; total: number } | null>(null);
+  const die = gary.fisticuffsDie;
+  const bonus = gary.mods.str;
+  const expression = diceText(die, bonus);
   function roll() {
-    const entry = unarmedDamage(gary, false);
-    setResult({ id: record(entry), total: entry.total, breakdown: entry.breakdown });
+    const face = rollDie(die);
+    const total = Math.max(0, face + bonus);
+    const id = record({
+      label: count > 1 ? "Compression Lock · per enemy" : "Compression Lock",
+      expression,
+      breakdown: withModifier(`d${die} (${face})`, bonus),
+      total,
+      faces: dieFaces(die, [face]),
+    });
+    setResult({ id, total });
   }
   return (
     <div className="grid grid-cols-[1fr_4rem] items-center gap-2">
-      <Button icon={Sword} disabled={disabled} onClick={roll}>
-        Roll damage {diceText(gary.fisticuffsDie, gary.fisticuffsBonus)}
+      <Button
+        icon={Sword}
+        disabled={count === 0}
+        onClick={roll}
+        className="h-12 px-1! text-sm!"
+      >
+        {count ? `Roll ${expression}${count > 1 ? " for both" : ""}` : "Grapple first"}
       </Button>
-      <span aria-live="polite" className="text-center text-2xl font-bold tabular-nums">
+      <span
+        aria-live="polite"
+        className="text-center text-2xl font-bold leading-6 tabular-nums"
+      >
         <RollHold rollId={result?.id} hold="…">
           {result?.total ?? "—"}
+          {count > 1 && (
+            <span className="block text-xs font-medium text-muted">each</span>
+          )}
         </RollHold>
       </span>
     </div>

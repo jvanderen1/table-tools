@@ -89,6 +89,8 @@ export type Swing = {
   haymaker?: boolean;
   critical?: boolean;
   shoved?: boolean;
+  /** This hit already earned a grapple, even if Gary has since let go. */
+  grappled?: boolean;
   /** This is the roll that spent the Action, Bonus, or Reaction. */
   spends: boolean;
 };
@@ -122,6 +124,7 @@ export function normalizeSwings(raw: unknown): Swing[] {
       ...(row.haymaker === true && { haymaker: true }),
       ...(typeof row.critical === "boolean" && { critical: row.critical }),
       ...(row.shoved === true && { shoved: true }),
+      ...(row.grappled === true && { grappled: true }),
     });
   }
   return swings.slice(-24);

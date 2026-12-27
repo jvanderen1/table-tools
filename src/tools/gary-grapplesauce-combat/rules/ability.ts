@@ -82,7 +82,7 @@ export type Effect =
   | { kind: "add-die"; die: "d10"; refundOnFail: true }
   | { kind: "succeed-instead" }
   | { kind: "escape-disadvantage" }
-  | { kind: "damage-grappled"; formula: "1d10+5" }
+  | { kind: "damage-grappled"; formula: "fisticuffs-plus-str" }
   | { kind: "damage-bonus"; formula: "con-plus-exhaustion"; duration: "1-minute" }
   | { kind: "dodge" }
   | { kind: "help" };
@@ -394,7 +394,7 @@ export const ABILITIES = [
     name: "Meat Shield",
     part: "reaction",
     summary:
-      "A creature you are not grappling misses you. Spend 1 Moxie and they make that same attack against a creature you have grappled. Half cover while you hold someone is free and is not this button.",
+      "When someone you aren’t holding misses you, spend 1 Moxie and your Reaction to make them reroll the attack against one enemy you hold. Half cover is free.",
     moxie: 1,
     apply: "moxie",
     trigger: { kind: "reaction", event: "they-miss-you" },
@@ -402,11 +402,11 @@ export const ABILITIES = [
     bits: [
       {
         label: "Redirect",
-        text: "A creature you are not grappling misses you. Spend 1 Moxie and they make that same attack against a creature you have grappled.",
+        text: "When someone you aren’t holding misses you, choose one enemy you hold. Spend 1 Moxie and your Reaction to make the attacker reroll against that enemy.",
       },
       {
         label: "Half cover",
-        text: "While you hold someone, half cover against everyone else is free. It is not this button.",
+        text: "Holding one or two enemies gives you +2 AC and +2 to Dexterity saves against anyone you aren’t holding. Half cover costs no Moxie.",
       },
     ],
     group: "reaction",
@@ -543,15 +543,15 @@ export const ABILITIES = [
     name: "Compression Lock",
     part: "free",
     summary:
-      "No action. At the start of your turn, if you have a creature grappled, you can deal 1d10 + 5 bludgeoning to each of them. The +5 is your Strength modifier, as printed on the sheet.",
+      "At the start of your turn, you can roll 1d10 and add your Strength modifier. Each enemy you hold takes that much bludgeoning damage. No action required.",
     moxie: 0,
     apply: "moxie",
     trigger: { kind: "start-of-turn", while: "grappling" },
-    effects: [{ kind: "damage-grappled", formula: "1d10+5" }],
+    effects: [{ kind: "damage-grappled", formula: "fisticuffs-plus-str" }],
     bits: [
       {
         label: "Start of turn",
-        text: "No action. If you start your turn grappling creatures, you can deal 1d10 + 5 bludgeoning to each of them. The +5 is Strength.",
+        text: "At the start of your turn, roll your Fisticuffs die once and add your Strength modifier. Each enemy you hold takes that much bludgeoning damage. No action required.",
       },
     ],
     dice: ["damage"],
@@ -682,7 +682,7 @@ export const ON_HIT_RULES = {
   provoke: bitText("hard-knocks", "Provoke"),
   push: bitText("push", "Push 5 ft"),
   grapple:
-    "Heavy Hitter: on a hit, deal damage and Grapple. While you hold them, attacks against them have Advantage (Grappler), and dragging a creature your size or smaller costs no extra movement.",
+    "Heavy Hitter lets you deal damage and try to grapple on each hit. You need a free hand per enemy. The target must be at most one size larger and fail a Strength or Dexterity save. You have Advantage against anyone you hold. Dragging a creature your size or smaller costs no extra movement.",
   shove:
     "Heavy Hitter: on a hit, deal damage and Shove. Stop and Drop lets you Grapple and Shove on the same hit if you do not use a mastery property.",
 } as const;

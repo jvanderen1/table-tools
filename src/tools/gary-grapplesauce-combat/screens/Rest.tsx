@@ -258,6 +258,7 @@ export function RestPanel({
             setSheet((s) => ({
               ...normalizeSheet(s),
               moxie: MOXIE_MAX,
+              grappleCount: 0,
               turn: DEFAULT_SHEET.turn,
               swings: [],
               crit: false,

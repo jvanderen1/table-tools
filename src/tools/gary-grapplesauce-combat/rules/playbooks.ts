@@ -37,7 +37,7 @@ export const PLAYBOOKS: PlaybookDef[] = [
     id: "while-grappling",
     title: "While you have them",
     blurb:
-      "Compression Lock can tick at the start of your turn. Inescapable taxes the escape.",
+      "At the start of your turn, roll Compression Lock once and deal that much damage to each enemy you hold.",
     gym: "Still Hugging.",
     when: "turn",
     tag: "Grapple",
@@ -122,7 +122,7 @@ export const PLAYBOOKS: PlaybookDef[] = [
     id: "react-meat-shield",
     title: "Meat Shield",
     blurb:
-      "Someone you are not grappling missed you. Half cover was already on. This spends 1 Moxie to redirect the attack.",
+      "When someone you aren’t holding misses you, spend 1 Moxie to redirect the attack to one enemy you hold.",
     gym: "Hug the problem.",
     when: "reaction",
     tag: "Reaction",

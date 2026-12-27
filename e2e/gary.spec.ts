@@ -238,6 +238,55 @@ test("a phone keeps each strike in reach, including table dice and a grapple", a
   await expect(button(/^One-Two Punch Bonus/)).toBeEnabled();
 });
 
+test("a phone tracks two holds and releases one at a time without moving the controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  await button(/^Attack \+9/).click();
+  for (const label of ["Grapple", "Grapple second"]) {
+    await button("Use my dice").click();
+    await button("Hit").click();
+    await button(/^On-hit options/).click();
+    await button(label).click({ trial: true });
+    const before = await button(label).boundingBox();
+    await button(label).click();
+    const after = button(label === "Grapple" ? "Grappled" : "Hands full");
+    await expect(after).toBeDisabled();
+    expect(await after.boundingBox()).toEqual(before);
+    await button("Done").click();
+    if (label === "Grapple") {
+      await button(/^Damage at table/).click();
+      await button("Next strike").click();
+    }
+  }
+  await button(/AC 18 against both grappled targets, 20 against others/).click();
+  const count = page.getByRole("status", { name: "Enemies held" });
+  const add = button("Add a grapple");
+  const release = button("Release one grapple");
+  await expect(count).toHaveText("2 / 2");
+  await expect(add).toBeDisabled();
+  await expect(release).toBeInViewport({ ratio: 1 });
+  const position = await release.boundingBox();
+  await release.click();
+  await expect(count).toHaveText("1 / 2");
+  await expect(
+    button(/AC 18 against the grappled target, 20 against others/),
+  ).toBeVisible();
+  expect(await release.boundingBox()).toEqual(position);
+  await release.click();
+  await expect(count).toHaveText("0 / 2");
+  await expect(release).toBeDisabled();
+  await expect(button("Open status, AC 18")).toBeVisible();
+  expect(await release.boundingBox()).toEqual(position);
+  await add.click();
+  await expect(count).toHaveText("1 / 2");
+  expect(
+    await page.locator("#root").evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+});
+
 test("manual turn edits require a deliberate tap and leave the guide available", async ({
   page,
 }) => {

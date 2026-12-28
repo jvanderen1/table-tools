@@ -137,12 +137,20 @@ function combatFeedback(step: HistoryEntry<Sheet> | undefined, next: Sheet) {
       color: "text-verdant",
     };
   }
-  if (
-    next.swings.some(
-      (s, i) => s.call === "hit" && s.critical && !prev.swings?.[i]?.critical,
-    )
-  ) {
-    return { text: "Critical hit", icon: Star, color: "text-gold-soft" };
+  for (const [i, swing] of next.swings.entries()) {
+    if (swing.call !== "hit" || !swing.critical) continue;
+    const before = prev.swings?.[i];
+    const accent = { icon: Star, color: "text-gold-soft" };
+    if (!before?.critical) return { text: "Critical hit", ...accent };
+    // The critical toggle resets after a roll. Show what the hit dealt.
+    if (swing.damage && !before.damage) {
+      const result = swing.damage === "table" ? "at table" : swing.damage.total;
+      return {
+        text: `Critical damage ${result}`,
+        compact: `Crit ${result}`,
+        ...accent,
+      };
+    }
   }
   return undefined;
 }

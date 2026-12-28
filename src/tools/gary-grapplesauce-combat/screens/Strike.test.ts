@@ -169,6 +169,9 @@ describe("a guided strike", () => {
     tap("Undo");
     tap(/^Damage due.*Strike 1 of 2/);
     tap(/^Damage at table 2d10/);
+    const feedback = screen.getByRole("status", { name: "Recent action" });
+    expect(feedback.textContent).toContain("Critical damage at table");
+    expect(feedback.textContent).not.toContain("damage off");
     tap("Next turn");
     expect(saved().swings).toEqual([]);
     expect(rollDie).not.toHaveBeenCalled();

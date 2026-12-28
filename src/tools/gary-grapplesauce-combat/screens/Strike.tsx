@@ -178,7 +178,7 @@ export function Strike({
                 i + 1 === number && (!done || rolling)
                   ? "border-gold-soft bg-gold"
                   : i < number
-                    ? "border-muted bg-muted/30"
+                    ? "border-muted bg-muted"
                     : "border-faint",
               )}
             />

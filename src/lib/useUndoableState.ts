@@ -14,6 +14,7 @@ export type HistoryEntry<T> = {
 export type Change = { label: string; key?: string } | null;
 
 type Store<T> = {
+  external?: boolean;
   value: T;
   past: HistoryEntry<T>[];
   future: HistoryEntry<T>[];
@@ -21,7 +22,7 @@ type Store<T> = {
 
 type Action<T> =
   | { type: "replace"; value: T }
-  | { type: "set"; next: T | ((prev: T) => T); at: number; id: string }
+  | { type: "set"; next: T | ((prev: T) => T); at: number; id: string; label?: string }
   | { type: "undo"; steps: number }
   | { type: "redo"; steps: number }
   | { type: "clear" };
@@ -36,7 +37,7 @@ type Options<T> = {
 
 export type Undoable<T> = {
   value: T;
-  set: (next: T | ((prev: T) => T)) => void;
+  set: (next: T | ((prev: T) => T), label?: string) => void;
   undo: (steps?: number) => void;
   redo: (steps?: number) => void;
   /** Drop the timeline. The current value stays. */
@@ -81,14 +82,14 @@ export function useUndoableState<T>(
   const reducer = useCallback(
     (s: Store<T>, a: Action<T>): Store<T> => {
       if (a.type === "replace")
-        return { value: normalize(a.value), past: [], future: [] };
+        return { value: normalize(a.value), past: [], future: [], external: true };
       if (a.type === "set") {
         const next = normalize(
           typeof a.next === "function" ? (a.next as (prev: T) => T)(s.value) : a.next,
         );
         if (same(next, s.value)) return s;
-        const change = describe(s.value, next);
-        if (!change) return { ...s, value: next };
+        const change = a.label ? { label: a.label } : describe(s.value, next);
+        if (!change) return { ...s, value: next, external: false };
         const changeKey = change.key ?? change.label;
         const last = s.past.at(-1);
         if (last && last.key === changeKey && a.at - last.at < coalesceMs) {
@@ -157,15 +158,17 @@ export function useUndoableState<T>(
       }),
     [valueKey, defaultValue],
   );
-  useLayoutEffect(() => write(valueKey, store.value), [valueKey, store.value]);
-  useLayoutEffect(
-    () => write(historyKey, { past: store.past, future: store.future }),
-    [historyKey, store.past, store.future],
-  );
+  useLayoutEffect(() => {
+    if (!store.external) write(valueKey, store.value);
+  }, [valueKey, store.value, store.external]);
+  useLayoutEffect(() => {
+    if (!store.external) write(historyKey, { past: store.past, future: store.future });
+  }, [historyKey, store.past, store.future, store.external]);
 
-  const set = useCallback((next: T | ((prev: T) => T)) => {
+  const set = useCallback((next: T | ((prev: T) => T), label?: string) => {
     dispatch({
       type: "set",
+      label,
       next,
       at: Date.now(),
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,

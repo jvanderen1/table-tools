@@ -14,6 +14,8 @@ export type Progress =
   | { status: "conflict"; conflict: Conflict }
   | { status: "error"; message: string };
 export type Device = {
+  settled?(): Promise<void>;
+  blocked?(): boolean;
   read(): Save;
   apply(local: Save, merged: Save): void;
   base(): Revision | null;
@@ -108,6 +110,16 @@ export function startSession(
   async function flush(decision?: { conflict: Conflict; choices: Choices }) {
     if (stopped || writing || !online || cached || !remote) return;
     try {
+      // A queued save can still lose a race with another tab or fail verification.
+      if (device.settled) await device.settled();
+      if (stopped || writing || !online || cached || !remote) return;
+      if (device.blocked?.()) {
+        report({
+          status: "error",
+          message: "Sync paused until the device can save again.",
+        });
+        return;
+      }
       const local = device.read();
       const { merged, conflicts } = reconcile(base?.data ?? defaults, local, remote.data);
       if (conflicts.length) {

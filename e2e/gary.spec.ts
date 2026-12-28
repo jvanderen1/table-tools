@@ -89,7 +89,7 @@ test("spends Haymaker and undoes it from the plan", async ({ page }) => {
   const moxie = (left: number) =>
     page.getByRole("button", { name: `Set Moxie, ${left} of 5` });
   await expect(moxie(4)).toBeVisible();
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(moxie(5)).toBeVisible();
   await expect(page.getByRole("button", { name: /^Use Haymaker/ })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();

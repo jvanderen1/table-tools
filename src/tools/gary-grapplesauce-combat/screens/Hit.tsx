@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import {
   Calculator,
+  RotateCw,
   Circle,
   CircleCheck,
   Hash,
@@ -72,6 +73,7 @@ const HIT_MODES: { id: Effectiveness; label: string; hint: string }[] = [
 ];
 
 type DamageOutcome = {
+  applied?: { amount: number; hp: number; intent: HpIntent };
   tone: "info" | "warning" | "success";
   title: string;
   detail: string;
@@ -312,6 +314,19 @@ export function DamageAdjuster({
     DEFAULT_DAMAGE_UI,
   );
   const [outcome, setOutcome] = useState<DamageOutcome | null>(null);
+  // A new note and its sheet update land together. A later Undo, restore or
+  // external replacement must dismiss that note, even when HP stays the same.
+  const [previous, setPrevious] = useState({ sheet, outcome });
+  if (previous.sheet !== sheet || previous.outcome !== outcome) {
+    setPrevious({ sheet, outcome });
+    if (outcome && previous.outcome === outcome && previous.sheet !== sheet)
+      setOutcome(null);
+  }
+  const applied = outcome?.applied?.intent === intent ? outcome.applied : undefined;
+  const repeat =
+    applied && !diedOf(sheet) && (intent === "hit" ? sheet.hp > 0 : sheet.hp < gary.hpMax)
+      ? applied.amount
+      : 0;
   const pending = !!outcome?.rollId && outcome.rollId === pendingId;
   const [zeroCrit, setZeroCrit] = useState(false);
   if (sheet.hp > 0 && zeroCrit) setZeroCrit(false);
@@ -330,6 +345,7 @@ export function DamageAdjuster({
   if ((ui.intent ?? "hit") !== intent) setUi({ ...ui, intent, amount: "0" });
 
   function setAmount(next: string) {
+    setOutcome(null);
     const cleaned = next.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
     setUi((u) => ({ ...u, amount: cleaned === "" ? "0" : cleaned }));
   }
@@ -338,11 +354,11 @@ export function DamageAdjuster({
     setAmount(String(Math.max(0, raw + delta)));
   }
 
-  function takeDamage() {
-    if (!canTakeDamage) return;
-    const finalDamage = preview;
+  function takeDamage(amount = raw) {
+    const finalDamage = modifyDamage(amount, resolved);
+    if (finalDamage <= 0 || diedOf(sheet)) return;
     const before = { hp: sheet.hp, tempHp: sheet.tempHp };
-    const after = landing;
+    const after = previewHit(sheet, finalDamage, gary.hpMax, zeroCrit);
     const { massive, failuresAdded } = after;
     setSheet((s) => {
       const next = commitHit(s, after);
@@ -362,7 +378,7 @@ export function DamageAdjuster({
     }
 
     const bits = [
-      `${raw} ${typeLabel}`,
+      `${amount} ${typeLabel}`,
       resolved !== "normal" ? `${resolved} → ${finalDamage}` : `${finalDamage} taken`,
     ];
     if (after.absorbedByTemp > 0) {
@@ -396,10 +412,16 @@ export function DamageAdjuster({
     }
 
     if (after.hp === 0) onIntentChange("heal", true);
-    setOutcome({ tone, title, detail: bits.join(" · ") });
+    setAmount("0");
+    setOutcome({
+      tone,
+      title,
+      detail: bits.join(" · "),
+      applied: { amount, hp: before.hp, intent: "hit" },
+    });
   }
 
-  function heal() {
+  function heal(amount = raw) {
     if (diedOf(sheet)) {
       setOutcome({
         tone: "warning",
@@ -412,7 +434,7 @@ export function DamageAdjuster({
       return;
     }
     if (sheet.hp >= gary.hpMax) return;
-    if (raw <= 0) {
+    if (amount <= 0) {
       setOutcome({
         tone: "warning",
         title: "Nothing to heal",
@@ -420,10 +442,12 @@ export function DamageAdjuster({
       });
       return;
     }
-    const next = clamp(sheet.hp + raw, 0, gary.hpMax);
+    const next = clamp(sheet.hp + amount, 0, gary.hpMax);
     const wasDown = sheet.hp <= 0;
     setSheet((s) => wake(s, next));
+    setAmount("0");
     setOutcome({
+      applied: { amount, hp: sheet.hp, intent: "heal" },
       tone: "success",
       title: "Healed",
       detail: `+${next - sheet.hp} HP (${sheet.hp} → ${next})${wasDown ? ". Death saves cleared." : "."}`,
@@ -486,7 +510,10 @@ export function DamageAdjuster({
           setSheet={setSheet}
           amount={intent === "heal" ? raw : 0}
           hpMax={gary.hpMax}
-          onNote={setOutcome}
+          onNote={(note) => {
+            setAmount("0");
+            setOutcome(note);
+          }}
           outcome={outcome}
         />
       ) : null}
@@ -514,13 +541,14 @@ export function DamageAdjuster({
                 {warning}
               </span>
             )}
-            HP {sheet.hp} →{" "}
+            {applied && <CircleCheck className="size-4 text-verdant" aria-hidden />}
+            HP {applied?.hp ?? sheet.hp} →{" "}
             <strong
               className={cx(
                 "text-base",
-                nextHp < sheet.hp
+                nextHp < (applied?.hp ?? sheet.hp)
                   ? "text-crimson-soft"
-                  : nextHp > sheet.hp
+                  : nextHp > (applied?.hp ?? sheet.hp)
                     ? "text-verdant"
                     : "text-ink",
               )}
@@ -554,7 +582,10 @@ export function DamageAdjuster({
               label="Damage type"
               className="h-12 pl-2! capitalize"
               value={ui.type}
-              onChange={(value) => setUi((u) => ({ ...u, type: value as DamageType }))}
+              onChange={(value) => {
+                setOutcome(null);
+                setUi((u) => ({ ...u, type: value as DamageType }));
+              }}
               options={DAMAGE_TYPES.map((id) => ({
                 id,
                 label: id[0]!.toUpperCase() + id.slice(1),
@@ -563,11 +594,23 @@ export function DamageAdjuster({
           )}
         </div>
         <div role="group" aria-label="Adjust amount" className="grid grid-cols-5 gap-1.5">
+          {!!repeat && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RotateCw}
+              className="col-span-2 px-1! tabular-nums"
+              aria-label={`Repeat ${repeat} ${intent === "hit" ? "damage" : "healing"}`}
+              onClick={() => (intent === "hit" ? takeDamage(repeat) : heal(repeat))}
+            >
+              Repeat {repeat}
+            </Button>
+          )}
           {[-5, -1, 1, 5, 10].map((delta) => (
             <Button
               key={delta}
               size="sm"
-              className="px-1! tabular-nums"
+              className={cx("px-1! tabular-nums", repeat > 0 && delta < 0 && "hidden!")}
               disabled={raw === 0 && delta < 0}
               aria-label={`${delta > 0 ? "Increase" : "Decrease"} amount by ${Math.abs(delta)}`}
               onClick={() => bump(delta)}
@@ -611,7 +654,10 @@ export function DamageAdjuster({
                           ? "border-gold/70 bg-raised text-ink"
                           : "border-line bg-well/70 text-muted hover:border-gold/40 hover:text-ink",
                       )}
-                      onClick={() => setUi((u) => ({ ...u, effectiveness: mode.id }))}
+                      onClick={() => {
+                        setOutcome(null);
+                        setUi((u) => ({ ...u, effectiveness: mode.id }));
+                      }}
                     >
                       {mode.label}
                     </button>
@@ -625,7 +671,10 @@ export function DamageAdjuster({
                 type="button"
                 aria-pressed={magical}
                 disabled={!physical}
-                onClick={() => setUi((u) => ({ ...u, magical: !u.magical }))}
+                onClick={() => {
+                  setOutcome(null);
+                  setUi((u) => ({ ...u, magical: !u.magical }));
+                }}
                 className={cx(
                   "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                   magical
@@ -692,7 +741,7 @@ export function DamageAdjuster({
           variant="danger"
           icon={HeartCrack}
           disabled={!canTakeDamage}
-          onClick={takeDamage}
+          onClick={() => takeDamage()}
         >
           Take {preview} damage
         </Button>
@@ -702,7 +751,7 @@ export function DamageAdjuster({
             variant="primary"
             icon={HeartPulse}
             disabled={diedOf(sheet) != null || !raw || sheet.hp >= gary.hpMax}
-            onClick={heal}
+            onClick={() => heal()}
           >
             Heal
           </Button>
@@ -720,6 +769,7 @@ export function DamageAdjuster({
                 return;
               }
               const wasDown = sheet.hp <= 0;
+              setAmount("0");
               setSheet((s) => wake(s, gary.hpMax));
               setOutcome({
                 tone: "success",
@@ -775,6 +825,7 @@ export function DamageAdjuster({
               icon={ShieldPlus}
               disabled={raw <= 0}
               onClick={() => {
+                setAmount("0");
                 const next = sheet.tempHp + raw;
                 setSheet((s) => ({ ...s, tempHp: s.tempHp + raw }));
                 setOutcome({

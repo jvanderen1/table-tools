@@ -15,10 +15,15 @@ import { localDevice } from "./device";
 
 beforeEach(async () => {
   vi.useFakeTimers();
+  const data = new Map<string, string>();
   resetStoreForTests({
-    readAll: async () => [],
-    put: async () => {},
-    remove: async () => {},
+    readAll: async () => [...data],
+    put: async (key, value) => {
+      data.set(key, value);
+    },
+    remove: async (key) => {
+      data.delete(key);
+    },
   });
   localStorage.clear();
   await loadStore();

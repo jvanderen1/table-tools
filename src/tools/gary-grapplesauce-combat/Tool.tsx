@@ -33,6 +33,7 @@ import { usePersistentState } from "../../lib/usePersistentState";
 import { checkpoint } from "../../lib/sync/journal";
 import { trackAction } from "./rules/sessionStats";
 import { useUndoableState } from "../../lib/useUndoableState";
+import { animatedDice, diceIntent, prepareDice } from "../../ui/diceEngine";
 import { DiceShow } from "../../ui/DiceShow";
 import { playDiceSound } from "../../ui/diceSound";
 import { useDicePrefs } from "../../lib/dicePrefs";
@@ -154,9 +155,6 @@ function loadSheet(raw: Sheet) {
 const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
 const Sessions = lazyPage(() => import("./screens/Journal").then((m) => m.Sessions));
 export function GaryCombatTool() {
-  return useParams()["*"] === "display" ? <Display /> : <CombatSheet />;
-}
-function CombatSheet() {
   const sheetHistory = useUndoableState<Sheet>(
     "gary-grapplesauce-combat:sheet",
     DEFAULT_SHEET,
@@ -186,12 +184,12 @@ function CombatSheet() {
     [sheetRaw, hpMax],
   );
   const setSheet = useCallback(
-    (next: Sheet | ((prev: Sheet) => Sheet)) =>
+    (next: Sheet | ((prev: Sheet) => Sheet), label?: string) =>
       setSheetRaw((prev) => {
         const current = prev.hp > hpMax ? { ...prev, hp: hpMax } : prev;
         const value = typeof next === "function" ? next(current) : next;
         return trackAction(current, value.hp > hpMax ? { ...value, hp: hpMax } : value);
-      }),
+      }, label),
     [setSheetRaw, hpMax],
   );
   const path = useParams()["*"] ?? "";
@@ -259,16 +257,9 @@ function CombatSheet() {
       record: (roll) => {
         const entry: RollLogEntry = { ...roll, id: rollId(), at: Date.now() };
         setRollLog((prev) => [entry, ...prev].slice(0, ROLL_LOG_MAX));
-        if (dicePrefs.motion && entry.faces && entry.faces.length > 0) {
-          setPremiere(entry);
-          if (dicePrefs.sound) {
-            const shown = entry.faces.reduce(
-              (count, face) => count + (face.sides === 100 ? 2 : 1),
-              0,
-            );
-            playDiceSound(shown, entry.flag);
-          }
-        }
+        const shown = dicePrefs.motion ? animatedDice(entry.faces) : 0;
+        setPremiere(shown ? entry : null);
+        if (shown && dicePrefs.sound) playDiceSound(shown, entry.flag);
         return entry.id;
       },
       clear: () => setRollLog([]),
@@ -356,6 +347,7 @@ function CombatSheet() {
   }
 
   function navigate(id: MainTab) {
+    if (id === "roll") prepareDice();
     if (id !== tab) openPage(id === "hp" ? hpPage() : id);
     else {
       document.getElementById("root")?.scrollTo({ top: 0 });
@@ -376,6 +368,7 @@ function CombatSheet() {
     >
       <button
         type="button"
+        {...diceIntent}
         title={initNote || undefined}
         aria-label={`Roll initiative ${signed(gary.initiative - penalty)}`}
         className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-inherit hover:text-gold-soft focus-visible:text-gold-soft"

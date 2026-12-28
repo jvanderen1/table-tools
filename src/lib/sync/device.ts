@@ -1,4 +1,11 @@
-import { saveFailed, storeGet, storeSet, subscribeWrites } from "../kv";
+import {
+  saveFailed,
+  storeGet,
+  storeSet,
+  subscribeWrites,
+  subscribeSaves,
+  whenStored,
+} from "../kv";
 import { applyLocal, prefix, readLocal, readRevision, sections } from "./data";
 import type { Device } from "./session";
 import { BASE_KEY } from "./sections";
@@ -8,6 +15,8 @@ export const OWNER_KEY = "table-tools-sync:owner";
 
 export function localDevice(uid: string): Device {
   return {
+    settled: whenStored,
+    blocked: saveFailed,
     read() {
       if (saveFailed()) throw new Error("Local storage unavailable");
       return readLocal();
@@ -28,9 +37,14 @@ export function localDevice(uid: string): Device {
       storeSet(BASE_KEY, JSON.stringify({ uid, schema: 1, ...revision }));
     },
     subscribe(listener) {
-      return subscribeWrites((key) => {
+      const writes = subscribeWrites((key) => {
         if (sections.some((section) => prefix + section === key)) listener();
       });
+      const saves = subscribeSaves(listener);
+      return () => {
+        writes();
+        saves();
+      };
     },
   };
 }

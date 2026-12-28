@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, Check, ChevronRight, Dices, Flame, Grab, Star } from "lucide-react";
+import { diceIntent } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
 import { Button, Drawer } from "../../../ui";
 import { resolveD20, rollDie, withEdge } from "../rules/d20";
@@ -236,6 +237,7 @@ export function Strike({
               className={cx(ACTION, "flex-[1.35]!")}
               icon={Dices}
               disabled={locked}
+              {...diceIntent}
               onClick={() => start(false)}
             >
               Roll to hit

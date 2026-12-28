@@ -106,3 +106,41 @@ it("previews an atomic attunement swap before changing Gary’s stats", () => {
   ).toBe("true");
   expect(screen.getByText("Attuned 3/3")).toBeTruthy();
 });
+
+it("filters the bag by nickname, original name and notes without changing items", () => {
+  render(createElement(Gear));
+  const find = (value: string) =>
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search inventory" }), {
+      target: { value },
+    });
+  const select = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+  const count = () => screen.getByRole("status", { name: "Inventory count" }).textContent;
+  find("GIANT belt");
+  expect(count()).toBe("1 of 6 items");
+  expect(screen.getByRole("switch", { name: "Equip Lifting Belt" })).toBeTruthy();
+  find("pull-up");
+  select("Equipped");
+  expect(count()).toBe("1 of 6 items");
+  select("Attuned");
+  expect(count()).toBe("0 of 6 items");
+  fireEvent.click(screen.getByRole("button", { name: "Show all gear" }));
+  expect(count()).toBe("6 items");
+  select("Attuned");
+  expect(count()).toBe("3 of 6 items");
+  find("no armor");
+  expect(screen.getByRole("switch", { name: "Equip Wrist Wraps" })).toBeTruthy();
+});
+it("keeps singles quiet and leaves both controls in place while adjusting quantity", () => {
+  render(createElement(Gear));
+  const more = () => screen.queryByRole("button", { name: "One more The Towel" });
+  const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  expect(more()).toBeNull();
+  tap("Quantity of The Towel, 1");
+  tap("One fewer The Towel");
+  expect(
+    screen.getByRole("button", { name: "One fewer The Towel" }).hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.click(more()!);
+  fireEvent.click(more()!);
+  expect(screen.getByText("2")).toBeTruthy();
+});

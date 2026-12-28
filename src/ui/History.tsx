@@ -56,10 +56,11 @@ export function UndoBar({
 }) {
   const [section, setSection] = useState<"steps" | "saves" | "sessions">("steps");
   const [open, setOpen] = useState(false);
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; step?: string } | null>(
+    null,
+  );
   const toastRef = useRef<HTMLDivElement>(null);
   const message = usePresence(toast, toastRef);
-  const timer = useRef<number | undefined>(undefined);
 
   const past: TaggedStep[] = tracks
     .flatMap((track) => track.timeline.past.map((e) => ({ ...e, track })))
@@ -70,9 +71,35 @@ export function UndoBar({
   const showTrack = tracks.length > 1;
 
   function announce(text: string) {
-    window.clearTimeout(timer.current);
     setToast({ id: Date.now(), text });
-    timer.current = window.setTimeout(() => setToast(null), 2600);
+  }
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  // Compare with both directions of history. Mount, Undo, Redo and a peer
+  // replacing a timeline can all expose an older step without making an edit.
+  const latest = past[0];
+  function snapshot() {
+    return {
+      id: latest?.id,
+      at: latest?.at,
+      steps: new Map([...past, ...future].map((item) => [item.id, item.at])),
+    };
+  }
+  const [previous, setPrevious] = useState(snapshot);
+  if (previous.id !== latest?.id || previous.at !== latest?.at) {
+    setPrevious(snapshot());
+    if (latest && previous.steps.get(latest.id) !== latest.at) {
+      const hp = latest.label.match(/^HP (\d+) → (\d+)$/);
+      const delta = hp ? Number(hp[2]) - Number(hp[1]) : 0;
+      const text = hp
+        ? `${delta > 0 ? "+" : "−"}${Math.abs(delta)} HP · ${hp[1]} → ${hp[2]}`
+        : latest.label;
+      setToast({ id: latest.at, text, step: latest.id });
+    } else if (toast?.step) setToast(null);
   }
 
   function undoLatest() {
@@ -146,7 +173,6 @@ export function UndoBar({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      window.clearTimeout(timer.current);
     };
   }, []);
 
@@ -164,9 +190,22 @@ export function UndoBar({
               ref={toastRef}
               data-closing={!toast || undefined}
               role="status"
-              className="floating-notice pointer-events-none absolute bottom-full left-1/2 mb-2 w-max max-w-[90vw] -translate-x-1/2 rounded-lg border border-gold/40 bg-surface px-3 py-2 text-[0.8rem] text-gold-soft shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)]"
+              aria-label="Recent action"
+              inert={!toast}
+              className="floating-notice pointer-events-none absolute bottom-full left-1/2 mb-2 flex min-h-11 w-max max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-xl border border-gold/40 bg-surface pl-3 pr-1 text-sm text-gold-soft tabular-nums shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)]"
             >
-              {message.text}
+              <span className="line-clamp-2 min-w-0 py-1.5 pr-2">{message.text}</span>
+              {message.step && message.step === latest?.id && (
+                <button
+                  type="button"
+                  aria-label="Undo latest change"
+                  onClick={undoLatest}
+                  className="pointer-events-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 font-semibold text-gold hover:bg-raised"
+                >
+                  <Undo2 aria-hidden className="size-4" />
+                  Undo
+                </button>
+              )}
             </div>
           ) : null}
           <div

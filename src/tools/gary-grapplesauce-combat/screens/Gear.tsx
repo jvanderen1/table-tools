@@ -55,6 +55,7 @@ import {
   CardBody,
   CardHeader,
   Drawer,
+  Segmented,
   Pill,
   Stack,
   Text,
@@ -340,6 +341,76 @@ function itemStatus(item: InventoryItem, canAttune: boolean) {
   };
 }
 
+type InventoryFilter = "all" | "equipped" | "attuned";
+
+function Quantity({
+  item,
+  bump,
+}: {
+  item: InventoryItem;
+  bump: (id: string, delta: number) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const compact = item.qty === 1 && !expanded;
+  const toggle = useRef<HTMLButtonElement>(null);
+  return (
+    <div
+      className="flex shrink-0 items-center"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && item.qty === 1) {
+          setExpanded(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
+      {item.qty === 1 ? (
+        <button
+          type="button"
+          ref={toggle}
+          className="grid size-11 place-items-center rounded-lg bg-well/50 text-sm font-medium tabular-nums text-muted hover:bg-raised hover:text-ink"
+          aria-label={`Quantity of ${item.name}, 1`}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          ×1
+        </button>
+      ) : (
+        <span className="w-11 text-center text-sm font-semibold tabular-nums">
+          {item.qty}
+        </span>
+      )}
+      {!compact && (
+        <button
+          type="button"
+          className={STEP}
+          aria-label={`One fewer ${item.name}`}
+          disabled={item.qty <= 0}
+          onClick={() => {
+            setExpanded(true);
+            bump(item.id, -1);
+          }}
+        >
+          <Minus className="size-3.5" aria-hidden />
+        </button>
+      )}
+      {!compact && (
+        <button
+          type="button"
+          className={STEP}
+          aria-label={`One more ${item.name}`}
+          disabled={item.qty >= QTY_MAX}
+          onClick={() => {
+            setExpanded(true);
+            bump(item.id, 1);
+          }}
+        >
+          <Plus className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function InventoryPanel({
   inventory,
   setInventory,
@@ -351,8 +422,25 @@ export function InventoryPanel({
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<InventoryFilter>("all");
+  function filterItems(search: string, mode: InventoryFilter) {
+    setQuery(search);
+    setFilter(mode);
+    setEditing(null);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }
   const { items, coins } = inventory;
   const attunedCount = items.filter((i) => i.attuned).length;
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const visible = items.filter((item) => {
+    if (editing === item.id) return true;
+    if (filter !== "all" && !item[filter]) return false;
+    const text = [item.name, item.aka, item.note, ...item.effects.map(effectLabel)]
+      .join(" ")
+      .toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 
   function patchItem(id: string, patch: Partial<InventoryItem>) {
     setInventory((inv) => ({
@@ -379,8 +467,7 @@ export function InventoryPanel({
   function addOfficial(entry: CatalogEntry) {
     const id = itemId();
     setInventory((inv) => addFromCatalog(inv, entry, id));
-    setEditing(null);
-    if (listRef.current) listRef.current.scrollTop = 0;
+    filterItems("", "all");
   }
 
   function addCustom(name: string) {
@@ -404,8 +491,7 @@ export function InventoryPanel({
         ],
       };
     });
-    setEditing(null);
-    if (listRef.current) listRef.current.scrollTop = 0;
+    filterItems("", "all");
   }
 
   function removeItem(item: InventoryItem) {
@@ -432,8 +518,8 @@ export function InventoryPanel({
               setInventory(next);
               setPreview(undefined);
               setBrowsing(false);
-              setEditing(null);
-              if (listRef.current) listRef.current.scrollTop = 0;
+              if (preview.entry) filterItems("", "all");
+              else setEditing(null);
             }}
             cancel={() => setPreview(undefined)}
           />
@@ -452,15 +538,44 @@ export function InventoryPanel({
           Inventory
         </CardHeader>
         <CardBody>
-          <Stack gap={14}>
-            <Button
-              variant="primary"
-              icon={Plus}
-              aria-haspopup="dialog"
-              onClick={() => setBrowsing(true)}
-            >
-              Add item
-            </Button>
+          <Stack gap={10}>
+            <div className="flex items-center gap-2">
+              <label className="relative min-w-0 flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                  aria-hidden
+                />
+                <input
+                  className={cx(FIELD, "h-11 w-full pl-9! text-base!")}
+                  type="search"
+                  aria-label="Search inventory"
+                  placeholder="Find gear"
+                  value={query}
+                  onChange={(event) => filterItems(event.target.value, filter)}
+                />
+              </label>
+              <Button
+                variant="primary"
+                className="shrink-0"
+                size="sm"
+                icon={Plus}
+                aria-haspopup="dialog"
+                onClick={() => setBrowsing(true)}
+              >
+                Add item
+              </Button>
+            </div>
+            <Segmented
+              label="Inventory filter"
+              value={filter}
+              columns={3}
+              onChange={(mode) => filterItems(query, mode)}
+              options={[
+                { id: "all", label: "All" },
+                { id: "equipped", label: "Equipped" },
+                { id: "attuned", label: "Attuned" },
+              ]}
+            />
             <Drawer
               open={browsing}
               title="Item catalog"
@@ -476,22 +591,33 @@ export function InventoryPanel({
               />
             </Drawer>
             <div className="flex justify-between gap-2 text-xs text-muted">
-              <span>
-                {items.length} {items.length === 1 ? "item" : "items"}
+              <span role="status" aria-label="Inventory count">
+                {visible.length === items.length
+                  ? items.length
+                  : `${visible.length} of ${items.length}`}{" "}
+                {items.length === 1 ? "item" : "items"}
               </span>
-              <span>Tap a name to edit</span>
+              <span>Tap a count or name to edit</span>
             </div>
             <ul
               ref={listRef}
               className="m-0 flex h-[26rem] list-none flex-col divide-y divide-line overflow-y-auto overscroll-contain p-0"
-              aria-label={`${items.length} items`}
+              aria-label={`${visible.length} ${visible.length === 1 ? "item" : "items"}`}
             >
               {items.length === 0 ? (
                 <li className="grid h-full place-items-center text-sm text-faint">
                   Nothing carried. Add an item above.
                 </li>
               ) : null}
-              {items.map((item) => {
+              {items.length > 0 && !visible.length && (
+                <li className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted">
+                  No gear matches these filters.
+                  <Button size="sm" onClick={() => filterItems("", "all")}>
+                    Show all gear
+                  </Button>
+                </li>
+              )}
+              {visible.map((item) => {
                 const canAttune = item.attuned || attunedCount < ATTUNE_MAX;
                 if (editing === item.id) {
                   return (
@@ -511,34 +637,9 @@ export function InventoryPanel({
                 return (
                   <li
                     key={item.id}
-                    className={cx(
-                      "flex min-h-14 shrink-0 items-center gap-1 py-1.5",
-                      item.qty === 0 && "opacity-50",
-                    )}
+                    className="flex min-h-14 shrink-0 items-center gap-1 py-1.5"
                   >
-                    <div className="flex shrink-0 items-center">
-                      <button
-                        type="button"
-                        className={STEP}
-                        aria-label={`One fewer ${item.name}`}
-                        disabled={item.qty <= 0}
-                        onClick={() => bumpQty(item.id, -1)}
-                      >
-                        <Minus className="size-3.5" aria-hidden />
-                      </button>
-                      <span className="w-[3ch] text-center text-sm font-semibold tabular-nums">
-                        {item.qty}
-                      </span>
-                      <button
-                        type="button"
-                        className={STEP}
-                        aria-label={`One more ${item.name}`}
-                        disabled={item.qty >= QTY_MAX}
-                        onClick={() => bumpQty(item.id, 1)}
-                      >
-                        <Plus className="size-3.5" aria-hidden />
-                      </button>
-                    </div>
+                    <Quantity item={item} bump={bumpQty} />
                     <button
                       type="button"
                       className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-raised/50"

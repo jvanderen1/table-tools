@@ -15,10 +15,10 @@ import {
   Ellipsis,
   ExternalLink,
   HeartCrack,
-  Monitor,
   ScrollText,
   ShieldAlert,
   Skull,
+  Star,
   Swords,
   Tent,
   UserRound,
@@ -46,6 +46,7 @@ import {
   CardHeader,
   Stack,
   Segmented,
+  TableDisplayLink,
 } from "../../ui";
 import { cx } from "../../lib/cx";
 import { PUGILIST_POST_URL, RULES_GLOSSARY_URL } from "./rules/conditions";
@@ -65,6 +66,7 @@ import { edgeFrame, effectWithBuff, modeNote, shownMode } from "./rules/advantag
 import { EdgeSwitch } from "./screens/advantage";
 import { DiceRoller } from "./screens/Dice";
 import {
+  Display,
   screens,
   hpPage,
   prepareTab,
@@ -149,9 +151,6 @@ function loadSheet(raw: Sheet) {
   });
 }
 
-const Display = lazyPage(() =>
-  import("./screens/TableDisplay").then((m) => m.TableDisplay),
-);
 const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
 const Sessions = lazyPage(() => import("./screens/Journal").then((m) => m.Sessions));
 export function GaryCombatTool() {
@@ -325,6 +324,7 @@ function CombatSheet() {
   const initNote = modeNote(initEffect, edgeFor("initiative"));
 
   const [more, setMore] = useState(false);
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [request, send] = useState<{ page: Page; shortcut: Shortcut }>();
   function favorite(destination: Page, id: string) {
     let pending = true;
@@ -341,10 +341,6 @@ function CombatSheet() {
     openPage(destination);
     document.getElementById("root")?.scrollTo({ top: 0 });
   }
-  function showTable() {
-    void go("/tools/" + meta.id + "/display");
-  }
-
   function openPage(next: Page, replace = false) {
     if (next !== page) void go(`/tools/${meta.id}/${next}`, { replace });
   }
@@ -475,6 +471,20 @@ function CombatSheet() {
                 </header>
                 {stats}
                 {initiative}
+                <Favorites
+                  inventory={inventory.value}
+                  open={favoritesOpen}
+                  show={setFavoritesOpen}
+                  run={favorite}
+                  onUse={(item) =>
+                    updateBag((bag) => ({
+                      ...bag,
+                      items: bag.items.map((i) =>
+                        i.id === item.id ? { ...i, qty: Math.max(0, i.qty - 1) } : i,
+                      ),
+                    }))
+                  }
+                />
                 {statusControls}
               </Stack>
             </div>
@@ -526,13 +536,7 @@ function CombatSheet() {
                       {item.label}
                     </Button>
                   ))}
-                  <Button
-                    icon={Monitor}
-                    {...onIntent(Display.preload)}
-                    onClick={showTable}
-                  >
-                    Table display
-                  </Button>
+                  <TableDisplayLink toolId={meta.id} onPrepare={Display.preload} />
                 </Stack>
               </Drawer>
               {(effects.dead && tab !== "status" && tab !== "gear" && tab !== "bio") ||
@@ -710,19 +714,16 @@ function CombatSheet() {
 
             <UndoBar
               shortcuts={
-                <Favorites
-                  inventory={inventory.value}
-                  display={showTable}
-                  run={favorite}
-                  onUse={(item) =>
-                    updateBag((bag) => ({
-                      ...bag,
-                      items: bag.items.map((i) =>
-                        i.id === item.id ? { ...i, qty: Math.max(0, i.qty - 1) } : i,
-                      ),
-                    }))
-                  }
-                />
+                <button
+                  type="button"
+                  className="toolbar-action sm:px-4"
+                  aria-haspopup="dialog"
+                  aria-expanded={favoritesOpen}
+                  onClick={() => setFavoritesOpen(true)}
+                >
+                  <Star aria-hidden className="size-[1.125rem] shrink-0 text-gold-soft" />
+                  <span>Favorites</span>
+                </button>
               }
               recording={!!sheet.session}
               saves={

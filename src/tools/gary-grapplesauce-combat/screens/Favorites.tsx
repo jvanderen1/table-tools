@@ -4,7 +4,6 @@ import {
   Backpack,
   Star,
   Swords,
-  Monitor,
   ArrowUp,
   Search,
   ChevronRight,
@@ -52,18 +51,19 @@ export function Favorites({
   inventory,
   onUse,
   run,
-  display,
+  open,
+  show,
 }: {
   inventory: Inventory;
   onUse: (item: InventoryItem) => void;
   run: (page: Page, id: string) => void;
-  display: () => void;
+  open: boolean;
+  show: (open: boolean) => void;
 }) {
   const [pins, setPins] = usePersistentState<string[]>(
     "gary-grapplesauce-combat:pins",
     starting,
   );
-  const [open, show] = useState(false);
   const [manage, edit] = useState(false);
   const [query, search] = useState("");
   const [selected, select] = useState("");
@@ -140,43 +140,30 @@ export function Favorites({
     : pinned;
   return (
     <>
-      <button
-        type="button"
-        aria-label="Favorites"
-        title="Favorites"
-        className="flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[0.68rem] font-medium hover:bg-raised sm:flex-row sm:gap-1.5 sm:text-sm lg:flex-none lg:px-3"
-        onClick={() => show(true)}
-      >
-        <Star className="size-4 text-gold-soft" aria-hidden />
-        <span>Favorites</span>
-      </button>
-      <div className="hidden min-w-0 flex-1 grid-cols-2 gap-1 lg:grid">
-        {pinned.slice(0, 2).map((entry) => {
-          const Icon = iconFor(entry);
-          return (
-            <button
-              type="button"
-              key={entry.key}
-              title={entry.name}
-              aria-label={"Favorite · " + entry.name}
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg bg-surface px-2 text-sm font-medium hover:bg-raised"
-              onClick={() => activate(entry)}
-            >
-              <Icon aria-hidden className="size-4 shrink-0 text-gold-soft" />
-              <span className="truncate">{entry.name}</span>
-            </button>
-          );
-        })}
-      </div>
-      <button
-        className="hidden w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-raised hover:text-gold-soft lg:grid"
-        type="button"
-        onClick={display}
-        aria-label="Table display"
-        title="Table display"
-      >
-        <Monitor aria-hidden className="size-5" />
-      </button>
+      {pinned.length > 0 && (
+        <div
+          role="group"
+          aria-label="Pinned favorites"
+          className="grid min-w-0 grid-cols-2 gap-2"
+        >
+          {pinned.slice(0, 2).map((entry) => {
+            const Icon = iconFor(entry);
+            return (
+              <button
+                type="button"
+                key={entry.key}
+                title={entry.name}
+                aria-label={"Favorite · " + entry.name}
+                className="flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-line bg-well px-2 text-sm font-medium hover:border-gold/60 hover:bg-raised only:col-span-2"
+                onClick={() => activate(entry)}
+              >
+                <Icon aria-hidden className="size-4 shrink-0 text-gold-soft" />
+                <span className="truncate">{entry.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <Drawer title="Favorites" open={open} icon={Star} onClose={close}>
         {item ? (
           <Stack gap={12}>
@@ -234,8 +221,8 @@ export function Favorites({
               </label>
             ) : (
               <Text tone="secondary">
-                Roll a check, open a move or use gear. The first two pins appear on your
-                desktop toolbar.
+                Roll a check, open a move or use gear. On desktop, your first two pins
+                appear below initiative.
               </Text>
             )}
             <ul className="m-0 h-[min(55dvh,32rem)] list-none divide-y divide-line overflow-y-auto overscroll-contain p-0">

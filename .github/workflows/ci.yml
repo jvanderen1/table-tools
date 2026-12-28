@@ -34,3 +34,11 @@ jobs:
           PLAYWRIGHT_PRODUCTION: "1"
           VITE_FIREBASE_CONFIG: ${{ vars.VITE_FIREBASE_CONFIG }}
         run: bun run test:e2e
+      - name: Save layout screenshots for review
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: layout-review
+          path: test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7

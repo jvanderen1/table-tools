@@ -18,13 +18,13 @@ Each tab has a hash route that works on GitHub Pages. Append `/play`, `/hp`, `/h
 
 ### Sync Gary between devices
 
-You can play without an account. On the device with your latest save, tap **Sign in** at the top of the screen, then **Sign in with Google**. Wait for **Synced** in Settings, then sign in with the same Google account on your other device. On a phone, the sliders in the top right also open the menu for Settings and Backup.
+You can play without an account. On the device with your latest save, tap **Sign in** at the top of the screen, then **Sign in with Google**. Wait for **Synced** in **Device sync**, then sign in with the same Google account on your other device. On a phone, the sliders in the top right also open the menu for Settings and Backup.
 
 If the installed app still shows the old header, reopen it while online and tap **Reload** when the update appears. Keep the app installed and save a backup before switching sites. Each site has its own local copy.
 
 Gary’s combat sheet, gear, coins, biography, custom moves, playbooks, rolls, checkpoints and session recaps follow you. Each browser keeps its own favorites, tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
 
-Play offline as usual. When you reconnect, edits to different sections merge. If both devices changed the same section, open **Settings** to compare the changes and choose a version for each conflict. Restoring a backup pauses sync until you sign in again.
+Play offline as usual. When you reconnect, edits to different sections merge. If both devices changed the same section, tap **Conflict** at the top of the screen to compare the changes and choose a version for each conflict. Restoring a backup pauses sync until you sign in again.
 
 For a second screen, open [Table display](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/display) on the laptop after signing in. Use your phone to play. The display shows combat stats, turn availability, conditions, buffs and the latest roll. Exit returns to the last tab on that device.
 
@@ -103,7 +103,7 @@ The same pushes to `main` can deploy a second copy as a Worker with static asset
 2. Project name `table-tools` (must match `name` in `wrangler.jsonc`).
 3. Build command `BASE_PATH=/ bun run build` (the site lives at the domain root there), deploy command `bun --bun wrangler deploy`, preview command left as the default. The lockfile is `bun.lock`, so the build image should use Bun 1.4.5.
 4. Set `VITE_FIREBASE_CONFIG` on the production build trigger in Cloudflare using the same public configuration as GitHub Pages. Vite reads this value at build time. Rebuild the Worker after changing it.
-5. Add the mirror’s hostname to the authorized domains in Firebase Authentication. Check that **Sign in** opens Settings and that **Sign in with Google** is available on both sites.
+5. Add the mirror’s hostname to the authorized domains in Firebase Authentication. Check that **Sign in** opens **Device sync** and that **Sign in with Google** is available on both sites.
 
 To move a save manually, use **Backup → Save backup file** on one site and **Restore from file** on the other.
 

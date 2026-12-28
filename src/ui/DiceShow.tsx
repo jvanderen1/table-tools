@@ -112,7 +112,11 @@ export function DiceShow({
   useEffect(() => {
     if (!rollId) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (
+        event.key !== "Escape" ||
+        document.querySelector("dialog[open], [data-dice-tray]:not([inert])")
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
       dismiss();

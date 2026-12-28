@@ -19,6 +19,8 @@ type Skill = {
  * Gary with no gear. Every number on screen is built from this plus whatever
  * is equipped (and attuned) in the Gear tab.
  */
+export const IRON_CHIN = 12;
+
 const BASE = {
   level: 9,
   proficiency: 4,
@@ -30,7 +32,6 @@ const BASE = {
   saveProficiencies: ["str", "con"] as Ability[],
   speed: 30,
   /** Iron Chin: 12 + Con while unarmored */
-  ironChin: 12,
   fisticuffsDie: 10,
   /** Pugilist d10 hit die: 10 at level 1 + 6 × 8, plus Tough (+2/level). Con is added per level. */
   hpBeforeCon: 10 + 6 * 8 + 2 * 9,
@@ -184,7 +185,7 @@ export function computeGary(items: InventoryItem[]): GaryStats {
     attack: mods.str + prof + bonus.attack,
     grappleDC: 8 + mods.str + prof,
     damage: `${diceText(BASE.fisticuffsDie, fisticuffsBonus)} bludgeoning`,
-    ac: BASE.ironChin + mods.con + bonus.ac,
+    ac: IRON_CHIN + mods.con + bonus.ac,
     athletics: skills.find((skill) => skill.id === "athletics")?.bonus ?? 0,
     initiative: mods.dex + bonus.initiative + bonus.checks,
     speed: Math.max(0, BASE.speed + bonus.speed),

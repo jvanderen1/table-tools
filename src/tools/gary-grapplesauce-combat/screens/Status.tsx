@@ -57,7 +57,7 @@ import {
   type Sheet,
   MOXIE_MAX,
 } from "../rules/sheet";
-import { useGary, type GaryStats } from "../rules/stats";
+import { IRON_CHIN, useGary, type GaryStats } from "../rules/stats";
 import { Tip } from "./Tip";
 
 const ROLL_SHORT = {
@@ -630,6 +630,112 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
   );
 }
 
+const STAT_BUTTON =
+  "grid min-w-0 grid-rows-[1.125rem_1.625rem_0.875rem] content-center items-center justify-items-center hover:bg-raised";
+const STAT_LABEL = "text-[0.8125rem] leading-none font-medium text-muted";
+const STAT_VALUE = "text-xl leading-none font-semibold tabular-nums";
+
+function ArmorClass({ sheet }: { sheet: Sheet }) {
+  const gary = useGary();
+  const [open, setOpen] = useState(false);
+  const { base, covered } = armorClass(gary, sheet);
+  const held = sheet.grappleCount === 1 ? "the grappled target" : "both grappled targets";
+  const gear = gary.ac - IRON_CHIN - gary.mods.con;
+  const shield = acBonus(sheet.buffs);
+  return (
+    <>
+      <button
+        type="button"
+        className={STAT_BUTTON}
+        aria-label={
+          covered === null
+            ? `Armor Class details, AC ${base}`
+            : `Armor Class details, AC ${base} against ${held}, ${covered} against others`
+        }
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <span className={STAT_LABEL}>AC</span>
+        {covered === null ? (
+          <span className={cx(STAT_VALUE, "inline-flex items-center gap-1")}>
+            <ShieldHalf className="size-4 text-gold" aria-hidden />
+            {base}
+          </span>
+        ) : (
+          <>
+            <span className={cx(STAT_VALUE, "grid w-full max-w-28 grid-cols-2")}>
+              <span>{base}</span>
+              <span className="text-verdant">{covered}</span>
+            </span>
+            <span className="grid w-full max-w-28 grid-cols-2 text-[0.6875rem] leading-none text-muted">
+              <span>Held</span>
+              <span>Others</span>
+            </span>
+          </>
+        )}
+      </button>
+      <Drawer
+        open={open}
+        title="Armor Class"
+        icon={ShieldHalf}
+        onClose={() => setOpen(false)}
+      >
+        <Stack gap={16}>
+          <dl className="divide-y divide-line tabular-nums">
+            <div className="flex min-h-11 items-center justify-between">
+              <dt>Iron Chin</dt>
+              <dd>{IRON_CHIN}</dd>
+            </div>
+            <div className="flex min-h-11 items-center justify-between">
+              <dt>Constitution</dt>
+              <dd>{signed(gary.mods.con)}</dd>
+            </div>
+            {gary.sources.ac && (
+              <div className="flex items-baseline justify-between gap-3 py-3">
+                <dt className="min-w-0">
+                  Equipped gear
+                  {gary.sources.ac.map((source, i) => (
+                    <span
+                      key={i}
+                      className="mt-1 block text-sm text-muted [overflow-wrap:anywhere]"
+                    >
+                      {source}
+                    </span>
+                  ))}
+                </dt>
+                <dd>{signed(gear)}</dd>
+              </div>
+            )}
+            {shield !== 0 && (
+              <div className="flex min-h-11 items-center justify-between">
+                <dt>Shield of Faith</dt>
+                <dd>{signed(shield)}</dd>
+              </div>
+            )}
+            <div className="flex min-h-12 items-center justify-between gap-2 font-semibold text-gold-soft">
+              <dt>{covered === null ? "Armor Class" : `Against ${held}`}</dt>
+              <dd className="text-xl">{base}</dd>
+            </div>
+            {covered !== null && (
+              <div className="flex min-h-12 items-center justify-between font-semibold text-verdant">
+                <dt>Against everyone else</dt>
+                <dd className="text-xl">{covered}</dd>
+              </div>
+            )}
+          </dl>
+          {covered !== null && (
+            <Text tone="secondary">
+              Meat Shield gives you half cover ({signed(covered - base)} AC) against
+              attacks from anyone you aren’t grappling.
+            </Text>
+          )}
+        </Stack>
+      </Drawer>
+    </>
+  );
+}
+
 function MoxiePicker({
   value,
   onChange,
@@ -644,20 +750,15 @@ function MoxiePicker({
         type="button"
         aria-label={`Set Moxie, ${value} of ${MOXIE_MAX}`}
         aria-haspopup="dialog"
-        className="flex min-h-11 cursor-pointer flex-col items-center justify-center hover:bg-raised"
+        className={STAT_BUTTON}
         onClick={() => setOpen(true)}
       >
-        <span className="text-[0.8125rem] font-medium text-muted">Moxie</span>
-        <span
-          className={cx(
-            "text-xl font-semibold tabular-nums",
-            value === 0 && "text-crimson-soft",
-          )}
-        >
+        <span className={STAT_LABEL}>Moxie</span>
+        <span className={cx(STAT_VALUE, value === 0 && "text-crimson-soft")}>
           {value}
           <span className="text-sm font-medium text-muted"> / {MOXIE_MAX}</span>
         </span>
-        <span aria-hidden className="my-px flex gap-1">
+        <span aria-hidden className="flex gap-1">
           {Array.from({ length: MOXIE_MAX }, (_, i) => (
             <span
               key={i}
@@ -705,7 +806,6 @@ export function CompactStatus({
   onMoxie: (moxie: number) => void;
 }) {
   const gary = useGary();
-  const ac = armorClass(gary, sheet);
   const bloodied = isBloodied(sheet.hp, gary) || sheet.hp === 0;
   const dead = diedOf(sheet);
   const issues = dead
@@ -739,23 +839,18 @@ export function CompactStatus({
       <div className="grid h-[4.25rem] grid-cols-[1.15fr_1.1fr_0.95fr] divide-x divide-line py-1 text-center">
         <button
           type="button"
-          className="flex cursor-pointer flex-col items-center justify-center hover:bg-raised"
+          className={STAT_BUTTON}
           aria-label={`Open hit points, ${sheet.hp} of ${gary.hpMax}${sheet.tempHp ? `, ${sheet.tempHp} temporary` : ""}`}
           {...onIntent(screens.hp.preload)}
           onClick={onHp}
         >
-          <span className="text-[0.8125rem] font-medium text-muted">
+          <span className={STAT_LABEL}>
             HP
             {sheet.tempHp > 0 && (
               <span className="text-gold-soft"> +{sheet.tempHp} temp</span>
             )}
           </span>
-          <span
-            className={cx(
-              "text-xl font-semibold tabular-nums",
-              bloodied && "text-crimson-soft",
-            )}
-          >
+          <span className={cx(STAT_VALUE, bloodied && "text-crimson-soft")}>
             {sheet.hp}
             <span className="text-sm font-medium text-muted"> / {gary.hpMax}</span>
           </span>
@@ -765,7 +860,7 @@ export function CompactStatus({
             aria-valuenow={sheet.hp}
             aria-valuemin={0}
             aria-valuemax={gary.hpMax}
-            className="my-0.5 h-1 w-3/4 overflow-hidden rounded bg-line"
+            className="h-1 w-3/4 overflow-hidden rounded bg-line"
           >
             <span
               className={cx(
@@ -776,32 +871,7 @@ export function CompactStatus({
             />
           </span>
         </button>
-        <button
-          type="button"
-          className="flex cursor-pointer flex-col items-center justify-center hover:bg-raised"
-          aria-label={
-            ac.covered === null
-              ? `Open status, AC ${ac.base}`
-              : `Open status, AC ${ac.base} against ${sheet.grappleCount === 1 ? "the grappled target" : "both grappled targets"}, ${ac.covered} against others`
-          }
-          {...onIntent(screens.status.preload)}
-          onClick={onStatus}
-        >
-          <span className="text-[0.8125rem] font-medium text-muted">AC</span>
-          {ac.covered === null ? (
-            <span className="flex items-center gap-1 pb-2 text-xl font-semibold tabular-nums">
-              <ShieldHalf className="size-4 text-gold" aria-hidden />
-              {ac.base}
-            </span>
-          ) : (
-            <span className="grid grid-cols-[auto_1fr] items-center gap-x-1 text-left text-xs font-medium leading-5 tabular-nums">
-              <strong className="text-base leading-5">{ac.base}</strong>
-              <span>vs {sheet.grappleCount} held</span>
-              <strong className="text-base leading-5 text-verdant">{ac.covered}</strong>
-              <span>vs others</span>
-            </span>
-          )}
-        </button>
+        <ArmorClass sheet={sheet} />
         <MoxiePicker value={sheet.moxie} onChange={onMoxie} />
       </div>
       <button
@@ -815,6 +885,7 @@ export function CompactStatus({
               : "text-verdant",
         )}
         {...onIntent(screens.status.preload)}
+        aria-label={`Status, ${label}${more ? `, ${more} more` : ""}`}
         onClick={onStatus}
       >
         <Icon className="size-4 shrink-0" aria-hidden />

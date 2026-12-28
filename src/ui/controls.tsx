@@ -115,7 +115,7 @@ export function Segmented<T extends string>({
             className={cx(
               "cursor-pointer font-semibold transition-colors",
               icons
-                ? "flex min-h-12 flex-col items-center justify-center gap-0.5 text-[0.82rem] sm:flex-row sm:gap-1.5 sm:text-sm"
+                ? "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 text-[0.8125rem] leading-none sm:flex-row sm:gap-1.5 sm:text-sm"
                 : "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm",
               selected
                 ? icons
@@ -126,7 +126,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.id)}
           >
             {Icon ? <Icon className="size-4 shrink-0" aria-hidden /> : null}
-            {option.label}
+            <span className="min-w-0 leading-tight">{option.label}</span>
           </button>
         );
       })}

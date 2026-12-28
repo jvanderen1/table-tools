@@ -70,7 +70,7 @@ On phones, the four main tabs are **Play**, **HP**, **Roll** and **Status**. Ope
 - Add box on top; new items go to the top of a fixed-height list that scrolls on its own, so adding never moves the page.
 - Tap an item to edit name, real item, effects, notes, attunement, or remove it (no confirm; Undo brings it back). Quantity 0 keeps the item, dimmed.
 
-On phones, tap HP to edit hit points, Moxie to set a value from 0 to 5, or the status line to see details. Conditions take priority over ready abilities. The full panel lives under **Status** on phones and beside the tabs on desktop.
+Tap **HP** to edit hit points, **AC** to see how gear, buffs and cover affect Armor Class, or **Moxie** to set a value from 0 to 5. On phones, tap the status line to see details. Conditions take priority over ready abilities. The full panel lives under **Status** on phones and beside the tabs on desktop.
 
 - **Limited uses** shows Unbowed, Swagger and Dig Deep. A check means ready, a strike through the name means used, and a shield means Dig Deep is active. Tap a name for the rules.
 - **Now** shows Bloodied, Exhaustion and conditions. If more than four apply, the fourth slot opens the full list.
@@ -86,7 +86,7 @@ Everything important is in IndexedDB under `table-tools:gary-grapplesauce-combat
 
 The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts`), so every change (damage, rests, plan “Spend” buttons, Moxie taps, conditions, gear edits) lands on a timeline saved next to the value (`sheet-history`, `inventory-history`, last 40 steps each).
 
-- Tap the star in the bottom toolbar to pin moves, rolls and items on this device. The first two pins also appear beside the dice on desktop. A short message names the change you reversed.
+- Tap the star in the bottom toolbar to pin moves, rolls and items on this device. On desktop, the first two pins appear below **Roll initiative**. Open **Table display** above the tabs or from **More** on a phone. A short message names the change you reversed.
 - **History → Undo log** merges both timelines by time, labelled in plain words (“HP 103 → 88”, “Added Torch”). **Go back** undoes that change and everything after it; undone steps stay listed with **Redo** until a new change replaces them. **Clear history** drops the whole stack (undo and redo) and leaves the current sheet and gear alone.
 - **Saves** keeps a checkpoint before long rests, sheet resets, gear changes that alter max HP and selective restores. Resolving a sync conflict saves both versions. **Sessions** tracks combat from start to finish across reloads. Damage dealt includes in-app strike and follow-up damage. A physical damage roll counts as a roll with no assumed damage total.
 - Each sheet edit gets its own step. Gear edits to the same field within four seconds share one step.
@@ -147,9 +147,9 @@ Under **Roll → Skills**, tap a skill to roll it. Each row shows the ability an
 
 Tap **Roll initiative** on Play or Status on a phone, or under the stats on desktop. The mode selector shows the effect of conditions, buffs and your manual choice. A manual choice lasts one roll.
 
-Open **Dice** in the toolbar. Use − and + to remove or add dice, up to 20 of each size from d4 through d100. Set a modifier and roll. **Reset** empties the pool. **Clear log** removes past rolls and leaves HP alone.
+Tap **Dice** or the latest roll in the toolbar to open or close the tray. Use − and + to remove or add dice, up to 20 of each size from d4 through d100. Set a modifier and roll. **Reset** empties the pool. **Clear log** removes past rolls and leaves HP alone.
 
-On phones, open the top menu for Settings and Backup. **Settings** remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`) and the timer (`dice-hold`, at least 3 seconds, default 5). Reduced motion turns dice animation off by default. An explicit **Show dice** setting takes priority. Taps pass through the dice to the sheet. Tap **Clear** beside Dice or press Escape to dismiss a throw. **Stay** keeps the dice visible until you dismiss them or roll again.
+On phones, open the top menu for Settings and Backup. **Settings** remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`) and the timer (`dice-hold`, at least 3 seconds, default 5). Reduced motion turns dice animation off by default. An explicit **Show dice** setting takes priority. Taps pass through the dice to the sheet. Tap **Clear dice** to dismiss a throw. Escape closes the tray first, then dismisses the dice. **Stay** keeps the dice visible until you dismiss them or roll again.
 
 `src/ui/DiceShow.tsx` uses `@3d-dice/dice-box-threejs` to land on the faces from the same `crypto.getRandomValues` roll saved in the log (`faces`). The other build, `@3d-dice/dice-box`, lets physics pick the result. `src/ui/diceSound.ts` synthesizes the clatter. While the dice move, the sheet holds the total until they settle. Advantage shows both d20s. A d100 uses a tens die (00–90) and a ones die (0–9). Together, 00 and 0 mean 100. The roll log works offline even with animation and sound off.
 

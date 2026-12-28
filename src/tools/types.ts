@@ -4,6 +4,7 @@ export type ToolMeta = {
   /** URL slug — folder name under src/tools/ */
   id: string;
   title: string;
+  hasDisplay?: boolean;
   shortTitle?: string;
   portrait?: string;
   subtitle?: string;

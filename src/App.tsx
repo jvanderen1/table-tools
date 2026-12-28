@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "rea
 import { usePresence } from "./ui/usePresence";
 import {
   ArrowLeft,
+  Cloud,
   DatabaseBackup,
   Dices,
   SlidersHorizontal,
@@ -10,12 +11,12 @@ import {
 import { Link, Navigate, Route, Routes, useParams, useMatch } from "react-router-dom";
 import { BackupDrawer } from "./BackupDrawer";
 import { SettingsDrawer } from "./SettingsDrawer";
-import { SyncButton } from "./SyncSettings";
+import { SyncButton, SyncSettings } from "./SyncSettings";
 import { resumeSync } from "./lib/sync";
 import { UpdatePrompt } from "./UpdatePrompt";
 import { loadStore, saveFailed, subscribeSaves } from "./lib/kv";
 import { getTool, preloadTool, tools } from "./tools/registry";
-import { BackLink, Button, Drawer, Stack, Text, ToolCard } from "./ui";
+import { BackLink, Button, Drawer, TableDisplayLink, Stack, Text, ToolCard } from "./ui";
 
 function Home() {
   return (
@@ -49,8 +50,14 @@ function ToolPage() {
   const { Component, meta } = tool;
   return (
     <Stack gap={16}>
-      <div className="hidden lg:block">
+      <div className="hidden items-center justify-between lg:flex">
         <BackLink to="/">All tools</BackLink>
+        {meta.hasDisplay && (
+          <TableDisplayLink
+            toolId={meta.id}
+            onPrepare={() => tool.preloadPage?.("display")}
+          />
+        )}
       </div>
       <Suspense fallback={null}>
         <Component key={meta.id} />
@@ -91,6 +98,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
     void loadStore().finally(() => setReady(true));
@@ -156,7 +164,7 @@ export default function App() {
           <span />
         )}
         <div className="flex items-center">
-          <SyncButton compact onOpen={() => setSettingsOpen(true)} />
+          <SyncButton compact onOpen={() => setSyncOpen(true)} />
           <button
             type="button"
             aria-haspopup="dialog"
@@ -201,7 +209,7 @@ export default function App() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <SyncButton onOpen={() => setSettingsOpen(true)} />
+          <SyncButton onOpen={() => setSyncOpen(true)} />
           <Button
             size="sm"
             variant="secondary"
@@ -221,6 +229,14 @@ export default function App() {
         </div>
       </header>
       <BackupDrawer open={backupOpen} onClose={() => setBackupOpen(false)} />
+      <Drawer
+        open={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        title="Device sync"
+        icon={Cloud}
+      >
+        <SyncSettings />
+      </Drawer>
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <UpdatePrompt />
       <Routes>

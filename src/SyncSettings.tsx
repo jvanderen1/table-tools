@@ -67,7 +67,7 @@ function SyncIndicator({
   );
 }
 
-/** Open Settings first so Google sign-in still starts from a direct user gesture. */
+/** Open the sync drawer first so Google sign-in still starts from a direct user gesture. */
 export function SyncButton({
   compact = false,
   onOpen,
@@ -179,17 +179,11 @@ export function SyncSettings() {
       </section>
     );
   return (
-    <section
-      aria-label="Device sync"
-      className="flex flex-col gap-2 border-b border-line pb-4"
-    >
-      <div className="flex min-h-6 items-center justify-between">
-        <Eyebrow icon={Cloud}>Device sync</Eyebrow>
-        <span role="status">
-          {state.status !== "local" && state.status !== "ready" && (
-            <SyncIndicator status={state.status} />
-          )}
-        </span>
+    <section aria-label="Device sync" className="flex flex-col gap-3">
+      <div role="status" className="empty:hidden">
+        {state.status !== "local" && state.status !== "ready" && (
+          <SyncIndicator status={state.status} />
+        )}
       </div>
       {state.email || state.status === "offline" ? (
         <p className="truncate text-sm text-muted">{state.email}</p>

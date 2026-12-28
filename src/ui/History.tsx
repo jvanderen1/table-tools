@@ -151,9 +151,6 @@ export function UndoBar({
   }, []);
 
   const now = useNow(open);
-  const PILL_BTN =
-    "inline-flex h-full min-w-11 flex-col sm:flex-row cursor-pointer items-center justify-center gap-0.5 sm:gap-2 rounded-lg px-0.5 text-[0.68rem] sm:text-sm font-medium text-ink transition-colors hover:bg-raised/70 hover:text-gold-soft disabled:cursor-not-allowed disabled:text-faint disabled:hover:bg-transparent";
-
   return (
     <>
       {createPortal(
@@ -175,41 +172,47 @@ export function UndoBar({
           <div
             role="group"
             aria-label="History and dice"
-            className="relative mx-auto grid h-12 max-w-[44rem] grid-cols-2 items-stretch lg:max-w-[62rem] lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-6"
+            className="relative mx-auto grid h-12 max-w-[44rem] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-stretch lg:max-w-[62rem] lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-6"
           >
-            <div className="grid grid-cols-[1fr_1fr_1.2fr] lg:grid-cols-3 lg:gap-1">
+            <div className="grid grid-cols-[1fr_1fr_1.18fr] sm:grid-cols-3 sm:gap-1">
               <button
                 type="button"
-                className={PILL_BTN}
+                className="toolbar-action"
                 disabled={past.length === 0}
                 title={past[0] ? `Undo: ${past[0].label}` : "Nothing to undo"}
                 onClick={undoLatest}
               >
-                <Undo2 className="size-4" aria-hidden />
-                Undo
+                <Undo2 className="size-[1.125rem] shrink-0" aria-hidden />
+                <span>Undo</span>
               </button>
               <button
                 type="button"
-                className={PILL_BTN}
+                className="toolbar-action"
                 disabled={future.length === 0}
                 aria-label={future[0] ? `Redo: ${future[0].label}` : "Redo"}
                 title={future[0] ? `Redo: ${future[0].label}` : "Nothing to redo"}
                 onClick={redoNext}
               >
-                <Redo2 className="size-4" aria-hidden />
-                Redo
+                <Redo2 className="size-[1.125rem] shrink-0" aria-hidden />
+                <span>Redo</span>
               </button>
               <button
                 type="button"
-                className={PILL_BTN}
+                className="toolbar-action"
                 aria-label="History"
+                aria-haspopup="dialog"
+                aria-expanded={open}
                 title={
                   recording ? "History · Recording a session" : "History and sessions"
                 }
                 onClick={() => setOpen(true)}
               >
                 <History
-                  className={recording ? "size-4 text-verdant" : "size-4"}
+                  className={
+                    recording
+                      ? "size-[1.125rem] shrink-0 text-verdant"
+                      : "size-[1.125rem] shrink-0"
+                  }
                   aria-hidden
                 />
                 <span className="relative">
@@ -223,7 +226,7 @@ export function UndoBar({
                 </span>
               </button>
             </div>
-            <div className="flex min-w-0 items-stretch justify-end border-l border-line lg:gap-2 lg:border-l-0">
+            <div className="grid min-w-0 grid-cols-[0.44fr_0.56fr] items-stretch sm:flex sm:justify-end sm:gap-3">
               {shortcuts}
               {children}
             </div>

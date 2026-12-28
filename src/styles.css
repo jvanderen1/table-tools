@@ -145,6 +145,12 @@
   }
 }
 
+@layer components {
+  .toolbar-action {
+    @apply inline-flex h-12 min-w-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[0.6875rem] leading-none font-medium text-ink transition-colors hover:bg-raised hover:text-gold-soft disabled:cursor-not-allowed disabled:text-faint disabled:hover:bg-transparent sm:flex-row sm:gap-2 sm:text-sm;
+  }
+}
+
 /* Disabled controls take precedence over per-component cursor utilities. */
 :is(button, input, select, textarea):disabled,
 [aria-disabled="true"],

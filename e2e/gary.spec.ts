@@ -155,6 +155,13 @@ test("the dashboard initiative tile rolls into the dice tray", async ({ page }) 
   await expect(
     tray.getByRole("listitem").filter({ hasText: "Initiative" }),
   ).toBeVisible();
+  await page.locator("[data-roll-total]").click();
+  await expect(tray).toBeHidden();
+  await expect(page.locator("[data-dice-show]")).toBeVisible();
+  await page.getByRole("button", { name: "Clear dice", exact: true }).click();
+  await expect(page.locator("[data-dice-show]")).toHaveCount(0);
+  await page.locator("[data-roll-total]").click();
+  await expect(tray).toBeVisible();
 });
 
 test("a narrow phone can start combat and set Moxie to zero without scrolling", async ({
@@ -261,7 +268,14 @@ test("a phone tracks two holds and releases one at a time without moving the con
       await button("Next strike").click();
     }
   }
+  const playUrl = page.url();
   await button(/AC 18 against both grappled targets, 20 against others/).click();
+  const armor = page.getByRole("dialog", { name: "Armor Class" });
+  await expect(armor).toContainText("Meat Shield");
+  await expect(armor).toContainText("Against everyone else");
+  await armor.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(playUrl);
+  await page.getByRole("tab", { name: "Status" }).click();
   const count = page.getByRole("status", { name: "Enemies held" });
   const add = button("Add a grapple");
   const release = button("Release one grapple");
@@ -278,7 +292,7 @@ test("a phone tracks two holds and releases one at a time without moving the con
   await release.click();
   await expect(count).toHaveText("0 / 2");
   await expect(release).toBeDisabled();
-  await expect(button("Open status, AC 18")).toBeVisible();
+  await expect(button("Armor Class details, AC 18")).toBeVisible();
   expect(await release.boundingBox()).toEqual(position);
   await add.click();
   await expect(count).toHaveText("1 / 2");

@@ -3,6 +3,9 @@ import { lazyPage } from "../../lib/pages";
 import { meta } from "./meta";
 
 // This module is also used on Home. Screen code belongs behind the imports.
+export const Display = lazyPage(() =>
+  import("./screens/TableDisplay").then((m) => m.TableDisplay),
+);
 export const screens = {
   play: lazyPage(() => import("./screens/Play").then((m) => m.Play)),
   hp: lazyPage(() => import("./screens/Hit").then((m) => m.DamageAdjuster)),
@@ -54,7 +57,7 @@ export function resolvePage(path: string): Page {
 }
 
 export function preloadPage(path: string) {
-  if (path === "display") return;
+  if (path === "display") return Display.preload();
   screens[tabFor[resolvePage(path)]].preload();
 }
 

@@ -164,6 +164,7 @@ test.describe("production routes", () => {
       expect([...requested]).toEqual([]);
       await expect(signIn).toBeVisible();
       await signIn.click();
+      await expect(page.getByRole("dialog", { name: "Device sync" })).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Sign in with Google" }),
       ).toBeEnabled();
@@ -186,6 +187,7 @@ test.describe("production routes", () => {
       await expect(name).toBeVisible();
       expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       await signIn.click();
+      await expect(page.getByRole("dialog", { name: "Device sync" })).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Sign in with Google" }),
       ).toBeEnabled();
@@ -321,7 +323,7 @@ test("favorites persist, a pinned skill uses the live roll, and the table has no
   await expect(page).toHaveURL(/roll\/skills$/);
   await expect(page.getByRole("button", { name: /^Dice, latest/ })).toBeVisible();
   if (isMobile) await tab(page, "More").click();
-  await page.getByRole("button", { name: "Table display", exact: true }).click();
+  await page.getByRole("link", { name: "Table display", exact: true }).click();
   await expect(page.getByRole("main", { name: "Table display" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Latest roll" })).toContainText(
     "Survival",

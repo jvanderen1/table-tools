@@ -411,4 +411,4 @@ export {
   ToggleButton,
   type ChipTone,
 } from "./controls";
-export { BackLink, ToolCard } from "./chrome";
+export { BackLink, ToolCard, TableDisplayLink } from "./chrome";

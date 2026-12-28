@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Dices, Eraser, Minus, Plus, X, LoaderCircle, Trash2 } from "lucide-react";
 import { clockTime, timeAgo, useNow } from "../../../lib/time";
 import { cx } from "../../../lib/cx";
@@ -64,11 +64,15 @@ export function DiceRoller({
 }) {
   const [open, setOpen] = useState(false);
   const tray = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const trayId = useId();
   const present = usePresence(open, tray);
   const [pool, setPool] = useState<DicePool>({ 20: 1 });
   const [modifier, setModifier] = useState(0);
   const { log, record, clear, pendingId } = useRollLog();
   const latest = log[0];
+  const rolling = latest?.id === pendingId;
+  const result = latest?.result ?? latest?.total;
   const now = useNow(open);
   const groups = poolGroups(pool);
   const expression = diceExpression(groups, modifier);
@@ -76,10 +80,21 @@ export function DiceRoller({
   useEffect(() => {
     if (!open) return;
     function onKey(e: globalThis.KeyboardEvent) {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setOpen(false);
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus({ preventScroll: true });
+    }
+    function onFocus(event: FocusEvent) {
+      if (event.target instanceof Element && event.target.closest("dialog[open]"))
+        setOpen(false);
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
+    };
   }, [open]);
 
   function adjust(sides: DieSides, delta: number) {
@@ -120,27 +135,40 @@ export function DiceRoller({
   const STEP =
     "grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-well/70 text-ink hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-40";
   const HEADER_BTN =
-    "inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
+    "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
   const SECTION_LABEL =
     "text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-faint";
 
   return (
-    <div className="flex min-w-[5.5rem] flex-1 items-stretch justify-center lg:w-44 lg:flex-none lg:gap-1 lg:border-l lg:border-line lg:pl-2">
+    <div className="relative min-w-0 sm:w-52 lg:w-64">
       {present ? (
         <div
           ref={tray}
+          id={trayId}
+          data-dice-tray
           inert={!open}
           data-closing={!open || undefined}
           className="dice-tray fixed right-2 lg:right-[max(1rem,calc(50vw-31rem))] bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),41rem)] w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
           role="dialog"
           aria-label="Dice"
         >
-          <div className="flex h-7 shrink-0 items-center justify-between gap-2">
+          <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5 font-display text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">
               <Dices className="size-4 shrink-0 text-gold" aria-hidden />
-              <span className="truncate">Dice tray</span>
+              <span className="truncate">
+                Dice<span className="hidden min-[360px]:inline"> tray</span>
+              </span>
             </div>
-            <div className="flex shrink-0 items-center">
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                disabled={!showing}
+                onClick={onDismiss}
+                className={HEADER_BTN}
+              >
+                <X className="size-3.5" aria-hidden />
+                Clear dice
+              </button>
               <button
                 type="button"
                 className={HEADER_BTN}
@@ -161,7 +189,7 @@ export function DiceRoller({
                 <div
                   key={n}
                   className={cx(
-                    "grid h-11 grid-cols-[1fr_2rem_1fr] overflow-hidden rounded-lg border",
+                    "grid h-[2.875rem] grid-cols-[1fr_2rem_1fr] overflow-hidden rounded-lg border",
                     active
                       ? "border-gold/80 bg-gold/15 text-gold-soft"
                       : "border-line bg-well/70 text-ink",
@@ -294,7 +322,7 @@ export function DiceRoller({
             )}
           </div>
 
-          <div className="flex h-6 shrink-0 items-center justify-between gap-2">
+          <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
             <span className={SECTION_LABEL}>
               Roll log{log.length > 0 ? ` · ${log.length}` : ""}
             </span>
@@ -309,7 +337,7 @@ export function DiceRoller({
             </button>
           </div>
 
-          <ol className="m-0 flex min-h-32 flex-1 list-none flex-col gap-1 overflow-y-auto border-t border-line p-0 pt-2">
+          <ol className="m-0 flex min-h-20 flex-1 list-none flex-col gap-1 overflow-y-auto border-t border-line p-0 pt-2">
             {log.length > 0 ? (
               log.map((entry, i) => (
                 <li
@@ -365,41 +393,54 @@ export function DiceRoller({
           </ol>
         </div>
       ) : null}
+      {showing && !open && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="absolute right-0 bottom-[calc(100%+0.875rem)] flex h-11 w-max items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm text-ink shadow-lg hover:bg-raised"
+        >
+          <X className="size-4" aria-hidden />
+          Clear dice
+        </button>
+      )}
       <button
         type="button"
-        aria-label={showing ? "Clear dice" : "Latest roll"}
-        title={showing ? "Clear dice" : "Latest roll"}
-        className="flex w-11 shrink-0 flex-col items-center justify-center rounded-lg text-sm font-semibold text-gold-soft tabular-nums hover:bg-raised lg:w-16"
-        onClick={() => (showing ? onDismiss() : setOpen(true))}
-      >
-        {latest?.id === pendingId ? (
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-        ) : (
-          (latest?.result ??
-          latest?.total ?? <span className="text-xs font-medium text-muted">Log</span>)
-        )}
-        {showing && <span className="text-xs text-muted">Clear</span>}
-      </button>
-      <button
-        type="button"
+        ref={trigger}
         className={cx(
-          "flex min-w-11 flex-1 flex-col items-center justify-center rounded-lg border text-[0.8125rem] font-semibold text-gold-soft sm:flex-row sm:gap-1 sm:text-sm",
-          open ? "border-gold bg-well" : "border-gold/60 bg-gold/10",
+          "flex h-12 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border text-sm font-semibold text-gold-soft transition-colors hover:border-gold sm:gap-3 sm:px-3",
+          open ? "border-gold bg-gold/15" : "border-gold/50 bg-gold/5",
         )}
         aria-expanded={open}
-        aria-label={
-          latest
-            ? `Dice, latest ${latest.id === pendingId ? "rolling" : (latest.result ?? latest.total)}`
-            : "Dice"
-        }
-        onClick={() => setOpen((v) => !v)}
+        aria-controls={present ? trayId : undefined}
+        aria-haspopup="dialog"
+        aria-label={latest ? `Dice, latest ${rolling ? "rolling" : result}` : "Dice"}
+        onClick={() => setOpen((value) => !value)}
       >
-        {open ? (
-          <X className="size-4" aria-hidden />
-        ) : (
-          <Dices className="size-4" aria-hidden />
-        )}{" "}
-        Dice
+        <span className="inline-flex shrink-0 flex-col items-center justify-center gap-1 text-[0.6875rem] leading-none sm:flex-row sm:gap-2 sm:text-sm">
+          {open ? (
+            <X className="size-[1.125rem]" aria-hidden />
+          ) : (
+            <Dices className="size-[1.125rem]" aria-hidden />
+          )}
+          <span>Dice</span>
+        </span>
+        {latest && (
+          <>
+            <span className="hidden min-w-0 flex-1 truncate text-left text-xs font-medium text-muted sm:block">
+              {latest.label}
+            </span>
+            <span
+              data-roll-total
+              className="inline-flex h-7 min-w-0 items-center justify-center rounded-md bg-gold/10 px-1 text-base font-bold leading-none tabular-nums sm:min-w-9 sm:px-1.5"
+            >
+              {rolling ? (
+                <LoaderCircle aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <span className="truncate">{result}</span>
+              )}
+            </span>
+          </>
+        )}
       </button>
     </div>
   );

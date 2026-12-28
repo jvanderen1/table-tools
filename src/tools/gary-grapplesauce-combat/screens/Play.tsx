@@ -56,7 +56,7 @@ import {
   type GameAction,
   ruleBits,
 } from "../rules/actions";
-import { recordMove, resolveSwagger, blockReason, changesSheet } from "../rules/spend";
+import { recordMove, resolveSwagger, moveAvailability } from "../rules/spend";
 import { PLAYBOOKS, type CustomPlaybook } from "../rules/playbooks";
 import { rollDie } from "../rules/d20";
 import { dieFaces, useRollLog } from "../rules/rollLog";
@@ -570,26 +570,10 @@ export function Play({
       apply: choice.apply,
       auto: choice.auto,
     };
-    const paid =
-      !!part &&
-      (turn.moves[part] === choice.id ||
-        sheet.swings.some((swing) => swing.choiceId === choice.id && swing.spends));
-    const pending =
-      (choice.id === "haymaker" && turn.haymaker) ||
-      (choice.id === "swagger" && !!turn.swagger);
-    const tracked = changesSheet(target);
-    const blocked =
-      part && (turn[part] || swingSpends(sheet.swings, part))
-        ? `${choice.part} already used`
-        : pending
-          ? "Choose the outcome below"
-          : tracked
-            ? blockReason(target, sheet, {
-                cantAct,
-                bloodied: isBloodied(sheet.hp, gary),
-              })
-            : null;
-    return { part, paid, pending, tracked, blocked };
+    return moveAvailability(target, sheet, {
+      cantAct,
+      bloodied: isBloodied(sheet.hp, gary),
+    });
   }
 
   function commitChoice(choice: PlanChoice) {

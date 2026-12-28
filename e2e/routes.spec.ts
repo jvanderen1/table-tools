@@ -223,7 +223,14 @@ test("Gear browses official items, preserves nicknames and saves quantities", as
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(wraps).toHaveAttribute("aria-checked", "true");
   await expect(equip).toHaveAttribute("aria-checked", "false");
+  const compact = (page.viewportSize()?.width ?? 0) < 480;
+  if (compact) await page.getByRole("button", { name: "History", exact: true }).click();
   await page.getByRole("button", { name: /^Redo/ }).click();
+  if (compact)
+    await page
+      .getByRole("dialog", { name: "History", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
   await expect(wraps).toHaveAttribute("aria-checked", "false");
   await page.reload();
   // The belt already had one copy under its nickname. Adding the rules
@@ -531,10 +538,7 @@ test("favorites persist, a pinned skill uses the live roll, and the table has no
   await menu.getByRole("button", { name: "Move Survival to first" }).click();
   await menu.getByRole("button", { name: "Close", exact: true }).click();
   await page.reload();
-  if (isMobile) {
-    await favorites.click();
-    await menu.getByRole("button", { name: /^Survival/ }).click();
-  } else await page.getByRole("button", { name: "Favorite · Survival" }).click();
+  await page.getByRole("button", { name: "Favorite · Survival" }).click();
   await expect(page).toHaveURL(/roll\/skills$/);
   await page.getByRole("button", { name: "Pinned 2" }).click();
   await expect(

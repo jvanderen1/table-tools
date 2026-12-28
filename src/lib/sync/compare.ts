@@ -72,7 +72,15 @@ export function compare(key: Section, local: string, cloud: string) {
   }
   const a = JSON.parse(local),
     b = JSON.parse(cloud);
-  if (key === "roll-log") {
+  if (key === "pins") {
+    const name = (id?: string) =>
+      id
+        ?.replace(/^(roll|move|item):/, "")
+        .replace(/[:-]/g, " ")
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    for (let i = 0; i < Math.max(a.length, b.length); i++)
+      field(`Favorite ${i + 1}`, name(a[i]), name(b[i]));
+  } else if (key === "roll-log") {
     const rolls = (history: { label: string; total: number }[]) =>
       history.map((r) => `${r.label} ${r.total}`);
     field("Rolls", rolls(a), rolls(b));

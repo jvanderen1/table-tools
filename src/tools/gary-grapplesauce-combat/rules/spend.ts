@@ -1,10 +1,11 @@
 import type { Sheet } from "./sheet";
 import type { PlanChoice } from "./plan";
 import type { ActiveBuff } from "./buffs";
-import { economyKey, type Swing } from "./turn";
+import { economyKey, swingSpends, type Swing } from "./turn";
 import { EXHAUSTION_DEATH } from "./conditions";
 import { MOXIE_MAX } from "./cost";
 import {
+  PART_LABEL,
   type ActionApply,
   type ActionPart,
   type CustomAction,
@@ -86,6 +87,33 @@ export function blockReason(
   }
   if (!changesSheet(target)) return "Nothing on the sheet changes.";
   return null;
+}
+
+/** A paid move can still be opened to finish a roll or decide its outcome. */
+export function moveAvailability(
+  target: SpendTarget,
+  sheet: Sheet,
+  ctx: { cantAct: boolean; bloodied: boolean },
+) {
+  const part = economyKey(target.part);
+  const turn = sheet.turn;
+  const paid =
+    !!part &&
+    (turn.moves[part] === target.id ||
+      sheet.swings.some((swing) => swing.choiceId === target.id && swing.spends));
+  const pending =
+    (target.id === "haymaker" && turn.haymaker) ||
+    (target.id === "swagger" && !!turn.swagger);
+  const tracked = changesSheet(target);
+  const blocked =
+    part && (turn[part] || swingSpends(sheet.swings, part))
+      ? `${PART_LABEL[target.part]} already used`
+      : pending
+        ? "Choose the outcome below"
+        : tracked
+          ? blockReason(target, sheet, ctx)
+          : null;
+  return { part, paid, pending, tracked, blocked };
 }
 
 /** Apply one legal spend. Brace temp HP is the number already rolled, if any. */

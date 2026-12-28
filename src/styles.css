@@ -147,7 +147,26 @@
 
 @layer components {
   .toolbar-action {
-    @apply inline-flex h-12 min-w-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[0.6875rem] leading-none font-medium text-ink transition-colors hover:bg-raised hover:text-gold-soft disabled:cursor-not-allowed disabled:text-faint disabled:hover:bg-transparent sm:flex-row sm:gap-2 sm:text-sm;
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors enabled:hover:bg-raised enabled:hover:text-ink disabled:text-faint disabled:opacity-50;
+  }
+}
+
+/* The footer keeps one row. The star opens every pin, including the ones that don't fit. */
+@media (width < 45rem) {
+  .favorite-slot:nth-child(3) {
+    display: none;
+  }
+}
+@media (width < 22rem) {
+  .favorite-slot:nth-child(2) {
+    display: none;
+  }
+}
+
+@media (22rem <= width < 28rem) {
+  .favorite-slot[data-long]:first-child + .favorite-slot,
+  .favorite-slot[data-long]:nth-child(2) {
+    display: none;
   }
 }
 

@@ -321,3 +321,35 @@ it("resumes the same session after a verified device retry, without another edit
     resetStoreForTests();
   }
 });
+
+it("shares ordered favorites without overwriting another device's combat edit", async () => {
+  const db = server({ revision: 1, data: defaults });
+  const laptop = device(),
+    phone = device();
+  connect(laptop, db);
+  const mobile = connect(phone, db);
+  await settle();
+  const pins = JSON.stringify(["move:haymaker", "roll:survival"]);
+  laptop.edit({ pins });
+  phone.edit({ sheet: sheet(70) });
+  await settle();
+  expect(laptop.read()).toEqual({ ...defaults, sheet: sheet(70), pins });
+  expect(phone.read()).toEqual(laptop.read());
+  expect(mobile.state().status).toBe("synced");
+  phone.edit({ pins: "[]" });
+  await settle();
+  expect(laptop.read().pins).toBe("[]");
+});
+
+it("asks before replacing an existing customized list on first sync", async () => {
+  const cloud = { ...defaults, pins: '["move:haymaker"]' };
+  const db = server({ revision: 1, data: cloud });
+  const phone = device({ ...defaults, pins: '["roll:survival"]' });
+  const sync = connect(phone, db);
+  await settle();
+  expect(sync.conflict().keys).toEqual(["pins"]);
+  sync.resolve(sync.conflict(), { pins: "cloud" });
+  await settle();
+  expect(phone.read()).toEqual(cloud);
+  expect(db.read()?.revision).toBe(1);
+});

@@ -4,29 +4,26 @@ import {
   Backpack,
   Star,
   Swords,
-  ArrowUp,
+  ArrowUpToLine,
+  ChevronUp,
+  Plus,
+  LockKeyhole,
   Search,
   ChevronRight,
 } from "lucide-react";
 import { Drawer, Button, Stack, Text, fieldClass } from "../../../ui";
 import { storeGet, subscribeWrites } from "../../../lib/kv";
 import { prefix } from "../../../lib/sync/data";
-import { ACTIONS, PART_LABEL, type CustomAction } from "../rules/actions";
-import { ABILITIES, ABILITY_NAME } from "../rules/conditions";
+import type { CustomAction } from "../rules/actions";
+import { favoriteChoices, type Favorite } from "../rules/favorites";
+import type { Sheet } from "../rules/sheet";
+import type { useFavoritePins } from "../rules/useFavoritePins";
 import { useGary } from "../rules/stats";
 import type { Inventory, InventoryItem } from "../rules/inventoryData";
 import { cx } from "../../../lib/cx";
 import type { Page } from "../pages";
 
-type Entry = {
-  key: string;
-  name: string;
-  detail: string;
-  page: Page;
-  id: string;
-  item?: InventoryItem;
-};
-function iconFor(entry: Entry) {
+function iconFor(entry: Favorite) {
   return entry.item ? Backpack : entry.page === "play" ? Swords : Dices;
 }
 function watchCustom(fn: () => void) {
@@ -51,55 +48,24 @@ export function Favorites({
   inventory,
   onUse,
   run,
-  open,
-  show,
-}: {
-  pins: string[];
-  setPins: (pins: string[]) => void;
+  personal,
+  setPersonal,
+  sheet,
+  ignoreCover,
+}: ReturnType<typeof useFavoritePins> & {
+  sheet: Sheet;
+  ignoreCover: boolean;
   inventory: Inventory;
   onUse: (item: InventoryItem) => void;
   run: (page: Page, id: string) => void;
-  open: boolean;
-  show: (open: boolean) => void;
 }) {
+  const [open, show] = useState(false);
   const [manage, edit] = useState(false);
   const [query, search] = useState("");
   const [selected, select] = useState("");
   const moves = readMoves(useSyncExternalStore(watchCustom, custom));
   const gary = useGary();
-  const choices: Entry[] = [
-    ...gary.skills.map((s) => ({
-      key: "roll:" + s.id,
-      name: s.label,
-      detail: s.ability.toUpperCase() + " skill check",
-      id: s.id,
-      page: "roll/skills" as const,
-    })),
-    ...ABILITIES.flatMap((a) =>
-      (["save", "check"] as const).map((kind) => ({
-        key: kind + ":" + a.id,
-        name: ABILITY_NAME[a.id] + " " + kind,
-        detail: kind === "save" ? "Saving throw" : "Ability check",
-        id: kind + "-" + a.id,
-        page: kind === "save" ? ("roll" as const) : ("roll/checks" as const),
-      })),
-    ),
-    ...[...moves, ...ACTIONS].map((a) => ({
-      key: "move:" + a.id,
-      name: a.name,
-      detail: PART_LABEL[a.part] + (a.moxie ? " · " + a.moxie + " Moxie" : ""),
-      id: a.id,
-      page: "play" as const,
-    })),
-    ...inventory.items.map((item) => ({
-      key: "item:" + item.id,
-      name: item.name,
-      detail: (item.aka || "In bag") + " · ×" + item.qty,
-      id: item.id,
-      page: "gear" as const,
-      item,
-    })),
-  ];
+  const choices = favoriteChoices(sheet, gary, inventory, moves, ignoreCover);
   const indexed = new Map(choices.map((entry) => [entry.key, entry]));
   const pinned = pins.flatMap((key) => {
     const entry = indexed.get(key);
@@ -112,7 +78,8 @@ export function Favorites({
     search("");
     select("");
   }
-  function activate(entry: Entry) {
+  function activate(entry: Favorite) {
+    if (entry.blocked) return;
     if (entry.item) {
       select(entry.key);
       show(true);
@@ -121,12 +88,11 @@ export function Favorites({
     close();
     run(entry.page, entry.id);
   }
-  function pin(entry: Entry) {
-    const ids = pinned.map((p) => p.key);
+  function pin(entry: Favorite) {
     setPins(
-      ids.includes(entry.key)
-        ? ids.filter((key) => key !== entry.key)
-        : [...ids, entry.key],
+      pins.includes(entry.key)
+        ? pins.filter((key) => key !== entry.key)
+        : [...pins, entry.key],
     );
   }
   const results = manage
@@ -138,30 +104,73 @@ export function Favorites({
     : pinned;
   return (
     <>
-      {pinned.length > 0 && (
-        <div
-          role="group"
-          aria-label="Pinned favorites"
-          className="grid min-w-0 grid-cols-2 gap-2"
-        >
-          {pinned.slice(0, 2).map((entry) => {
-            const Icon = iconFor(entry);
+      <div
+        role="group"
+        aria-label="Pinned favorites"
+        className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2"
+      >
+        {pinned.length ? (
+          pinned.slice(0, 3).map((entry) => {
+            const Icon = entry.blocked ? LockKeyhole : iconFor(entry);
+            const hint = entry.blocked ?? entry.hint;
             return (
               <button
                 type="button"
                 key={entry.key}
-                title={entry.name}
+                data-favorite
+                data-long={entry.name.length > 12 || undefined}
+                title={entry.name + " · " + hint}
                 aria-label={"Favorite · " + entry.name}
-                className="flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-line bg-well px-2 text-sm font-medium hover:border-gold/60 hover:bg-raised only:col-span-2"
+                aria-description={hint}
+                disabled={!!entry.blocked}
+                className="favorite-slot group @container h-12 min-w-0 flex-1 rounded-lg bg-surface hover:enabled:bg-raised disabled:bg-surface/45 disabled:text-muted"
                 onClick={() => activate(entry)}
               >
-                <Icon aria-hidden className="size-4 shrink-0 text-gold-soft" />
-                <span className="truncate">{entry.name}</span>
+                <span className="flex items-center justify-center gap-1.5 px-0.5 @[9rem]:gap-2 @[9rem]:px-2">
+                  <Icon
+                    className="hidden size-4 shrink-0 text-gold-soft group-disabled:text-faint @[10rem]:block"
+                    aria-hidden
+                  />
+                  <span className="min-w-0 text-center @[10rem]:text-left">
+                    <span className="block truncate text-xs font-semibold @[8rem]:text-[0.8125rem] @[11rem]:text-sm">
+                      {entry.name}
+                    </span>
+                    <span className="block truncate text-[0.6875rem] text-muted tabular-nums @[7rem]:text-xs">
+                      {hint}
+                    </span>
+                  </span>
+                </span>
               </button>
             );
-          })}
-        </div>
-      )}
+          })
+        ) : (
+          <button
+            type="button"
+            className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-surface text-xs font-semibold text-gold-soft hover:bg-raised sm:text-sm"
+            onClick={() => {
+              edit(true);
+              show(true);
+            }}
+          >
+            <Plus aria-hidden className="size-4" />
+            Pin an action
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg text-xs font-semibold text-gold-soft tabular-nums hover:bg-raised sm:gap-1.5 sm:px-1.5 sm:text-sm lg:px-3"
+        aria-label="Favorites"
+        aria-description={pinned.length + " pinned. View and edit favorites."}
+        title="View and edit favorites"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => show(true)}
+      >
+        <Star aria-hidden className="size-4 fill-current" />
+        <span>{pinned.length}</span>
+        <ChevronUp aria-hidden className="hidden size-3.5 sm:block" />
+      </button>
       <Drawer title="Favorites" open={open} icon={Star} onClose={close}>
         {item ? (
           <Stack gap={12}>
@@ -190,7 +199,7 @@ export function Favorites({
           <Stack gap={12}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm text-muted">
-                {pinned.length} pinned on this device
+                {pinned.length} pinned · {personal ? "This device" : "Shared"}
               </span>
               <Button
                 size="sm"
@@ -203,24 +212,56 @@ export function Favorites({
               </Button>
             </div>
             {manage ? (
-              <label className="relative">
-                <Search
-                  className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted"
-                  aria-hidden
-                />
-                <input
-                  type="search"
-                  className={cx(fieldClass, "pl-9")}
-                  value={query}
-                  aria-label="Find a favorite"
-                  placeholder="Find a move, roll or item"
-                  onChange={(e) => search(e.target.value)}
-                />
-              </label>
+              <>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={personal}
+                  aria-label="Customize on this device"
+                  onClick={() => setPersonal(!personal)}
+                  className="flex min-h-16 items-center justify-between gap-3 rounded-lg bg-well px-3 py-2 text-left hover:bg-raised"
+                >
+                  <span className="text-sm font-semibold">
+                    Customize on this device
+                    <span className="block text-xs font-normal text-muted">
+                      {personal
+                        ? "Edits stay here. Turn off to use your shared list."
+                        : "Shared favorites sync when you sign in."}
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden
+                    className={cx(
+                      "relative h-6 w-10 shrink-0 rounded-full border transition-colors",
+                      personal ? "border-verdant bg-verdant" : "border-line bg-void",
+                    )}
+                  >
+                    <span
+                      className={cx(
+                        "absolute top-0.5 left-0.5 size-[1.125rem] rounded-full transition-transform",
+                        personal ? "translate-x-4 bg-void" : "bg-faint",
+                      )}
+                    />
+                  </span>
+                </button>
+                <label className="relative">
+                  <Search
+                    className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted"
+                    aria-hidden
+                  />
+                  <input
+                    type="search"
+                    className={cx(fieldClass, "pl-9")}
+                    value={query}
+                    aria-label="Find a favorite"
+                    placeholder="Find a move, roll or item"
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </label>
+              </>
             ) : (
               <Text tone="secondary">
-                Roll a check, open a move or use gear. On desktop, your first two pins
-                appear below initiative.
+                Tap an arrow to put that favorite first on the bar.
               </Text>
             )}
             <ul className="m-0 h-[min(55dvh,32rem)] list-none divide-y divide-line overflow-y-auto overscroll-contain p-0">
@@ -238,7 +279,8 @@ export function Favorites({
                   <li key={entry.key} className="flex min-h-14 items-center gap-1">
                     <button
                       type="button"
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-left hover:bg-raised"
+                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-left enabled:hover:bg-raised disabled:text-muted"
+                      disabled={!manage && !!entry.blocked}
                       aria-pressed={manage ? saved : undefined}
                       onClick={() => (manage ? pin(entry) : activate(entry))}
                     >
@@ -246,7 +288,10 @@ export function Favorites({
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate text-sm">{entry.name}</strong>
                         <span className="block truncate text-xs text-muted">
-                          {entry.detail}
+                          {(!manage && entry.blocked) ||
+                            (entry.page.startsWith("roll")
+                              ? entry.detail + " · " + entry.hint
+                              : entry.detail)}
                         </span>
                       </span>
                       {manage ? (
@@ -257,6 +302,8 @@ export function Favorites({
                           )}
                           aria-hidden
                         />
+                      ) : entry.blocked ? (
+                        <LockKeyhole className="size-4 text-muted" aria-hidden />
                       ) : (
                         <ChevronRight className="size-4 text-muted" aria-hidden />
                       )}
@@ -270,8 +317,9 @@ export function Favorites({
                         onClick={() =>
                           setPins([entry.key, ...pins.filter((key) => key !== entry.key)])
                         }
+                        title={"Move " + entry.name + " to first"}
                       >
-                        <ArrowUp className="size-4" />
+                        <ArrowUpToLine className="size-4" aria-hidden />
                       </button>
                     )}
                   </li>

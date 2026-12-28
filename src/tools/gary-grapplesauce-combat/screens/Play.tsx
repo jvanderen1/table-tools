@@ -59,6 +59,8 @@ import {
 import { recordMove, resolveSwagger, moveAvailability } from "../rules/spend";
 import { PLAYBOOKS, type CustomPlaybook } from "../rules/playbooks";
 import { rollDie } from "../rules/d20";
+import { modeNote, shownMode } from "../rules/advantage";
+import { bonusDice } from "../rules/buffs";
 import { dieFaces, useRollLog } from "../rules/rollLog";
 import { withModifier, reasonText, signed } from "../rules/format";
 import { EXHAUSTION_DEATH, PUGILIST_POST_URL } from "../rules/conditions";
@@ -233,10 +235,12 @@ function PlayPick({
 function TurnStrip({
   sheet,
   canAct,
+  pendingId,
   onNewTurn,
 }: {
   sheet: Sheet;
   canAct: boolean;
+  pendingId: string | null;
   onNewTurn: () => void;
 }) {
   const { turn, toggle } = useTurn();
@@ -246,6 +250,14 @@ function TurnStrip({
     { id: "reaction", label: "Reaction" },
   ];
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const unfinished = sheet.swings.filter(
+    (s) => !s.call || (s.call === "hit" && !s.damage),
+  );
+  const rolling = sheet.swings.some((s) => {
+    const result = s.damage ?? s.roll;
+    return result && result !== "table" && result.id === pendingId;
+  });
   const fields = parts.map(({ id, label }) => {
     const rolled = sheet.swings.some((swing) => swing.part === id);
     const used = turn[id] || rolled;
@@ -286,11 +298,46 @@ function TurnStrip({
       <Button
         variant="secondary"
         className="px-2! text-[0.8125rem]!"
-        disabled={!hasTurnActivity(sheet)}
-        onClick={onNewTurn}
+        disabled={!hasTurnActivity(sheet) || rolling}
+        aria-haspopup={unfinished.length ? "dialog" : undefined}
+        onClick={() => (unfinished.length ? setConfirming(true) : onNewTurn())}
       >
-        Reset turn
+        Next turn
       </Button>
+      <Drawer
+        open={confirming}
+        title="Unfinished strikes"
+        icon={Swords}
+        onClose={() => setConfirming(false)}
+      >
+        <Stack>
+          <Text>Starting the next turn clears these unfinished rolls.</Text>
+          <ul className="divide-y divide-line">
+            {unfinished.map((swing) => (
+              <li key={swing.id} className="flex justify-between gap-2 py-2 text-sm">
+                <span>
+                  {ACTIONS.find((a) => a.id === swing.choiceId)?.name ?? "Strike"}
+                </span>
+                <span className="text-gold-soft">
+                  {swing.call ? "Damage due" : "Call hit or miss"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Button variant="primary" onClick={() => setConfirming(false)}>
+            Keep playing
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirming(false);
+              onNewTurn();
+            }}
+          >
+            Skip rolls and start next turn
+          </Button>
+        </Stack>
+      </Drawer>
       <Drawer
         open={editing}
         title="Edit turn usage"
@@ -660,6 +707,28 @@ export function Play({
   const promptLock = !cantAct && !!turn.lockReady && sheet.grappleCount > 0;
   const recommendAttack = !cantAct && !promptLock && (!!resume || !attackUsed);
   const move = resume || ACTIONS.find((a) => a.id === "attack")!;
+  const showRoll = resume ? next?.step === "next" : !attackUsed;
+  const edge = rollApi.edgeFor(move.id);
+  const mode = shownMode(effects.attack, edge);
+  const reason = modeNote(effects.attack, edge);
+  const modifiers =
+    showRoll && !cantAct
+      ? [
+          mode === "advantage"
+            ? "Advantage"
+            : mode === "disadvantage"
+              ? "Disadvantage"
+              : reason
+                ? "Normal"
+                : "",
+          ...bonusDice(sheet.buffs, "attack").map((buff) => `+d${buff.die}`),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : "";
+  const strikeCount = sheet.swings.filter((s) => s.choiceId === move.id).length;
+  const strikeNumber = strikeCount + Number(showRoll);
+  const strikeLimit = swingMax(move.id);
   const attackLabel =
     resume && next
       ? {
@@ -698,9 +767,22 @@ export function Play({
       ? "Already used this short rest"
       : null;
 
+  const showingStrike = phase === "result" && !!strike;
   useLayoutEffect(() => {
-    if (!hidden) document.getElementById("root")?.scrollTo({ top: 0 });
-  }, [phase, hidden, strikeId]);
+    if (hidden) return;
+    const root = document.getElementById("root");
+    if (!root) return;
+    // On short screens scroll just enough chrome away when entering a strike.
+    // Subsequent rolls keep every target in the same place.
+    const panel = showingStrike && root.querySelector("[data-strike]");
+    const top = panel
+      ? root.scrollTop +
+        panel.getBoundingClientRect().bottom -
+        root.getBoundingClientRect().bottom +
+        8
+      : 0;
+    root.scrollTo({ top: Math.max(0, top) });
+  }, [phase, hidden, strikeId, showingStrike]);
 
   useEffect(() => {
     onBind({
@@ -724,18 +806,21 @@ export function Play({
         {!effects.dead ? (
           <TurnStrip
             sheet={sheet}
+            pendingId={rollApi.pendingId}
             canAct={!cantAct}
             onNewTurn={() => {
-              setResumeAfter(undefined);
-              setSheet((current) => ({
-                ...current,
-                turn: current.grappleCount
-                  ? { ...FRESH_TURN, lockReady: true }
-                  : FRESH_TURN,
-                swings: [],
-                crit: false,
-              }));
-              clearPlayReceipt();
+              resetDecision();
+              setSheet(
+                (current) => ({
+                  ...current,
+                  turn: current.grappleCount
+                    ? { ...FRESH_TURN, lockReady: true }
+                    : FRESH_TURN,
+                  swings: [],
+                  crit: false,
+                }),
+                "Next turn",
+              );
               setHistoryVersion((value) => value + 1);
             }}
           />
@@ -794,6 +879,7 @@ export function Play({
             <Button
               variant={recommendAttack ? "primary" : "secondary"}
               icon={Swords}
+              title={showRoll && !cantAct && reason ? reason : undefined}
               onClick={() => {
                 pickMove(move);
                 if (resume && next?.step === "next") setResumeAfter(next.swing.id);
@@ -801,14 +887,29 @@ export function Play({
               disabled={cantAct || (attackUsed && !hasAttack && !resume)}
               className="h-13 min-w-0 px-3! text-left text-base!"
             >
-              <span className="shrink-0">{attackLabel}</span>
+              <span className="shrink-0 leading-5">
+                {attackLabel}
+                {resume && showRoll && ` ${signed(gary.attack - effects.d20Penalty)}`}
+                {modifiers && (
+                  <span className="block text-xs font-medium">{modifiers}</span>
+                )}
+              </span>
               <span
                 className={cx(
                   "ml-auto inline-flex min-w-0 items-center gap-1 text-[0.8125rem] font-medium sm:text-sm",
                   !recommendAttack && "text-muted",
                 )}
               >
-                <span className="truncate">{attackCost}</span>
+                <span className="min-w-0 text-right leading-4">
+                  <span className="block truncate">{attackCost}</span>
+                  {!cantAct && (resume || !attackUsed) && (
+                    <span className="block text-xs tabular-nums">
+                      {resume
+                        ? `Strike ${strikeNumber} of ${strikeLimit}`
+                        : `${strikeLimit} strikes`}
+                    </span>
+                  )}
+                </span>
                 <ChevronRight className="size-4 shrink-0" aria-hidden />
               </span>
             </Button>

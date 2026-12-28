@@ -96,13 +96,15 @@ Open **Auto** on the Damage screen to override resistance or mark a magical hit.
 
 ### Persistence
 
+Look for **Ready offline** in the desktop header or the Settings and backup menu on a phone. You can then reopen your sheet and roll dice without an internet connection. **Device sync** shows whether your latest changes have synced to your account.
+
 Everything important is in IndexedDB under `table-tools:gary-grapplesauce-combat:*` (sheet, damage UI prefs, active tab, undo history). The first open copies an older `localStorage` copy and leaves it in place. Same browser and phone keep the last session. A failed save stays on a banner until reload; use Backup before closing the page.
 
 ### Undo / history
 
 The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts`), so every change (damage, rests, plan “Spend” buttons, Moxie taps, conditions, gear edits) lands on a timeline saved next to the value (`sheet-history`, `inventory-history`, last 40 steps each).
 
-- The bottom bar shows Undo, Redo, History and the latest roll. Tap the roll to open or close the dice tray.
+- The bottom bar shows Undo, Redo, History and the latest roll. It briefly shows what changed. Tap **Undo** to reverse the change or tap the roll to open or close the dice tray.
 - Turn on **Settings → Show Favorites** for up to three shortcuts on desktop and one or two on a phone. Turning it off keeps both pin lists. Tap a skill to roll it, a move to open its plan or an item to review it before use. The star opens all favorites. Use the up arrow to move a favorite to the first slot.
 - In **Edit favorites**, turn on **Customize on this device** to keep a separate list here. Shared favorites sync with your sheet when you sign in.
 - With Favorites on, narrow phones keep **Redo** in **History → Undo log**. A short message names the change you reversed. Open **Table display** above the tabs or from **More** on a phone.
@@ -119,10 +121,10 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 - Tap **Play** again to scroll to the top of your current plan. **Back** takes you up one step. **Play menu** returns to the start of Play without resetting your turn. The main button takes you back to a pending hit or miss, damage roll or remaining strike. Opening it never rolls or spends a resource. On a phone, **More** opens Rest, Gear, Bio and the table display.
 - **Guided plans** lists the turn plans from `rules/playbooks.ts` alongside custom plans. **Reaction options** and **Failed check** use the same catalog.
 - **Find a move** lets you search by name or browse by action type. Tap ⓘ to read a rule, even if the move is unavailable.
-- **Attack** and **Deal damage** show one strike at a time. Call **Haymaker** before rolling. It costs 1 Moxie. A hit refunds the point and deals maximum damage. A miss spends it.
+- **Attack** shows Gary’s current bonus, advantage or disadvantage and any extra dice. **Attack** and **Deal damage** show one strike at a time. Call **Haymaker** before rolling. It costs 1 Moxie. A hit refunds the point and deals maximum damage. A miss spends it.
 - **Roll to hit** and **Use my dice** both spend the move on the first strike. If you roll at the table, call **Hit** or **Miss** and mark **Damage at table** after a hit. Attack and One-Two Punch each allow two strikes for one payment. Open **Other strikes** for bonus or reaction choices in the plan.
 - Gary can [grapple one enemy per free hand](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary#Grappling). His [Heavy Hitter feature](https://www.dndbeyond.com/posts/2130-the-pugilist-class-comes-brawling-onto-d-d-beyond) lets him try on each hit. After the enemy fails its Strength or Dexterity save, tap **On-hit options → Grapple**. On a separate hit against another enemy, tap **Grapple second**. Choose **Add advantage** when attacking an enemy Gary holds.
-- Under **Status → Grapples**, tap **−** when one enemy escapes, moves out of reach or Gary lets go. Tap **+** to record a grapple you resolved at the table. **Reset turn** keeps both holds. Incapacitation or a rest clears them. The **Grappled** condition tracks someone else grabbing Gary.
+- Under **Status → Grapples**, tap **−** when one enemy escapes, moves out of reach or Gary lets go. Tap **+** to record a grapple you resolved at the table. **Next turn** keeps both holds. Incapacitation or a rest clears them. The **Grappled** condition tracks someone else grabbing Gary.
 - With one or two enemies held, Meat Shield gives Gary +2 AC and +2 to Dexterity saves against everyone else. For a save against either enemy, select **Held target** or **Held targets**. If someone else misses Gary, he can spend his Reaction and 1 Moxie to redirect the attack to one held enemy.
 - If Gary carries a hold into a new turn, Play highlights **Compression Lock**. Roll once, even when holding two enemies. Each enemy he holds takes the displayed damage.
 - For physical dice, use **Mark … used** to spend the action without rolling. Brace Up and Swagger roll and apply their costs immediately.
@@ -187,7 +189,9 @@ Open **Status** for the effects on Gary’s rolls and movement. Athletics is und
 
 **Buffs** (the row under Grapples) are spells other people put on Gary: Guidance, Resistance, Bless, Bardic Inspiration, advantage on one ability’s checks, and Shield of Faith (+2 AC). Armed buffs are added on the roll they match: Guidance on a check or initiative, Resistance on a save (including a death save), Bless on an attack or save, Bardic Inspiration on any of those, advantage on checks with that ability. One-shot dice then drop off. Pause a chip first if that roll should not spend it. A natural 1 or natural 20 on an attack or death save does not spend a one-shot die. Bless and Shield of Faith stay until removed. A short or long rest clears them.
 
-**This turn** shows whether Gary’s Action, Bonus and Reaction are ready, used or blocked. Tap the pencil to record table actions. Use **Undo** to restore a move you rolled here. **Reset turn** becomes available once there’s something to clear. It resets all three, the strikes, Hard Knocks, the tavern push and the turn totals.
+**This turn** shows whether Gary’s Action, Bonus and Reaction are ready, used or blocked. Tap the pencil to record table actions. Use **Undo** to restore a move you rolled here.
+
+**Next turn** resets all three, the strikes, Hard Knocks, the tavern push and the turn totals. If you still need to call a hit or miss or roll damage, choose **Keep playing** to finish the strike. You can also skip the unfinished rolls. **Undo** restores the previous turn.
 
 On desktop, look below the Play controls for damage dealt and Moxie spent this turn, plus the last three rolls. Damage includes Hard Knocks and every enemy hit by Compression Lock. The recap counts physical damage rolls separately because Gary doesn’t know their totals. It works even when you aren’t recording a session.
 

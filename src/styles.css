@@ -146,8 +146,40 @@
 }
 
 @layer components {
+  /* On phones and with pins, share the caption line across the history
+     controls. Buttons, icons and dice stay put as the message changes. */
   .toolbar-action {
-    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors enabled:hover:bg-raised enabled:hover:text-ink disabled:text-faint disabled:opacity-50;
+    @apply inline-flex h-12 w-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg text-xs leading-4 font-medium text-muted transition-colors enabled:hover:bg-raised enabled:hover:text-ink disabled:text-faint disabled:opacity-50;
+  }
+  .history-feedback {
+    @apply absolute inset-x-0 bottom-1 text-xs leading-4;
+  }
+  :where(.history-controls:has(.history-feedback:not(:empty)))
+    .toolbar-action
+    > span:first-of-type {
+    visibility: hidden;
+  }
+  .history-full {
+    @apply sr-only;
+  }
+  @media (width >= 64rem) {
+    .history-controls:not(.history-compact) {
+      .toolbar-action {
+        @apply w-auto flex-row gap-2 px-3 text-sm;
+        > span:first-of-type {
+          visibility: visible;
+        }
+      }
+      .history-feedback {
+        @apply static flex-1 text-sm;
+      }
+      .history-full {
+        @apply not-sr-only truncate;
+      }
+      .history-short {
+        display: none;
+      }
+    }
   }
 }
 

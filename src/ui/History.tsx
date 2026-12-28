@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { History, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { History, Redo2, RotateCcw, Trash2, Undo2, type LucideIcon } from "lucide-react";
 
 import { cx } from "../lib/cx";
 import { clockTime, timeAgo, useNow } from "../lib/time";
 import { Button, Drawer, Stack, Text, Segmented } from "./index";
-import { usePresence } from "./usePresence";
 
 type Step = { id: string; at: number; label: string };
 
@@ -18,7 +17,8 @@ export type Timeline = {
   clear: () => void;
 };
 
-export type Track = { name: string; timeline: Timeline };
+type Feedback = { text: string; icon?: LucideIcon; color?: string; compact?: string };
+export type Track = { name: string; timeline: Timeline; feedback?: Feedback };
 
 type TaggedStep = Step & { track: Track };
 
@@ -45,6 +45,7 @@ export function UndoBar({
   saves,
   sessions,
   recording,
+  holdFeedback,
 }: {
   tracks: Track[];
   children?: ReactNode;
@@ -52,16 +53,17 @@ export function UndoBar({
   saves?: ReactNode;
   sessions?: ReactNode;
   recording?: boolean;
+  /** Keep the result private until the animated dice land. */
+  holdFeedback?: boolean;
   /** Called after any undo/redo, e.g. to re-enable an "Apply" button. */
   onTravel?: () => void;
 }) {
   const [section, setSection] = useState<"steps" | "saves" | "sessions">("steps");
   const [open, setOpen] = useState(false);
-  const [toast, setToast] = useState<{ id: number; text: string; step?: string } | null>(
+  const [toast, setToast] = useState<(Feedback & { id: number; step?: string }) | null>(
     null,
   );
-  const toastRef = useRef<HTMLDivElement>(null);
-  const message = usePresence(toast, toastRef);
+  const message = holdFeedback && toast?.step ? null : toast;
 
   const past: TaggedStep[] = tracks
     .flatMap((track) => track.timeline.past.map((e) => ({ ...e, track })))
@@ -75,10 +77,10 @@ export function UndoBar({
     setToast({ id: Date.now(), text });
   }
   useEffect(() => {
-    if (!toast) return;
+    if (!message) return;
     const timer = window.setTimeout(() => setToast(null), 2600);
     return () => window.clearTimeout(timer);
-  }, [toast]);
+  }, [message]);
 
   // Compare with both directions of history. Mount, Undo, Redo and a peer
   // replacing a timeline can all expose an older step without making an edit.
@@ -94,12 +96,12 @@ export function UndoBar({
   if (previous.id !== latest?.id || previous.at !== latest?.at) {
     setPrevious(snapshot());
     if (latest && previous.steps.get(latest.id) !== latest.at) {
-      const hp = latest.label.match(/^HP (\d+) → (\d+)$/);
-      const delta = hp ? Number(hp[2]) - Number(hp[1]) : 0;
-      const text = hp
-        ? `${delta > 0 ? "+" : "−"}${Math.abs(delta)} HP · ${hp[1]} → ${hp[2]}`
-        : latest.label;
-      setToast({ id: latest.at, text, step: latest.id });
+      setToast({
+        id: latest.at,
+        step: latest.id,
+        text: latest.label,
+        ...latest.track.feedback,
+      });
     } else if (toast?.step) setToast(null);
   }
 
@@ -178,6 +180,7 @@ export function UndoBar({
   }, []);
 
   const now = useNow(open);
+  const FeedbackIcon = message?.icon;
   return (
     <>
       {createPortal(
@@ -185,30 +188,6 @@ export function UndoBar({
           data-combat-toolbar
           className="fixed inset-x-0 bottom-0 z-30 h-[var(--toolbar-height)] border-t border-line bg-well px-1.5 pt-1.5 sm:px-2 lg:px-4"
         >
-          {message ? (
-            <div
-              key={message.id}
-              ref={toastRef}
-              data-closing={!toast || undefined}
-              role="status"
-              aria-label="Recent action"
-              inert={!toast}
-              className="floating-notice pointer-events-none absolute bottom-full left-1/2 mb-2 flex min-h-11 w-max max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-xl border border-gold/40 bg-surface pl-3 pr-1 text-sm text-gold-soft tabular-nums shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)]"
-            >
-              <span className="line-clamp-2 min-w-0 py-1.5 pr-2">{message.text}</span>
-              {message.step && message.step === latest?.id && (
-                <button
-                  type="button"
-                  aria-label="Undo latest change"
-                  onClick={undoLatest}
-                  className="pointer-events-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 font-semibold text-gold hover:bg-raised"
-                >
-                  <Undo2 aria-hidden className="size-4" />
-                  Undo
-                </button>
-              )}
-            </div>
-          ) : null}
           <div
             role="group"
             aria-label="History and dice"
@@ -216,10 +195,10 @@ export function UndoBar({
           >
             <div
               className={cx(
-                "flex shrink-0 items-center sm:gap-1",
+                "history-controls relative flex items-center sm:gap-1",
                 shortcuts
-                  ? "sm:border-r sm:border-line sm:pr-2 lg:pr-3"
-                  : "sm:[&>button]:w-auto sm:[&>button]:gap-2 sm:[&>button]:px-3 sm:text-sm sm:font-medium",
+                  ? "history-compact shrink-0 sm:border-r sm:border-line sm:pr-2 lg:pr-3"
+                  : "shrink-0 lg:min-w-0 lg:flex-1",
               )}
             >
               <button
@@ -231,7 +210,7 @@ export function UndoBar({
                 onClick={undoLatest}
               >
                 <Undo2 className="size-[1.125rem] shrink-0" aria-hidden />
-                {!shortcuts && <span className="hidden sm:inline">Undo</span>}
+                <span>Undo</span>
               </button>
               <button
                 type="button"
@@ -242,7 +221,7 @@ export function UndoBar({
                 onClick={redoNext}
               >
                 <Redo2 className="size-[1.125rem] shrink-0" aria-hidden />
-                {!shortcuts && <span className="hidden sm:inline">Redo</span>}
+                <span>Redo</span>
               </button>
               <button
                 type="button"
@@ -263,7 +242,7 @@ export function UndoBar({
                   }
                   aria-hidden
                 />
-                {!shortcuts && <span className="hidden sm:inline">History</span>}
+                <span>History</span>
                 {recording && (
                   <span
                     aria-hidden
@@ -271,6 +250,34 @@ export function UndoBar({
                   />
                 )}
               </button>
+              <div
+                role="status"
+                aria-label="Recent action"
+                aria-atomic="true"
+                className="history-feedback pointer-events-none min-w-0 tabular-nums"
+              >
+                {message && (
+                  <span
+                    className={cx(
+                      "flex items-center justify-center gap-1 animate-fade-in",
+                      message.color ?? "text-gold-soft",
+                    )}
+                    key={message.id}
+                  >
+                    {FeedbackIcon && (
+                      <FeedbackIcon aria-hidden className="size-3.5 shrink-0" />
+                    )}
+                    <span className={cx("truncate", message.compact && "history-full")}>
+                      {message.text}
+                    </span>
+                    {message.compact && (
+                      <span aria-hidden className="history-short truncate">
+                        {message.compact}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
             </div>
             {shortcuts}
             {children}

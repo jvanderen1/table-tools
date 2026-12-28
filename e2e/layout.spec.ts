@@ -149,15 +149,19 @@ for (const [desktop, phone] of [
           const label = button.querySelector("span")?.getBoundingClientRect();
           const center = (rect: DOMRect) => rect.y + rect.height / 2;
           const inBar = button.closest("[data-combat-toolbar]");
-          const gap = inBar
-            ? Math.max(
-                ...[icon, label].map((rect) =>
-                  rect && rect.width > 1 ? Math.abs(center(rect) - center(box)) : 0,
-                ),
-              )
-            : innerWidth < 640
+          const history = button.closest(".history-controls");
+          const gap =
+            history && getComputedStyle(button).flexDirection === "column"
               ? icon.x + icon.width / 2 - label!.x - label!.width / 2
-              : center(icon) - center(label!);
+              : inBar
+                ? Math.max(
+                    ...[icon, label].map((rect) =>
+                      rect && rect.width > 1 ? Math.abs(center(rect) - center(box)) : 0,
+                    ),
+                  )
+                : innerWidth < 640
+                  ? icon.x + icon.width / 2 - label!.x - label!.width / 2
+                  : center(icon) - center(label!);
           return Math.abs(gap) > 1 ||
             box.width < 44 ||
             box.height < 44 ||
@@ -819,12 +823,79 @@ test("Play remembers initiative and continues the pending strike after reload", 
   await expect(order).toHaveText(value);
   await button(/^Next strike.*Attack/).click();
   await expect(page.getByText("Strike 2 of 2")).toBeVisible();
-  await button("Reset turn").click();
-  await button("Play menu").click();
+  await button("Next turn").click();
   await expect(order).toHaveText(value);
   await button("Clear initiative").click();
   await expect(button(/^Roll initiative/)).toBeVisible();
 });
+
+for (const width of [320, 390, 1024, 1280]) {
+  test(`a hit leaves every damage option clear of feedback at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 664 : 568 });
+    await openSheet(page);
+    const button = (name: string | RegExp) =>
+      page.getByRole("button", { name, exact: true });
+    const feedback = page.getByRole("status", { name: "Recent action" });
+    const toolbar = page.locator("[data-combat-toolbar]");
+    const undo = button("Undo");
+    const original = await undo.boundingBox();
+    await button(/^Attack \+9/).click();
+    const y = (await button("Use my dice").boundingBox())!.y;
+    await button("Use my dice").click();
+    await button("Hit").click();
+    const primary = button(/^Damage at table/);
+    const crit = button(/^Critical hit,/);
+    const options = button(/^On-hit options/);
+    const alternate = button("Roll damage");
+    const assertClear = async () => {
+      const bar = (await toolbar.boundingBox())!;
+      const status = (await feedback.boundingBox())!;
+      expect(status.y).toBeGreaterThanOrEqual(bar.y);
+      expect(status.y + status.height).toBeLessThanOrEqual(bar.y + bar.height);
+      expect(await undo.boundingBox()).toEqual(original);
+      expect((await primary.boundingBox())!.y).toBeCloseTo(y, 0);
+      for (const control of [primary, crit, options, alternate]) {
+        const box = (await control.boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(
+          await control.evaluate((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return (
+              el.scrollWidth <= el.clientWidth + 1 &&
+              [0.1, 0.5, 0.9].every((t) =>
+                el.contains(document.elementFromPoint(x + width * t, y + height / 2)),
+              )
+            );
+          }),
+        ).toBe(true);
+      }
+    };
+    await expect(feedback).toContainText("Attack hit");
+    await expect(button(/^Undo/)).toHaveCount(1);
+    await assertClear();
+    await crit.click();
+    await expect(feedback).toContainText("Critical hit");
+    await assertClear();
+    await options.click();
+    await button("Grapple").click();
+    await button("Done").click();
+    await expect(feedback).toContainText("Grapple secured");
+    await assertClear();
+    await button("Next turn").click();
+    const confirm = page.getByRole("dialog", { name: "Unfinished strikes" });
+    await expect(confirm).toContainText("Damage due");
+    await button("Keep playing").click();
+    await expect(crit).toHaveAttribute("aria-pressed", "true");
+    await primary.click();
+    await button("Next turn").click();
+    await expect(button(/^Compression Lock/)).toBeVisible();
+    await undo.click();
+    await expect(button(/^Next strike.*Strike 2 of 2/)).toBeVisible();
+  });
+}
 
 test("turn guidance and toolbar stay put when a hold carries into a fresh turn", async ({
   page,
@@ -843,7 +914,7 @@ test("turn guidance and toolbar stay put when a hold carries into a fresh turn",
   await button("Use my dice").click();
   await button("Miss").click();
   await button("Play menu").click();
-  await button("Reset turn").click();
+  await button("Next turn").click();
   await expect(button(/^Compression Lock/)).toBeVisible();
   expect(await button(/^Attack \+9/).boundingBox()).toEqual(start);
   await button(/^Compression Lock/).click();

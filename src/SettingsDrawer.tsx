@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Minus, Plus, SlidersHorizontal } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import {
   DICE_HOLD_MAX,
   DICE_HOLD_MIN,
@@ -7,7 +7,7 @@ import {
   readDicePrefs,
   useDicePrefs,
 } from "./lib/dicePrefs";
-import { Drawer, Eyebrow, IconButton, Stack, Text, ToggleButton, Segmented } from "./ui";
+import { Eyebrow, IconButton, Stack, Text, ToggleButton, Segmented } from "./ui";
 import { syncAvailable } from "./lib/sync";
 import { usePersistentState } from "./lib/usePersistentState";
 import {
@@ -23,22 +23,14 @@ import {
 } from "./tools/gary-grapplesauce-combat/rules/useFavoritePins";
 import { SyncSettings } from "./SyncSettings";
 
-export function SettingsDrawer({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function SettingsPanel() {
   return (
-    <Drawer open={open} onClose={onClose} title="Settings" icon={SlidersHorizontal}>
-      <Stack gap={16}>
-        {!syncAvailable && <SyncSettings />}
-        <GarySettings />
-        <DiceSettings />
-        <LaunchSettings />
-      </Stack>
-    </Drawer>
+    <Stack gap={16}>
+      {!syncAvailable && <SyncSettings />}
+      <GarySettings />
+      <DiceSettings />
+      <LaunchSettings />
+    </Stack>
   );
 }
 

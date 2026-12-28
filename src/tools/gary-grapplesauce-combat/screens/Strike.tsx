@@ -4,6 +4,7 @@ import { diceIntent } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
 import { Button, Drawer } from "../../../ui";
 import { resolveD20, rollDie, withEdge } from "../rules/d20";
+import { bonusDice } from "../rules/buffs";
 import { signed } from "../rules/format";
 import { type PlanChoice } from "../rules/plan";
 import { dieFaces, rollId, useRollLog } from "../rules/rollLog";
@@ -64,6 +65,7 @@ export function Strike({
   const effect = effectsFor(sheet, gary);
   const locked = effect.cantAct.length > 0 || (!spent && !!blocked);
   const bonus = gary.attack - effect.d20Penalty;
+  const extraDice = bonusDice(sheet.buffs, "attack");
   const armed = sheet.turn.haymaker;
   const canAdd = !locked && !armed && sheet.moxie > (spent ? 0 : choice.cost);
   const roll = current?.roll ?? log.find((entry) => entry.id === current?.id);
@@ -73,6 +75,7 @@ export function Strike({
   const critical = current?.critical ?? sheet.crit;
   const hit = current?.call === "hit";
   const done = !!current?.damage || current?.call === "miss";
+  const damageDue = hit && !rolling && !done;
   const preferTable = roll === "table" && !current?.haymaker;
   const damageDice = diceText(gary.fisticuffsDie, gary.fisticuffsBonus, critical ? 2 : 1);
   const cost = choice.cost ? ` + ${choice.cost} Moxie` : "";
@@ -159,19 +162,24 @@ export function Strike({
 
   return (
     <section
+      data-strike=""
       aria-label={choice.label}
       className="flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
     >
-      <div className="flex h-12 items-center justify-between gap-1 [@media(max-height:700px)]:h-10">
+      <div className="flex h-10 items-center justify-between gap-2">
         <h2 className="truncate text-lg font-semibold text-ink">{choice.label}</h2>
-        <div className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-medium text-muted">
+        <div className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-medium text-ink">
           {Array.from({ length: max }, (_, i) => (
             <i
               key={i}
               aria-hidden
               className={cx(
-                "h-3 w-1.5 -skew-x-12 rounded-xs border",
-                i < number ? "border-gold-soft bg-gold-soft" : "border-faint",
+                "h-3 w-2 -skew-x-12 rounded-xs border",
+                i + 1 === number && (!done || rolling)
+                  ? "border-gold-soft bg-gold"
+                  : i < number
+                    ? "border-muted bg-muted/30"
+                    : "border-faint",
               )}
             />
           ))}
@@ -179,7 +187,7 @@ export function Strike({
         </div>
       </div>
       <div
-        className="flex h-[4.75rem] items-center gap-3 border-t border-line"
+        className="flex h-16 items-center gap-2 border-t border-line sm:gap-3"
         aria-live="polite"
         aria-busy={!!rolling}
       >
@@ -189,7 +197,14 @@ export function Strike({
               <strong className="text-[2.5rem] leading-none tracking-tight tabular-nums">
                 {signed(bonus)}
               </strong>
-              <span className="text-sm font-medium">To hit</span>
+              <span className="text-sm font-medium leading-4">
+                To hit
+                {extraDice.length > 0 && (
+                  <span className="block text-xs text-gold-soft">
+                    {extraDice.map((b) => `+d${b.die}`).join(" ")}
+                  </span>
+                )}
+              </span>
             </div>
             <EdgeSwitch id={choice.id} label="To hit" effect={effect.attack} />
           </>
@@ -323,11 +338,19 @@ export function Strike({
           >
             On-hit options{" "}
             <span className="flex items-center gap-1 text-[0.8125rem] font-normal text-muted">
-              Grapple, Shove… <ChevronRight aria-hidden className="size-4" />
+              {current.grappled ? (
+                <span className="flex items-center gap-1 text-verdant">
+                  <Grab className="size-4" aria-hidden />
+                  <span className="hidden sm:inline">Grappled</span>
+                </span>
+              ) : (
+                <span className="hidden sm:inline">Grapple, Shove…</span>
+              )}{" "}
+              <ChevronRight aria-hidden className="size-4" />
             </span>
           </button>
         ) : (
-          <span className="text-sm text-muted">
+          <span className="flex h-11 items-center text-sm text-muted">
             {rolling
               ? "Waiting for the dice"
               : current.call === "miss"
@@ -335,20 +358,12 @@ export function Strike({
                 : "Did the strike land?"}
           </span>
         )}
-      </div>
-      <div
-        className={cx(
-          "flex h-11 items-center text-[0.8125rem] leading-4 text-muted",
-          hit && !rolling && !done && "order-last",
-        )}
-        aria-live="polite"
-      >
-        {strikeNote()}
-      </div>
-      <div className="flex h-11 items-center justify-between gap-1">
-        {hit && !rolling && !done && (
+        {damageDue && (
           <Button
-            className="px-2! text-sm!"
+            className={cx(
+              "w-24 shrink-0 px-1! text-sm!",
+              critical && "bg-gold/10! text-gold-soft!",
+            )}
             variant="ghost"
             aria-label="Critical hit, double the damage dice"
             aria-pressed={critical}
@@ -359,18 +374,22 @@ export function Strike({
             {critical ? "Crit on" : "Crit off"}
           </Button>
         )}
-        {hit && !rolling && !done && (
+      </div>
+      <div className="flex min-h-11 items-center justify-between gap-1">
+        <div className="text-[0.8125rem] leading-4 text-muted" aria-live="polite">
+          {strikeNote()}
+        </div>
+        {damageDue ? (
           <Button
-            className="px-2! text-sm!"
+            className="shrink-0 px-1! text-[0.8125rem]!"
             variant="ghost"
             disabled={locked}
             onClick={() => damage(!preferTable)}
           >
             {preferTable ? "Roll damage" : "Damage at table"}
           </Button>
-        )}
-        {(!hit || rolling || done) && (
-          <Explain label={choice.label + " rules"} text={choice.detail} />
+        ) : (
+          <Explain label={choice.label + " rules"} text={choice.detail} iconOnly />
         )}
       </div>
       {current && hit && !rolling && (

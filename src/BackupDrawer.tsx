@@ -5,7 +5,6 @@ import { saveFailed, whenStored } from "./lib/kv";
 import {
   ClipboardCopy,
   ClipboardPaste,
-  DatabaseBackup,
   Download,
   FileUp,
   ShieldCheck,
@@ -24,17 +23,9 @@ import {
   restoreBackup,
   savedKeys,
 } from "./lib/backup";
-import { Button, Callout, Divider, Drawer, Stack, Text } from "./ui";
+import { Button, Callout, Divider, Stack, Text } from "./ui";
 
 type Notice = { tone: "info" | "warning"; title: string; detail: string };
-
-export function BackupDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return (
-    <Drawer open={open} onClose={onClose} title="Backup & restore" icon={DatabaseBackup}>
-      <BackupPanel />
-    </Drawer>
-  );
-}
 
 async function finishRestore(file: ReturnType<typeof parseBackup>) {
   pauseForRestore();
@@ -45,7 +36,7 @@ async function finishRestore(file: ReturnType<typeof parseBackup>) {
   window.location.reload();
 }
 
-function BackupPanel() {
+export function BackupPanel() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [lastBackup, setLastBackup] = useState(lastBackupAt);
   const [pasted, setPasted] = useState("");

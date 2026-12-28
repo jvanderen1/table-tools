@@ -8,6 +8,7 @@
  */
 
 import { prefix, sections } from "./sync/sections";
+import { onForeground } from "./foreground";
 
 const PREFIX = "table-tools:";
 /** Not a `table-tools:` key, so backups do not include it. */
@@ -370,20 +371,14 @@ export function watchWindows(conflictNotice: () => void) {
     )
       refreshStore();
   };
-  const resume = () => {
-    if (document.hidden) return;
+  const stop = onForeground(() => {
     retrySaves();
     refreshStore();
-  };
+  });
   window.addEventListener("storage", storage);
-  window.addEventListener("pageshow", resume);
-  window.addEventListener("focus", resume);
-  document.addEventListener("visibilitychange", resume);
   return () => {
     window.removeEventListener("storage", storage);
-    window.removeEventListener("pageshow", resume);
-    window.removeEventListener("focus", resume);
-    document.removeEventListener("visibilitychange", resume);
+    stop();
     channel?.close();
     announce = undefined;
     onConflict = undefined;

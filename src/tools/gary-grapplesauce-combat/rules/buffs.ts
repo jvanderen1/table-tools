@@ -214,6 +214,17 @@ export function grantsAdvantage(
   return buffs.some((buff) => buff.kind === "advantage" && applies(buff, kind, ability));
 }
 
+/** Preview the same dice we would roll, without consuming one-use buffs. */
+export function bonusDice(buffs: ActiveBuff[], kind: RollKind, ability?: Ability) {
+  return buffs.filter(
+    (buff) =>
+      buff.kind !== "advantage" &&
+      buff.kind !== "shield" &&
+      buff.die >= 2 &&
+      applies(buff, kind, ability),
+  );
+}
+
 /**
  * Roll every matching bonus die.
  * Once-buffs that were used leave the list. Pass `skipOnce` for a natural 1 or
@@ -228,11 +239,8 @@ export function takeBuffs(
 ): { dice: BonusDie[]; next: ActiveBuff[] } {
   const dice: BonusDie[] = [];
   const used = new Set<string>();
-  for (const buff of buffs) {
-    if (buff.kind === "advantage" || buff.kind === "shield") continue;
-    if (!applies(buff, kind, ability)) continue;
+  for (const buff of bonusDice(buffs, kind, ability)) {
     if (buff.duration === "once" && skipOnce) continue;
-    if (buff.die < 2) continue;
     dice.push({
       buffId: buff.id,
       label: buffName(buff),

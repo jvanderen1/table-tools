@@ -444,6 +444,8 @@ test.describe("production routes", () => {
         "DiceBox",
         "three",
         "Favorites",
+        "SettingsDrawer",
+        "BackupDrawer",
       ]) {
         expect([...requested]).not.toContain(name);
       }
@@ -472,6 +474,21 @@ test.describe("production routes", () => {
       expect(requested.has("Rest")).toBe(false);
       await bio.click();
       await expect(page.getByText("Personality & biography")).toBeVisible();
+      for (const name of ["Settings", "Backup"]) {
+        if (isMobile)
+          await page.getByRole("button", { name: "Settings and backup" }).click();
+        const open = page.getByRole("button", { name, exact: true });
+        await open.focus();
+        await expect.poll(() => requested.has(name + "Drawer")).toBe(true);
+        await open.click();
+        const dialog = page.getByRole("dialog", {
+          name: name === "Backup" ? "Backup & restore" : "Settings",
+          exact: true,
+        });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole("button", { name: "Close" }).click();
+        await expect(dialog).toBeHidden();
+      }
     });
   });
 });

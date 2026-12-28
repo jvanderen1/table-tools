@@ -56,6 +56,8 @@ bun run check         # lint, format, types, and unit tests
 
 The first end-to-end run needs `bun --bun playwright install chromium`. To run the production checks from CI, install WebKit too, then run `bun run build` and `PLAYWRIGHT_PRODUCTION=1 bun run test:e2e`. Those checks exercise the built app in Chromium and mobile WebKit and verify offline access in Chromium.
 
+The layout tests check tap targets, alignment and horizontal overflow from 320 to 1280 pixels wide. On Linux, a production build with `VITE_FIREBASE_CONFIG` also compares the sheet with the screenshots in `e2e/visuals`. If a comparison fails, download the `layout-review` artifact from the Check run. Compare the expected image, the new screenshot and the highlighted differences. For an intentional change, replace only the affected reference images with the reviewed screenshots and rerun the checks.
+
 This repo is **colocated Jujutsu + Git**. Prefer `jj` for day-to-day changes (`jj describe`, `jj new`). Push with `bun run push -- --bookmark main`. See [AGENTS.md](./AGENTS.md).
 
 ```bash

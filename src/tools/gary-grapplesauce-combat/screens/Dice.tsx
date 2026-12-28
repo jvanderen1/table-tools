@@ -199,6 +199,50 @@ export function DiceRoller({
 
   return (
     <div className="relative min-w-0 sm:w-48 lg:w-52">
+      <button
+        type="button"
+        ref={trigger}
+        className={cx(
+          "flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg border text-[0.6875rem] leading-none font-medium text-gold-soft transition-colors hover:border-gold sm:flex-row sm:gap-2 sm:px-3 sm:text-sm sm:font-semibold",
+          open ? "border-gold bg-gold/15" : "border-gold/50 bg-gold/5",
+        )}
+        title={open ? "Close dice tray" : "Open dice tray"}
+        aria-expanded={open}
+        aria-controls={present ? trayId : undefined}
+        aria-haspopup="dialog"
+        aria-label={latest ? `Dice, latest ${rolling ? "rolling" : result}` : "Dice"}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? (
+          <X
+            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
+            aria-hidden
+          />
+        ) : (
+          <Dices
+            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
+            aria-hidden
+          />
+        )}
+        <span>Dice</span>
+        {latest && (
+          <>
+            <span className="hidden min-w-0 flex-1 truncate text-left text-xs font-medium text-muted sm:block">
+              {latest.label}
+            </span>
+            <span
+              data-roll-total
+              className="order-first inline-flex h-[1.125rem] max-w-full items-center justify-center px-1 text-sm leading-none font-bold tabular-nums sm:order-last sm:h-7 sm:min-w-9 sm:rounded-md sm:bg-gold/10 sm:px-1.5 sm:text-base"
+            >
+              {rolling ? (
+                <LoaderCircle aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <span className="truncate">{result}</span>
+              )}
+            </span>
+          </>
+        )}
+      </button>
       {present ? (
         <div
           ref={tray}
@@ -401,49 +445,6 @@ export function DiceRoller({
           Clear dice
         </button>
       )}
-      <button
-        type="button"
-        ref={trigger}
-        className={cx(
-          "flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg border text-[0.6875rem] leading-none font-medium text-gold-soft transition-colors hover:border-gold sm:flex-row sm:gap-2 sm:px-3 sm:text-sm sm:font-semibold",
-          open ? "border-gold bg-gold/15" : "border-gold/50 bg-gold/5",
-        )}
-        aria-expanded={open}
-        aria-controls={present ? trayId : undefined}
-        aria-haspopup="dialog"
-        aria-label={latest ? `Dice, latest ${rolling ? "rolling" : result}` : "Dice"}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? (
-          <X
-            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
-            aria-hidden
-          />
-        ) : (
-          <Dices
-            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
-            aria-hidden
-          />
-        )}
-        <span>Dice</span>
-        {latest && (
-          <>
-            <span className="hidden min-w-0 flex-1 truncate text-left text-xs font-medium text-muted sm:block">
-              {latest.label}
-            </span>
-            <span
-              data-roll-total
-              className="order-first inline-flex h-[1.125rem] max-w-full items-center justify-center px-1 text-sm leading-none font-bold tabular-nums sm:order-last sm:h-7 sm:min-w-9 sm:rounded-md sm:bg-gold/10 sm:px-1.5 sm:text-base"
-            >
-              {rolling ? (
-                <LoaderCircle aria-hidden className="size-4 animate-spin" />
-              ) : (
-                <span className="truncate">{result}</span>
-              )}
-            </span>
-          </>
-        )}
-      </button>
     </div>
   );
 }

@@ -22,6 +22,9 @@ test("the latest total and Dice are one stable toggle", async ({ page }) => {
   const initial = await button.boundingBox();
   await button.click();
   await expect(button).toHaveAttribute("aria-expanded", "true");
+  await button.focus();
+  await page.keyboard.press("Tab");
+  await expect(tray(page).getByRole("button", { name: "Reset pool" })).toBeFocused();
   await tray(page).getByRole("button", { name: "Roll 1d20" }).click();
   const total = button.locator("[data-roll-total]");
   await expect(total).toHaveText(/^\d+$/);
@@ -110,7 +113,7 @@ for (const [desktop, phone] of [
       const issues = await controls.evaluateAll((buttons) =>
         buttons.flatMap((button) => {
           const icon = button.querySelector("svg")!.getBoundingClientRect();
-          const label = button.querySelector("span:last-child")!.getBoundingClientRect();
+          const label = button.querySelector("span")!.getBoundingClientRect();
           const box = button.getBoundingClientRect();
           const gap =
             innerWidth < 640
@@ -145,7 +148,7 @@ for (const [desktop, phone] of [
     expect(small).toEqual([]);
     await tray(page).getByRole("button", { name: "Raise modifier" }).click();
     await expect(
-      tray(page).getByRole("button", { name: /^Roll 1d20.*1$/ }),
+      tray(page).getByRole("button", { name: "Roll 1d20 + 1", exact: true }),
     ).toBeVisible();
     await dice(page).click();
     await expect(tray(page)).toBeHidden();
@@ -163,45 +166,40 @@ for (const [desktop, phone] of [
   });
 }
 
-test("review the production layouts", async ({ page, isMobile }, info) => {
+test("the production sheet matches the reviewed layouts", async ({ page, isMobile }) => {
+  // System fonts and the sign-in control must match the Linux production run.
   test.skip(
-    !process.env.CI || !process.env.VITE_FIREBASE_CONFIG,
-    "Use the deployed header and CI fonts",
+    process.platform !== "linux" ||
+      process.env.PLAYWRIGHT_PRODUCTION !== "1" ||
+      !process.env.VITE_FIREBASE_CONFIG,
+    "Screenshots use Linux and the sync-enabled production build",
   );
-  const device = isMobile ? "phone" : "desktop";
-  const capture = async (name: string) => {
+  const compare = async (name: string) => {
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
-    await page.screenshot({
-      path: info.outputPath(`${device}-${name}.png`),
-      scale: "css",
-      animations: "disabled",
-    });
+    // Collect mismatches across the sheet in one run.
+    await expect.soft(page).toHaveScreenshot(name + ".png", { timeout: 2500 });
   };
   await openSheet(page);
-  await capture("play");
+  await compare("play");
   await dice(page).click();
   await expect(tray(page)).toBeVisible();
-  await capture("dice");
+  await compare("dice");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Armor Class details, AC 18" }).click();
   const armor = page.getByRole("dialog", { name: "Armor Class" });
   await expect(armor).toBeVisible();
-  await capture("armor");
+  await compare("armor");
   await armor.getByRole("button", { name: "Close" }).click();
   for (const [path, ready] of modes(page)) {
     await page.goto(gary + path);
     await expect(ready).toBeVisible();
-    await capture(path.replace("/", "-"));
+    await compare(path.replace("/", "-"));
   }
   if (isMobile) {
     await page.setViewportSize({ width: 320, height: 667 });
     await openSheet(page);
-    await capture("narrow");
+    await compare("narrow");
   }
-  await openSheet(page);
-  await page.getByRole("button", { name: /^Roll initiative/ }).click();
-  await expect(dice(page).locator("[data-roll-total]")).toBeVisible();
-  await capture("result");
 });

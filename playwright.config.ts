@@ -8,6 +8,15 @@ export default defineConfig({
   workers: 2,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  expect: {
+    toHaveScreenshot: {
+      pathTemplate: "{testDir}/visuals/{projectName}/{arg}{ext}",
+      scale: "css",
+      animations: "disabled",
+      maxDiffPixels: 20,
+      threshold: 0.1,
+    },
+  },
   use: {
     baseURL: "http://127.0.0.1:5179/table-tools/",
     trace: "on-first-retry",

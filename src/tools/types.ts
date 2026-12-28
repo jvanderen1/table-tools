@@ -13,9 +13,11 @@ export type ToolMeta = {
   tags: string[];
 };
 
+export type ToolProps = { portraitHost?: HTMLSpanElement | null };
+
 export type ToolModule = {
   meta: ToolMeta;
-  Component: ComponentType & { preload: () => void };
-  Display?: ToolModule["Component"];
+  Component: ComponentType<ToolProps> & { preload: () => void };
+  Display?: ComponentType & { preload: () => void };
   preloadPage?: (path: string) => void;
 };

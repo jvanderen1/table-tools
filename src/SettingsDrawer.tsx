@@ -7,9 +7,16 @@ import {
   readDicePrefs,
   useDicePrefs,
 } from "./lib/dicePrefs";
-import { Drawer, Eyebrow, IconButton, Stack, Text, ToggleButton } from "./ui";
+import { Drawer, Eyebrow, IconButton, Stack, Text, ToggleButton, Segmented } from "./ui";
 import { syncAvailable } from "./lib/sync";
 import { usePersistentState } from "./lib/usePersistentState";
+import {
+  setIdleMotion,
+  setPortraitMode,
+  useIdleMotion,
+  usePortraitMode,
+  useStillPoses,
+} from "./tools/gary-grapplesauce-combat/portraitMode";
 import { SyncSettings } from "./SyncSettings";
 
 export function SettingsDrawer({
@@ -23,10 +30,53 @@ export function SettingsDrawer({
     <Drawer open={open} onClose={onClose} title="Settings" icon={SlidersHorizontal}>
       <Stack gap={16}>
         {!syncAvailable && <SyncSettings />}
+        <GarySettings />
         <DiceSettings />
         <LaunchSettings />
       </Stack>
     </Drawer>
+  );
+}
+
+function GarySettings() {
+  const mode = usePortraitMode();
+  const still = useStillPoses();
+  const idle = useIdleMotion();
+  return (
+    <section className="space-y-2 border-b border-line pb-4">
+      <h3 className="font-sans text-sm font-semibold text-ink">Gary’s reactions</h3>
+      <Segmented
+        label="Gary’s reactions"
+        columns={3}
+        value={mode}
+        onChange={setPortraitMode}
+        options={[
+          { id: "off", label: "Off" },
+          { id: "portrait", label: "Portrait" },
+          { id: "full", label: "Full body" },
+        ]}
+      />
+      <p className="text-xs leading-5 text-muted">
+        {still
+          ? "Reduced motion is on. Gary holds a still pose."
+          : "Short, silent reactions to moves, hits and conditions."}{" "}
+        Tap Gary in either mode for a closer look.
+      </p>
+      <div className="flex items-center gap-3">
+        <span id="gary-idle" className="grow text-sm font-medium text-ink">
+          Breathing between moves
+        </span>
+        <ToggleButton
+          aria-labelledby="gary-idle"
+          className="h-11 w-16 shrink-0 text-sm"
+          disabled={still || mode === "off"}
+          pressed={idle && !still && mode !== "off"}
+          onClick={() => setIdleMotion(!idle)}
+        >
+          {idle && !still && mode !== "off" ? "On" : "Off"}
+        </ToggleButton>
+      </div>
+    </section>
   );
 }
 

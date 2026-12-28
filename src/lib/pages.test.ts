@@ -2,7 +2,7 @@
 import { createElement, Suspense } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { lazyPage, warmWhenIdle } from "./pages";
+import { lazyPage, onIntent, warmWhenIdle } from "./pages";
 
 afterEach(() => {
   cleanup();
@@ -59,4 +59,19 @@ it.each([
   warmWhenIdle([{ preload }]);
   vi.runAllTimers();
   expect(preload).not.toHaveBeenCalled();
+});
+
+it("ignores synthetic hover on a phone and still prepares on a press, focus or real hover", () => {
+  let hover = false;
+  vi.stubGlobal("matchMedia", () => ({ matches: hover }));
+  const preload = vi.fn();
+  const events = onIntent(preload);
+  events.onPointerEnter?.({ pointerType: "mouse" });
+  hover = true;
+  events.onPointerEnter?.({ pointerType: "touch" });
+  expect(preload).not.toHaveBeenCalled();
+  events.onPointerEnter?.({ pointerType: "mouse" });
+  events.onPointerDown?.();
+  events.onFocus?.();
+  expect(preload).toHaveBeenCalledTimes(3);
 });

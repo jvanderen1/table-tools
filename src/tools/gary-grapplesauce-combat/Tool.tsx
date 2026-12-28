@@ -347,6 +347,7 @@ export function GaryCombatTool() {
   }
 
   function navigate(id: MainTab) {
+    if (id === "roll") prepareDice();
     if (id !== tab) openPage(id === "hp" ? hpPage() : id);
     else {
       document.getElementById("root")?.scrollTo({ top: 0 });
@@ -423,10 +424,6 @@ export function GaryCombatTool() {
       }}
     />
   );
-  function prepareMode(mode: MainTab | "more") {
-    prepareTab(mode);
-    if (mode === "roll") prepareDice();
-  }
   const secondary = MAIN_TABS.slice(4);
   const current = secondary.find((option) => option.id === tab);
   return (
@@ -501,7 +498,7 @@ export function GaryCombatTool() {
                 <div className="lg:hidden">
                   <Segmented<MainTab | "more">
                     label="Main mode"
-                    onPrepare={prepareMode}
+                    onPrepare={prepareTab}
                     columns={5}
                     icons
                     value={current ? "more" : tab}
@@ -515,7 +512,7 @@ export function GaryCombatTool() {
                 <div className="hidden lg:block">
                   <Segmented
                     label="Main mode"
-                    onPrepare={prepareMode}
+                    onPrepare={prepareTab}
                     columns={7}
                     icons
                     value={tab}

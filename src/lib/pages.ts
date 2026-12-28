@@ -27,7 +27,21 @@ export function lazyPage<P extends object>(importPage: () => Promise<ComponentTy
 }
 
 export function onIntent(prepare?: () => void) {
-  return { onPointerEnter: prepare, onFocus: prepare, onPointerDown: prepare };
+  return {
+    // Touch browsers can synthesize an enter on a control newly laid out
+    // beneath the previous tap. A press or focus is still a useful signal.
+    onPointerEnter:
+      prepare &&
+      ((event: { pointerType: string }) => {
+        if (
+          event.pointerType !== "touch" &&
+          window.matchMedia("(any-hover: hover)").matches
+        )
+          prepare();
+      }),
+    onFocus: prepare,
+    onPointerDown: prepare,
+  };
 }
 
 /** Give the active screen priority, then prepare one likely next screen per idle period. */

@@ -223,16 +223,17 @@ test("Gear browses official items, preserves nicknames and saves quantities", as
   await page.getByRole("button", { name: /^Redo/ }).click();
   await expect(wraps).toHaveAttribute("aria-checked", "false");
   await page.reload();
+  // The belt already had one copy under its nickname. Adding the rules
+  // item should increase that stack without creating an extra row.
+  const inventory = page.getByRole("list", { name: "8 items" });
+  for (const name of ["Bag of Holding", "Lifting Belt"]) {
+    const row = inventory.getByRole("listitem").filter({
+      has: page.getByRole("button", { name: `One more ${name}`, exact: true }),
+    });
+    await expect(row.getByText("2", { exact: true })).toBeVisible();
+  }
   await expect(
-    page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("button", { name: "One more Bag of Holding" }) }),
-  ).toContainText("2");
-  await expect(
-    page.getByRole("button", { name: "Quantity of Lifting Belt, 1" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Quantity of Belt of Hill Giant Strength, 1" }),
+    inventory.getByRole("button", { name: /^Belt of Hill Giant Strength/ }),
   ).toHaveCount(0);
 });
 
@@ -400,7 +401,7 @@ test.describe("production routes", () => {
         .poll(() => [...requested], { timeout: 12000 })
         .toEqual(expect.arrayContaining(["Tool", "Play", "Hit", "Roll", "Conds"]));
       for (const name of ["Rest", "Gear", "srdItems", "Bio", "DiceBox", "three"]) {
-        expect(requested.has(name)).toBe(false);
+        expect([...requested]).not.toContain(name);
       }
       if (isMobile) await tab(page, "More").click();
       const gear = page.getByRole(isMobile ? "button" : "tab", {

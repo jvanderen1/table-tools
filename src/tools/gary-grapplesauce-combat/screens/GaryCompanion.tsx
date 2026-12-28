@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type RefObject,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   BicepsFlexed,
@@ -19,12 +12,17 @@ import { Button, Drawer } from "../../../ui";
 import type { Undoable } from "../../../lib/useUndoableState";
 import { type PortraitMode, useStillPoses } from "../portraitMode";
 import type { Sheet } from "../rules/sheet";
-import { stanceFor, stanceLabel, type Reaction, type Stance } from "../rules/reactions";
+import {
+  conditionFor,
+  stanceLabel,
+  type Reaction,
+  type GaryCondition,
+} from "../rules/reactions";
 import { useReaction, type Cue } from "../useReaction";
 import front from "../art/Gary Front.jpg";
 import { GaryFigure } from "./GaryFigure";
 import { readPainting } from "../figure/stage";
-import { timing, poseAt } from "../rules/poses";
+import { timing } from "../rules/poses";
 import "./companion.css";
 
 // Enabling Gary during the first service worker install can beat its fetch
@@ -63,18 +61,18 @@ function watchWidth(listener: () => void) {
 
 function Figure({
   texture,
-  stance,
+  health,
   cue,
   portrait = false,
   still,
   preview,
 }: {
   texture: ImageData | null;
-  stance: Stance;
+  health: GaryCondition;
   cue: Cue | null;
   portrait?: boolean;
   still: boolean;
-  preview?: RefObject<number>;
+  preview?: boolean;
 }) {
   // Keep the mesh and its shared texture mounted. Only this subtree draws
   // frames, and only between the start and end of a single gesture.
@@ -95,7 +93,6 @@ function Figure({
         : age;
       previous = now;
       const progress = document.hidden ? 1 : Math.min(1, elapsed / duration);
-      if (preview) preview.current = progress;
       setFrame({ cue, progress });
       if (progress < 1) request = requestAnimationFrame(draw);
     };
@@ -117,9 +114,8 @@ function Figure({
       texture={texture}
       large={!!preview}
       still={still}
-      from={cue?.from}
-      otherHand={cue?.otherHand}
-      stance={stance}
+      cue={cue}
+      health={health}
       portrait={portrait}
       action={response}
       progress={progress}
@@ -129,16 +125,15 @@ function Figure({
 
 function Studio({
   texture,
-  stance,
+  health,
   label,
   still,
 }: {
   texture: ImageData | null;
-  stance: Stance;
+  health: GaryCondition;
   label: string;
   still: boolean;
 }) {
-  const progress = useRef(0);
   const [sample, setSample] = useState<(Cue & { still: boolean }) | null>(null);
   // Changing motion preferences cancels a preview without moving keyboard focus.
   if (sample && sample.still !== still) setSample(null);
@@ -148,18 +143,10 @@ function Studio({
       return;
     }
     const at = Date.now();
-    // Carry the visible posture into another preview, even halfway through
-    // a punch. Rapid taps neither queue up nor snap him back to attention.
-    const from =
-      sample && !still
-        ? poseAt(stance, sample.action, progress.current, sample.from, sample.otherHand)
-        : undefined;
-    progress.current = 0;
     setSample({
       at,
       action,
       still,
-      from,
       otherHand: action === "punch" && sample?.action === "punch" && !sample.otherHand,
     });
   }
@@ -168,30 +155,16 @@ function Studio({
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="gary-stage">
-        <Figure
-          preview={progress}
-          texture={texture}
-          stance={sample && still ? "ready" : stance}
-          cue={sample}
-          still={still}
-        />
+        <Figure preview texture={texture} health={health} cue={sample} still={still} />
       </div>
-      <p className="grid text-center text-sm font-medium text-gold-soft">
-        <span
-          className="col-start-1 row-start-1"
-          style={{ visibility: selected ? "hidden" : "visible" }}
-        >
-          {label}
-        </span>
-        {selected && (
-          <span className="col-start-1 row-start-1">Preview · {selected[1]}</span>
-        )}
-      </p>
+      <p className="text-center text-sm font-medium text-gold-soft">{label}</p>
       <div className="w-full border-t border-line pt-3">
-        <h3 className="font-sans text-sm font-semibold text-ink">Try a reaction</h3>
+        <h3 className="font-sans text-sm font-semibold text-ink">
+          {selected ? `Preview · ${selected[1]}` : "Try a reaction"}
+        </h3>
         <p className="mt-1 text-xs text-muted">
           {still
-            ? "Reduced motion is on. Tap again to reset."
+            ? "Still previews only. Tap again to reset."
             : "Previews leave your sheet unchanged."}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -254,7 +227,7 @@ export default function GaryCompanion({
   const still = useStillPoses();
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(desktop).matches);
   const cue = useReaction(history, still, bloodiedAt);
-  const stance = stanceFor(sheet, bloodiedAt);
+  const health = conditionFor(sheet, bloodiedAt);
   const label = stanceLabel(sheet, bloodiedAt);
   if (failed) return fallback;
   const compact = mode === "portrait";
@@ -270,7 +243,7 @@ export default function GaryCompanion({
     >
       <Figure
         texture={texture}
-        stance={stance}
+        health={health}
         cue={cue}
         portrait={compact}
         still={still}
@@ -281,7 +254,7 @@ export default function GaryCompanion({
     <>
       {!wide && portraitHost ? createPortal(button, portraitHost) : button}
       <Drawer open={open} onClose={() => setOpen(false)} title="Gary Grapplesauce">
-        <Studio texture={texture} stance={stance} label={label} still={still} />
+        <Studio texture={texture} health={health} label={label} still={still} />
       </Drawer>
     </>
   );

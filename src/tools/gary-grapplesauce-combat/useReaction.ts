@@ -1,7 +1,12 @@
 import { useState, useSyncExternalStore } from "react";
 import type { Undoable } from "../../lib/useUndoableState";
 import { poseAt, timing, type Pose } from "./rules/poses";
-import { changedStrike, reactionFor, stanceFor, type Reaction } from "./rules/reactions";
+import {
+  changedStrike,
+  conditionFor,
+  reactionFor,
+  type Reaction,
+} from "./rules/reactions";
 import type { Sheet } from "./rules/sheet";
 
 export type Cue = { action: Reaction; at: number; from?: Pose; otherHand?: boolean };
@@ -32,7 +37,11 @@ export function useReaction(
       !last.future.some((row) => row.id === step.id)
     ) {
       const strike = changedStrike(step.state, value);
-      const action = reactionFor(step.state, value, step.label, strike);
+      const before = conditionFor(step.state, bloodiedAt);
+      const after = conditionFor(value, bloodiedAt);
+      const action =
+        reactionFor(step.state, value, step.label, strike) ??
+        (before.stance !== after.stance ? "settle" : null);
       const previous = last.cue;
       const progress = previous
         ? (step.at - previous.at) / timing[previous.action].ms
@@ -51,11 +60,12 @@ export function useReaction(
           action,
           at: step.at,
           from: poseAt(
-            stanceFor(step.state, bloodiedAt),
+            before.stance,
             active?.action ?? null,
             progress,
             active?.from,
             active?.otherHand,
+            before,
           ),
           otherHand: strike % 2 === 1,
         };

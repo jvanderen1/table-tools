@@ -106,8 +106,8 @@ function arm(p: Pose, side: number, shoulder: V) {
 
 // Two-bone leg IK. Intersect the thigh and shin spheres, then choose the
 // knee on the outward-facing side of the circle. Both boot soles stay put.
-function legRig(side: number, hip: V) {
-  const ankle: V = [451 + side * 132, 1012, 0];
+function legRig(side: number, hip: V, kneel = 0) {
+  const ankle: V = [451 + side * 132, 1012 + 70 * kneel, -188 * kneel];
   const dx = ankle[0] - hip[0],
     dy = ankle[1] - hip[1],
     dz = ankle[2] - hip[2];
@@ -135,7 +135,15 @@ export function skeleton(p: Pose) {
   const waist = rotate(p.hips, 0, 0);
   const ribs = rotate(p.turn, p.lean, p.bank);
   const chest = (x: number, y: number, z: number): V => {
-    const delta: V = [x - 451, y - 637, z];
+    // A breath opens the ribs and lifts the clavicles. Keep the belt and
+    // pelvis anchored and let the neck follow by a smaller amount.
+    const ribsUp = p.breath * smooth((592 - y) / 215);
+    const expand = ribsUp * smooth((y - 185) / 108);
+    const delta: V = [
+      (x - 451) * (1 + 0.031 * expand),
+      y - 637 - 7.8 * ribsUp - 4 * expand,
+      z + 11 * expand,
+    ];
     const weight = smooth((635 - y) / 265);
     const a = waist(...delta),
       b = ribs(...delta);
@@ -153,7 +161,7 @@ export function skeleton(p: Pose) {
     head,
     hips,
     waist,
-    leg: (side: number) => legRig(side, add(hips, waist(side * 100, 18, 0))),
+    leg: (side: number) => legRig(side, add(hips, waist(side * 100, 18, 0)), p.kneel),
     pivot,
     left: arm(p, -1, chest(261, 354, 0)),
     right: arm(p, 1, chest(641, 354, 0)),
@@ -203,17 +211,20 @@ export class Mesh {
     data[i + 5] = light;
   }
 
-  update(p: Pose, portrait = false) {
+  update(p: Pose, portrait = false, bloodied = false) {
     this.used = this.count = 0;
     const rig = skeleton(p);
     const chin = rig.pivot;
     this.width = portrait ? 328 : 896;
     this.height = portrait ? 328 : 1200;
-    this.focusX = portrait ? 288 + (chin[0] - 453) * 0.66 : 0;
-    this.focusY = portrait ? -7 + (chin[1] - 213) * 0.69 : 0;
+    const follow = 1750 / (1799 - chin[2]);
+    this.focusX = portrait ? 288 + (chin[0] - 453) * (0.66 + 0.34 * p.kneel) * follow : 0;
+    this.focusY = portrait
+      ? -7 + ((chin[1] - 420) * follow + 207) * (0.69 + 0.31 * p.kneel)
+      : 0;
     if (!portrait) {
       for (const side of [-1, 1]) {
-        const { knee } = rig.leg(side);
+        const { knee, ankle } = rig.leg(side);
         const neutral = bindKnees[side < 0 ? 0 : 1]!;
         for (const [y, a, b, depth] of leg) {
           this.ring(y === leg[0]![0], (s, c) => {
@@ -222,16 +233,28 @@ export class Mesh {
             const weight = smooth((857 - y) / 200);
             const flex = smooth((y - 655) / 181) * smooth((1012 - y) / 176);
             const hip = rig.waist(u - 451, 0, c * depth);
+            // As the knees take his weight the shins fold away from the
+            // viewer and the boots trail behind. Blend each joint once.
+            const turn = smooth((y - 772) / 150);
+            const bend = flex + (1 - weight - flex) * p.kneel;
+            const thigh = knee[1] + (y - 836) * 0.85;
+            const calf = knee[1] + c * depth - 0.14 * (y - 836);
+            const raised = y + p.drop * weight + (knee[1] - neutral[1]) * flex;
+            const fold = p.kneel * smooth((y - 676) / 132);
+            const back = ((ankle[2] - knee[2]) * (y - 836)) / 176;
             this.point(
               [
-                u + weight * (rig.hips[0] + hip[0] - u) + (knee[0] - neutral[0]) * flex,
-                y + p.drop * weight + (knee[1] - neutral[1]) * flex,
-                c * depth + weight * (hip[2] - c * depth) + (knee[2] - neutral[2]) * flex,
+                u + weight * (rig.hips[0] + hip[0] - u) + (knee[0] - neutral[0]) * bend,
+                raised + (thigh + (calf - thigh) * turn - raised) * fold,
+                c * depth +
+                  weight * (hip[2] - c * depth) +
+                  (knee[2] - neutral[2]) * bend +
+                  fold * turn * (back - c * depth + neutral[2]),
               ],
               u,
               y,
               1 - (0.07 * flex * p.drop) / 60,
-              flex * (knee[2] - neutral[2]),
+              flex * (knee[2] - neutral[2]) * (1 - p.kneel),
             );
           });
         }
@@ -286,17 +309,33 @@ export class Mesh {
         const mouth = smooth((29 - Math.abs(x - 455)) / 17) * Math.max(0, c);
         const jaw =
           p.jaw * smooth((y - 192) / 5) * (mouth * 9 + smooth((y - 196) / 17) * 5);
-        const close = eye * p.eyes * smooth((17 - Math.abs(y - 138)) / 10);
-        const brow = eye * p.tension * 4 * smooth((14 - Math.abs(y - 123)) / 9);
+        const side = x < 455 ? -1 : 1;
+        const squint = Math.max(0, -side * p.squint);
+        const blink = p.eyes + (1 - p.eyes) * squint;
+        const close = eye * blink * smooth((17 - Math.abs(y - 138)) / 10);
+        const brow =
+          eye *
+          (p.tension * 4 - side * p.brow * 6) *
+          smooth((14 - Math.abs(y - 123)) / 9);
+        const iris = eye * smooth((10 - Math.abs(y - 137)) / 7) * (1 - blink);
+        const corner =
+          smooth((17 - Math.abs(Math.abs(x - 455) - 24)) / 13) *
+          smooth((26 - Math.abs(y - 196)) / 16) *
+          Math.max(0, c);
         const lip = smooth((4 - Math.abs(y - 194.5)) / 2);
         const face = rig.head(
-          x,
-          y + brow + (138 - y) * close * 0.96 + jaw + mouth * lip * p.tension * 2,
+          x + 3.8 * p.look * iris + side * p.smile * corner * 2,
+          y +
+            brow +
+            (138 - y) * close * 0.96 +
+            jaw +
+            mouth * lip * p.tension * 2 -
+            corner * (8 * p.smile + 2 * p.brow * side),
           c * depth + nose * 13 - lip * mouth * p.jaw * 5,
         );
         this.point(
           face,
-          x,
+          bloodied ? x - 344 : x,
           y,
           1 -
             0.015 * (1 - c) +
@@ -335,7 +374,11 @@ export class Mesh {
               smooth((bend - angle - 40) / 90) *
               smooth((68 - Math.abs(98 - t)) / 46);
           const pt = upperAt(s * r * bulge, t, c * r * bulge);
-          const [u, v] = bind(s * r * 0.93, Math.min(t, 192), 0);
+          const [u, v] = bind(
+            s * r * (0.93 - 0.24 * smooth((t - 126) / 60)),
+            Math.min(t, 192),
+            0,
+          );
           this.point(pt, u, v, ringLight(s, c), pt[2] - c * r);
         });
       }
@@ -359,7 +402,13 @@ export class Mesh {
         const mix = (i: number) => row[i]! + (row[i + 6]! - row[i]!) * p.open;
         const pt = add(fist, orient(mix(0), mix(1), mix(2)));
         const [nx, ny, nz] = orient(mix(3), mix(4), mix(5));
-        const light = 0.82 + Math.max(0, -0.0025 * nx - 0.0032 * ny + 0.0039 * nz);
+        // Light the curved knuckles from above and keep a soft bounce
+        // on the underside of the thumb when the wrist turns over.
+        const lambert = -0.004 * nx - 0.0065 * ny + 0.0064 * nz;
+        const light =
+          0.55 +
+          0.72 * smooth((lambert + 0.47) / 1.44) +
+          0.12 * Math.max(0, lambert) ** 9;
         this.point(pt, side < 0 ? row[12]! : 910 - row[12]!, row[13]!, light, fist[2]);
       }
       for (const face of hand.triangles) {

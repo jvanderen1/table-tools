@@ -4,6 +4,7 @@ import { meta } from "./meta";
 
 export type PortraitMode = "off" | "portrait" | "full";
 const key = `table-tools:${meta.id}:reactions`;
+const idleKey = `table-tools:${meta.id}:idle`;
 
 function read(): PortraitMode {
   const value = storeGet(key);
@@ -11,7 +12,7 @@ function read(): PortraitMode {
 }
 function subscribe(listener: () => void) {
   return subscribeWrites((changed) => {
-    if (changed === key) listener();
+    if (changed === key || changed === idleKey) listener();
   });
 }
 export function usePortraitMode() {
@@ -19,6 +20,13 @@ export function usePortraitMode() {
 }
 export function setPortraitMode(mode: PortraitMode) {
   storeSet(key, mode);
+}
+
+export function useIdleMotion() {
+  return useSyncExternalStore(subscribe, () => storeGet(idleKey) !== "off");
+}
+export function setIdleMotion(on: boolean) {
+  storeSet(idleKey, on ? "on" : "off");
 }
 
 const reduced = "(prefers-reduced-motion: reduce)";

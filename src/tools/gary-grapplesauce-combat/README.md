@@ -4,7 +4,11 @@ Phone-friendly play aid for **Gary Grapplesauce** at the table. Live at [jvander
 
 ## Gary’s reactions
 
-In Settings, choose **Portrait** or **Full body**. Tap Gary to try a move without editing the sheet. He stands still between moves. With reduced motion on, tap a move to see its pose and tap again to return to his current stance. Each device starts with reactions off.
+In Settings, choose **Portrait** or **Full body**. Tap Gary to try a move without editing the sheet. With reduced motion on, tap a move to see its pose and tap again to return to his current stance. Each device starts with reactions off.
+
+Gary breathes and glances around between moves. Turn off **Breathing between moves** to keep just the reactions. The idle animation pauses when Gary is offscreen, behind a drawer or in a hidden tab. Reduced motion stops both idle motion and automatic reactions.
+
+Conditions change his stance. A bruised eye and split lip show when he’s bloodied. Each level of exhaustion weighs him down unless Dig Deep is active. An unconscious Gary still breathes. Death, paralysis and petrification leave him motionless.
 
 The first use downloads the viewer and front painting. The service worker saves both for offline play. The other three views in `art/` are references. The large viewer uses WebGPU when available. Small views, still poses and the fallback renderer draw the same mesh on the CPU.
 

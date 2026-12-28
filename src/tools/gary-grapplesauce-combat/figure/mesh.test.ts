@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { poseAt, timing } from "../rules/poses";
+import { idlePose, poseAt, timing } from "../rules/poses";
+import { CONDITION_DEFS } from "../rules/conditions";
+import { DEFAULT_SHEET } from "../rules/sheet";
+import { conditionFor } from "../rules/reactions";
 import type { Reaction } from "../rules/reactions";
 import { Mesh, skeleton, stride } from "./mesh";
 import { rasterize } from "./raster";
@@ -9,6 +12,66 @@ function distance(a: number[], b: number[]) {
 }
 const actions = Object.keys(timing) as Reaction[];
 describe("Gary's 3D motion", () => {
+  const ready = conditionFor(DEFAULT_SHEET, 51);
+  it("expands the ribs under the shoulders, with independent blinks and planted feet", () => {
+    const rest = idlePose(ready, 0);
+    const before = skeleton(rest);
+    const after = skeleton(idlePose(ready, 1.6));
+    expect(after.left.shoulder[1]).toBeLessThan(before.left.shoulder[1] - 8);
+    expect(distance(after.left.shoulder, after.right.shoulder)).toBeGreaterThan(
+      distance(before.left.shoulder, before.right.shoulder),
+    );
+    expect(after.hips[1]).toBe(before.hips[1]);
+    for (const side of [-1, 1])
+      expect(after.leg(side).ankle).toEqual(before.leg(side).ankle);
+    expect(idlePose(ready, 2.47).eyes).toBe(1);
+    expect(idlePose(ready, 2.81).eyes).toBe(0);
+    const live = idlePose(ready, 1.4);
+    expect(poseAt("ready", "grapple", 0, live)).toEqual(live);
+    expect(poseAt("ready", "grapple", 1, live)).toEqual(rest);
+  });
+
+  it("slows to shallow breaths at zero HP and stops at death, paralysis or petrification", () => {
+    const down = conditionFor({ ...DEFAULT_SHEET, hp: 0 }, 51);
+    const faint = idlePose(down, 1.5);
+    expect(faint.breath).toBeGreaterThan(0);
+    expect(faint.breath).toBeLessThan(idlePose(ready, 1.5).breath);
+    expect(faint.eyes).toBe(1);
+    for (const stance of ["stone", "paralyzed", "dead"] as const) {
+      const condition = { ...down, stance };
+      expect(idlePose(condition, 2.47)).toEqual(idlePose(condition, 0));
+    }
+    const dead = idlePose({ ...down, stance: "dead" }, 0);
+    expect(dead.drop).toBeGreaterThan(faint.drop);
+    expect(dead.kneel).toBe(1);
+  });
+
+  it("keeps the hands and bent legs inside the frame even with stacked fatigue", () => {
+    const mesh = new Mesh();
+    const conditions = CONDITION_DEFS.map(({ id }) =>
+      conditionFor(
+        {
+          ...DEFAULT_SHEET,
+          hp: 24,
+          exhaustion: 5,
+          conditions: { ...DEFAULT_SHEET.conditions, [id]: true },
+        },
+        51,
+      ),
+    );
+    conditions.push(conditionFor({ ...DEFAULT_SHEET, exhaustion: 6 }, 51));
+    for (const condition of conditions) {
+      for (const seconds of [0, 1.45, 2.47, 5.5]) {
+        mesh.update(idlePose(condition, seconds));
+        for (let i = 0; i < mesh.used * stride; i += stride) {
+          const x = mesh.vertices[i]!,
+            y = mesh.vertices[i + 1]!;
+          if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1))
+            throw new Error(`${condition.stance} outside canvas at ${seconds}s`);
+        }
+      }
+    }
+  });
   it("reaches toward the camera, with the other fist guarding his chin", () => {
     const hit = timing.punch.peak;
     const first = skeleton(poseAt("ready", "punch", hit));

@@ -11,7 +11,9 @@ import { Drawer, Eyebrow, IconButton, Stack, Text, ToggleButton, Segmented } fro
 import { syncAvailable } from "./lib/sync";
 import { usePersistentState } from "./lib/usePersistentState";
 import {
+  setIdleMotion,
   setPortraitMode,
+  useIdleMotion,
   usePortraitMode,
   useStillPoses,
 } from "./tools/gary-grapplesauce-combat/portraitMode";
@@ -39,6 +41,7 @@ export function SettingsDrawer({
 function GarySettings() {
   const mode = usePortraitMode();
   const still = useStillPoses();
+  const idle = useIdleMotion();
   return (
     <section className="space-y-2 border-b border-line pb-4">
       <h3 className="font-sans text-sm font-semibold text-ink">Gary’s reactions</h3>
@@ -59,6 +62,20 @@ function GarySettings() {
           : "Short, silent reactions to moves, hits and conditions."}{" "}
         Tap Gary in either mode for a closer look.
       </p>
+      <div className="flex items-center gap-3">
+        <span id="gary-idle" className="grow text-sm font-medium text-ink">
+          Breathing between moves
+        </span>
+        <ToggleButton
+          aria-labelledby="gary-idle"
+          className="h-11 w-16 shrink-0 text-sm"
+          disabled={still || mode === "off"}
+          pressed={idle && !still && mode !== "off"}
+          onClick={() => setIdleMotion(!idle)}
+        >
+          {idle && !still && mode !== "off" ? "On" : "Off"}
+        </ToggleButton>
+      </div>
     </section>
   );
 }

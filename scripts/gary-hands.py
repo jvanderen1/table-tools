@@ -89,9 +89,12 @@ for name, x, length, r in [
         return curve
 
     def skin(p, q):
-        # Map down the back of a finger, around the knuckle and into the crease.
-        along = max(0, min(1, (q.y-22)/(87*length)))
-        return (147+p.x*.51, 744+min(39, along*61) - p.x*.08)
+        # Sample a single painted knuckle per digit. Carry the grain around
+        # the bend instead of stretching the seam between adjacent fingers.
+        along = (q.y-22)/(87*length)
+        wrap = max(0, min(1, (p.z+5)/28))
+        bare = 162+(p.x-x)*.65+x*.035
+        return (bare+(136+p.x*.76-bare)*wrap, 749+along*30-p.z*.34)
 
     part(name, finger(False), finger(True), skin)
 
@@ -102,7 +105,7 @@ part("Thumb", [
     [(32, -31, -8, 17, 21, 0, -30), (48, -9, -14, 20, 24, 18, -16),
      (60, 8, -25, 19, 23, 39, -39), (73, 18, -40, 18, 19, 45, -28),
      (80, 31, -58, 17, 16, 47, -15), (81, 43, -68, 13, 12, 52, 1)],
-    lambda p, q: (190+max(-9, min(9, q.x-62)), min(770, 740+q.y*.71)))
+    lambda p, q: (191+(q.x-64)*.25+(p.z+35)*.14, 735+q.y*.63+p.x*.13))
 
 target = out / "Gary-hand.json"
 with target.open("w") as f:

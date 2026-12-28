@@ -20,14 +20,22 @@ export default defineConfig({
       injectRegister: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,jpg,webmanifest}", "**/*latin*.woff2"],
-        // Local play doesn't download Firebase. Cache the SDK after first use.
-        globIgnores: ["**/firebase-*.js"],
+        // Cache the optional character texture and Firebase only after first use.
+        globIgnores: ["**/firebase-*.js", "**/Gary*Front-*.jpg"],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
         // Prompt mode waits for SKIP_WAITING. Claiming clients lets the
         // waiting worker take this page so Reload can refresh into it.
         clientsClaim: true,
         runtimeCaching: [
+          // Optional character art is available offline after the first use.
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin &&
+              /\/assets\/Gary(?:%20|_|-)?Front-[^/]+\.jpg$/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "gary-reactions", expiration: { maxEntries: 2 } },
+          },
           {
             urlPattern: ({ sameOrigin, url }) =>
               sameOrigin && /\/assets\/firebase-[^/]+\.js$/.test(url.pathname),

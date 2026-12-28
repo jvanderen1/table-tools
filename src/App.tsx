@@ -32,6 +32,7 @@ import {
   storeSet,
   watchWindows,
 } from "./lib/kv";
+import type { ToolProps } from "./tools/types";
 import { getTool, preloadTool, tools } from "./tools/registry";
 import { BackLink, Button, Drawer, TableDisplayLink, Stack, Text, ToolCard } from "./ui";
 
@@ -92,7 +93,7 @@ function Home() {
   );
 }
 
-function ToolPage() {
+function ToolPage({ portraitHost }: ToolProps) {
   const { toolId } = useParams();
   const tool = toolId ? getTool(toolId) : undefined;
   if (!tool) {
@@ -101,7 +102,7 @@ function ToolPage() {
   const { Component, meta } = tool;
   return (
     <Suspense fallback={<Loading />}>
-      <Component key={meta.id} />
+      <Component key={meta.id} portraitHost={portraitHost} />
     </Suspense>
   );
 }
@@ -141,6 +142,7 @@ export default function App() {
   const tool = getTool(match?.params.toolId ?? "");
   const meta = tool?.meta;
   const path = match?.params["*"] ?? "";
+  const [portraitHost, setPortraitHost] = useState<HTMLSpanElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [launch, setLaunch] = useState<{ toolId?: string }>();
   const location = useLocation();
@@ -203,7 +205,7 @@ export default function App() {
           </Button>
         </div>
       )}
-      <header className="mb-2 grid h-12 grid-cols-[44px_minmax(0,1fr)_auto] items-center lg:hidden">
+      <header className="mb-2 grid min-h-12 grid-cols-[44px_minmax(0,1fr)_auto] items-center lg:hidden">
         <Link
           to="/"
           aria-label="All tools"
@@ -218,13 +220,18 @@ export default function App() {
         {meta ? (
           <div className="@container flex min-w-0 animate-fade-in items-center justify-center gap-2">
             {meta.portrait && (
-              <img
-                src={meta.portrait}
-                alt=""
-                width={40}
-                height={40}
-                className="hidden size-9 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/30 ring-offset-2 ring-offset-void @min-[216px]:block @min-[252px]:size-10"
-              />
+              <span
+                ref={setPortraitHost}
+                className="contents has-[button]:[&>img]:hidden!"
+              >
+                <img
+                  src={meta.portrait}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="hidden size-9 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/30 ring-offset-2 ring-offset-void @min-[216px]:block @min-[252px]:size-10"
+                />
+              </span>
             )}
             <div className="min-w-0">
               <h1 className="truncate text-[clamp(0.875rem,7cqw,1.25rem)] leading-tight font-semibold tracking-tight text-gold-soft">
@@ -323,7 +330,10 @@ export default function App() {
       <UpdatePrompt />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/tools/:toolId/*" element={<ToolPage />} />
+        <Route
+          path="/tools/:toolId/*"
+          element={<ToolPage portraitHost={portraitHost} />}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>

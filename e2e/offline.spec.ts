@@ -27,3 +27,42 @@ test("a first visit to Home caches unopened pages for offline play", async ({
   await page.getByRole("button", { name: "Add Rope", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("status")).toContainText("Added Rope");
 });
+
+test("Gary's optional artwork is cached after it is enabled", async ({
+  page,
+  context,
+}) => {
+  test.skip(
+    process.env.PLAYWRIGHT_PRODUCTION !== "1",
+    "Requires the built service worker",
+  );
+  const url = "./#/tools/gary-grapplesauce-combat/play";
+  await page.goto(url);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const cached = () =>
+    page.evaluate(
+      async () =>
+        (await caches.keys()).includes("gary-reactions") &&
+        (await (await caches.open("gary-reactions")).keys()).some((entry) =>
+          entry.url.includes("Front-"),
+        ),
+    );
+  expect(await cached()).toBe(false);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Portrait", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Settings" })
+    .getByRole("button", { name: "Close" })
+    .click();
+  await expect.poll(cached).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  const actor = page.getByRole("button", { name: /^View Gary’s full body/ });
+  await actor.click();
+  const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
+  await viewer.locator("svg image").evaluate(async (node) => {
+    const image = new Image();
+    image.src = node.getAttribute("href")!;
+    await image.decode();
+  });
+});

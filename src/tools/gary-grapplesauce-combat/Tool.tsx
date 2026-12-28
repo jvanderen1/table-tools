@@ -1,5 +1,6 @@
 import {
   Suspense,
+  lazy,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -52,6 +53,8 @@ import {
 import { cx } from "../../lib/cx";
 import { PUGILIST_POST_URL, RULES_GLOSSARY_URL } from "./rules/conditions";
 import { meta } from "./meta";
+import type { ToolProps } from "../types";
+import { usePortraitMode } from "./portraitMode";
 import { buffName } from "./rules/buffs";
 import { resolveD20, rollDie, withEdge } from "./rules/d20";
 import { TurnContext, normalizeTurn, type TurnApi, type TurnTrack } from "./rules/turn";
@@ -154,7 +157,13 @@ function loadSheet(raw: Sheet) {
 
 const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
 const Sessions = lazyPage(() => import("./screens/Journal").then((m) => m.Sessions));
-export function GaryCombatTool() {
+const GaryCompanion = lazy(() =>
+  import("./screens/GaryCompanion").catch(() => ({
+    default: ({ fallback }: { fallback: React.ReactNode }) => fallback,
+  })),
+);
+export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
+  const mode = usePortraitMode();
   const sheetHistory = useUndoableState<Sheet>(
     "gary-grapplesauce-combat:sheet",
     DEFAULT_SHEET,
@@ -424,6 +433,15 @@ export function GaryCombatTool() {
       }}
     />
   );
+  const portrait = (
+    <img
+      src={meta.portrait}
+      alt=""
+      width={64}
+      height={64}
+      className="size-16 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/40 ring-offset-2 ring-offset-void"
+    />
+  );
   const secondary = MAIN_TABS.slice(4);
   const current = secondary.find((option) => option.id === tab);
   return (
@@ -457,13 +475,20 @@ export function GaryCombatTool() {
             <div className="hidden lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-var(--toolbar-height))] lg:overflow-y-auto">
               <Stack gap={14}>
                 <header className="flex items-center gap-4 px-1.5 py-1">
-                  <img
-                    src={meta.portrait}
-                    alt=""
-                    width={64}
-                    height={64}
-                    className="size-16 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/40 ring-offset-2 ring-offset-void"
-                  />
+                  {mode === "off" ? (
+                    portrait
+                  ) : (
+                    <Suspense fallback={portrait}>
+                      <GaryCompanion
+                        mode={mode}
+                        portraitHost={portraitHost}
+                        sheet={sheet}
+                        history={sheetHistory}
+                        bloodiedAt={gary.bloodiedAt}
+                        fallback={portrait}
+                      />
+                    </Suspense>
+                  )}
                   <div>
                     <h1 className="text-2xl font-semibold tracking-tight text-gold-soft">
                       {meta.shortTitle}

@@ -1,0 +1,221 @@
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import {
+  BicepsFlexed,
+  Grab,
+  HeartCrack,
+  HeartPulse,
+  Sparkles,
+  Swords,
+} from "lucide-react";
+import { Button, Drawer } from "../../../ui";
+import type { Undoable } from "../../../lib/useUndoableState";
+import { type PortraitMode, useStillPoses } from "../portraitMode";
+import type { Sheet } from "../rules/sheet";
+import {
+  reactionFor,
+  stanceFor,
+  stanceLabel,
+  type Reaction,
+  type Stance,
+} from "../rules/reactions";
+import front from "../art/Gary Front.jpg";
+import { GaryFigure } from "./GaryFigure";
+import "./companion.css";
+
+const examples = [
+  ["punch", "Punch", Swords],
+  ["grapple", "Grapple", Grab],
+  ["rally", "Flex", BicepsFlexed],
+  ["hurt", "Hit", HeartCrack],
+  ["recover", "Heal", HeartPulse],
+  ["stagger", "Stunned", Sparkles],
+] as const;
+
+const duration = 760;
+type Cue = { action: Reaction; at: number };
+const desktop = "(min-width: 64rem)";
+function watchWidth(listener: () => void) {
+  const media = window.matchMedia(desktop);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+
+// The undo reducer retains the exact previous value on a new step. History
+// travel, restored saves and other windows must only update the resting pose.
+function useReaction(history: Undoable<Sheet>, still: boolean) {
+  const { past, value, future } = history;
+  const step = past.at(-1);
+  const [last, setLast] = useState({ step, value, future, cue: null as Cue | null });
+  if (last.value !== value || last.step !== step) {
+    const fresh =
+      step && step.state === last.value && !last.future.some((row) => row.id === step.id);
+    let cue: Cue | null = null;
+    if (fresh && !still && !document.hidden) {
+      const action = reactionFor(step.state, value, step.label);
+      if (action) {
+        const busy = last.cue && step.at - last.cue.at < duration;
+        cue = busy && action !== "fall" ? last.cue : { action, at: step.at };
+      }
+    }
+    setLast({ step, value, future, cue });
+  }
+  return last.cue;
+}
+
+function Figure({
+  stance,
+  cue,
+  portrait = false,
+  still,
+  preview = false,
+}: {
+  stance: Stance;
+  cue: Cue | null;
+  portrait?: boolean;
+  still: boolean;
+  preview?: boolean;
+}) {
+  // Keep the SVG (and its shared image) mounted. Only this subtree draws
+  // frames, and only between the start and end of a single gesture.
+  const [frame, setFrame] = useState<{ cue: Cue; progress: number } | null>(null);
+  useEffect(() => {
+    if (!cue || still) return;
+    let request: number;
+    function draw(active: Cue) {
+      const progress = document.hidden
+        ? 1
+        : Math.min(1, Math.max(0, (Date.now() - active.at) / duration));
+      setFrame({ cue: active, progress });
+      if (progress < 1) request = requestAnimationFrame(() => draw(active));
+    }
+    request = requestAnimationFrame(() => draw(cue));
+    return () => cancelAnimationFrame(request);
+  }, [cue, still]);
+  const progress =
+    still && preview && cue ? 0.5 : frame?.cue === cue ? frame.progress : 1;
+  const response = cue && (!still || preview) && progress < 1 ? cue.action : null;
+  return (
+    <GaryFigure
+      source={front}
+      stance={stance}
+      portrait={portrait}
+      action={response}
+      progress={progress}
+    />
+  );
+}
+
+function Studio({
+  stance,
+  label,
+  still,
+}: {
+  stance: Stance;
+  label: string;
+  still: boolean;
+}) {
+  const [sample, setSample] = useState<Cue | null>(null);
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <div className="gary-stage">
+        <Figure
+          preview
+          stance={sample && still ? "ready" : stance}
+          cue={sample}
+          still={still}
+        />
+      </div>
+      <p className="text-center text-sm font-medium text-gold-soft">{label}</p>
+      <div className="w-full border-t border-line pt-3">
+        <h3 className="font-sans text-sm font-semibold text-ink">Try a reaction</h3>
+        <p className="mt-1 text-xs text-muted">
+          {still
+            ? "Reduced motion is on. Tap a pose to show or hide it."
+            : "Previews leave your sheet unchanged."}
+        </p>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {examples.map(([action, label, Icon]) => (
+            <Button
+              key={action}
+              size="sm"
+              icon={Icon}
+              className="gap-1! px-1! text-[0.8125rem]!"
+              aria-pressed={still ? sample?.action === action : undefined}
+              onClick={() =>
+                setSample(
+                  still && sample?.action === action ? null : { at: Date.now(), action },
+                )
+              }
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function GaryCompanion({
+  mode,
+  history,
+  sheet,
+  bloodiedAt,
+  portraitHost,
+  fallback,
+}: {
+  mode: Exclude<PortraitMode, "off">;
+  history: Undoable<Sheet>;
+  sheet: Sheet;
+  bloodiedAt: number;
+  portraitHost?: HTMLElement | null;
+  fallback: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const image = new Image();
+    const retry = () => {
+      image.src = front;
+    };
+    image.onerror = () => {
+      setFailed(true);
+      window.addEventListener("online", retry, { once: true });
+    };
+    image.onload = () => setFailed(false);
+    image.src = front;
+    return () => {
+      window.removeEventListener("online", retry);
+      image.onerror = image.onload = null;
+    };
+  }, []);
+  const still = useStillPoses();
+  const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(desktop).matches);
+  const cue = useReaction(history, still);
+  const stance = stanceFor(sheet, bloodiedAt);
+  const label = stanceLabel(sheet, bloodiedAt);
+  if (failed) return fallback;
+  const compact = mode === "portrait";
+  const button = (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={`View Gary’s full body · ${label}`}
+      title="View Gary and try reactions"
+      className={compact ? "gary-face" : "gary-full"}
+      onClick={() => setOpen(true)}
+    >
+      <Figure stance={stance} cue={cue} portrait={compact} still={still} />
+    </button>
+  );
+  return (
+    <>
+      {!wide && portraitHost ? createPortal(button, portraitHost) : button}
+      <Drawer open={open} onClose={() => setOpen(false)} title="Gary Grapplesauce">
+        <Studio stance={stance} label={label} still={still} />
+      </Drawer>
+    </>
+  );
+}

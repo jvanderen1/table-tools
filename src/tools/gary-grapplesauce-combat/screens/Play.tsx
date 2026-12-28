@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { GLOSSARY } from "../rules/glossary";
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   Pencil,
   ChevronRight,
@@ -706,7 +707,7 @@ export function Play({
               <Button
                 variant="secondary"
                 icon={RotateCcw}
-                className="px-1! text-sm!"
+                className="gap-1! px-1! text-[0.8125rem]!"
                 onClick={() => pickTiming("check-fail")}
               >
                 Failed check
@@ -730,10 +731,10 @@ export function Play({
               )}
               <button
                 type="button"
-                className="min-h-11 px-2 text-sm font-semibold text-gold hover:underline"
+                className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-gold hover:underline"
                 onClick={() => setBrowser(true)}
               >
-                All moves →
+                All moves <ArrowRight className="size-4" aria-hidden />
               </button>
             </div>
             <button
@@ -744,8 +745,8 @@ export function Play({
             >
               <Swords className="size-4 text-gold" aria-hidden />
               Attack {signed(gary.attack - effects.d20Penalty)}
-              <span className="ml-auto text-sm font-medium text-muted">
-                {attackCost} ›
+              <span className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-muted">
+                {attackCost} <ChevronRight className="size-4" aria-hidden />
               </span>
             </button>
             {initiative}

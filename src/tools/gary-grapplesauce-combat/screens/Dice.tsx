@@ -55,6 +55,66 @@ const FLAG_TONE: Record<NonNullable<RollLogEntry["flag"]>, string> = {
   fail: "text-crimson-soft",
 };
 
+function PoolStepper({
+  sides,
+  value,
+  onChange,
+}: {
+  sides?: DieSides;
+  value: number;
+  onChange: (delta: number) => void;
+}) {
+  const mod = sides === undefined;
+  const active = value !== 0;
+  const step =
+    "grid place-items-center hover:bg-raised/60 disabled:bg-transparent disabled:opacity-30";
+  return (
+    <div
+      className={cx(
+        "grid h-[2.875rem] grid-cols-[minmax(2.75rem,1fr)_auto_minmax(2.75rem,1fr)] overflow-hidden rounded-lg border tabular-nums",
+        active
+          ? "border-gold/80 bg-gold/15 text-gold-soft"
+          : "border-line bg-well/70 text-ink",
+      )}
+    >
+      <button
+        type="button"
+        className={step}
+        aria-label={mod ? "Lower modifier" : `Remove a d${sides}`}
+        disabled={value <= (mod ? -MAX_MODIFIER : 0)}
+        onClick={() => onChange(-1)}
+      >
+        <Minus className="size-4" aria-hidden />
+      </button>
+      <span className="flex flex-col items-center justify-center gap-0.5 leading-none">
+        <span className="text-[0.6875rem] font-medium">
+          {mod ? (
+            <>
+              Mod<span className="hidden min-[360px]:inline">ifier</span>
+            </>
+          ) : (
+            `d${sides}`
+          )}
+        </span>
+        <span
+          className={cx("text-sm leading-none font-semibold", !active && "text-faint")}
+        >
+          {mod ? signed(value) : value}
+        </span>
+      </span>
+      <button
+        type="button"
+        className={step}
+        aria-label={mod ? "Raise modifier" : `Add a d${sides}`}
+        disabled={value >= (mod ? MAX_MODIFIER : MAX_PER_DIE)}
+        onClick={() => onChange(1)}
+      >
+        <Plus className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 export function DiceRoller({
   showing,
   onDismiss,
@@ -132,15 +192,13 @@ export function DiceRoller({
     });
   }
 
-  const STEP =
-    "grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-well/70 text-ink hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-40";
   const HEADER_BTN =
     "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
   const SECTION_LABEL =
     "text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-faint";
 
   return (
-    <div className="relative min-w-0 sm:w-52 lg:w-64">
+    <div className="relative min-w-0 sm:w-48 lg:w-52">
       {present ? (
         <div
           ref={tray}
@@ -148,7 +206,7 @@ export function DiceRoller({
           data-dice-tray
           inert={!open}
           data-closing={!open || undefined}
-          className="dice-tray fixed right-2 lg:right-[max(1rem,calc(50vw-31rem))] bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),41rem)] w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
+          className="dice-tray fixed inset-x-2 mx-auto sm:left-auto sm:mr-0 lg:right-[max(1rem,calc(50vw-31rem))] bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),38rem)] w-[min(23.5rem,calc(100vw-16px))] flex-col gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
           role="dialog"
           aria-label="Dice"
         >
@@ -164,7 +222,7 @@ export function DiceRoller({
                 type="button"
                 disabled={!showing}
                 onClick={onDismiss}
-                className={HEADER_BTN}
+                className={cx(HEADER_BTN, !showing && "invisible")}
               >
                 <X className="size-3.5" aria-hidden />
                 Clear dice
@@ -176,86 +234,26 @@ export function DiceRoller({
                 onClick={clearPool}
               >
                 <Eraser className="size-3.5" aria-hidden />
-                Reset
+                Reset pool
               </button>
             </div>
           </div>
 
           <div className="grid shrink-0 grid-cols-2 gap-1.5">
-            {DICE_SIDES.map((n) => {
-              const count = pool[n] ?? 0;
-              const active = count > 0;
-              return (
-                <div
-                  key={n}
-                  className={cx(
-                    "grid h-[2.875rem] grid-cols-[1fr_2rem_1fr] overflow-hidden rounded-lg border",
-                    active
-                      ? "border-gold/80 bg-gold/15 text-gold-soft"
-                      : "border-line bg-well/70 text-ink",
-                  )}
-                >
-                  <button
-                    type="button"
-                    className="grid cursor-pointer place-items-center disabled:cursor-not-allowed disabled:opacity-30"
-                    aria-label={`Remove a d${n}`}
-                    disabled={count === 0}
-                    onClick={() => adjust(n, -1)}
-                  >
-                    <Minus className="size-3.5" aria-hidden />
-                  </button>
-                  <span className="flex flex-col items-center justify-center px-0.5">
-                    <span className="text-[0.68rem] leading-none font-medium tabular-nums">
-                      d{n}
-                    </span>
-                    <span
-                      className={cx(
-                        "mt-0.5 text-xs leading-none font-semibold tabular-nums",
-                        active ? "" : "text-faint",
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="grid cursor-pointer place-items-center disabled:cursor-not-allowed disabled:opacity-30"
-                    aria-label={`Add a d${n}`}
-                    disabled={count >= MAX_PER_DIE}
-                    onClick={() => adjust(n, 1)}
-                  >
-                    <Plus className="size-3.5" aria-hidden />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex h-9 shrink-0 items-center justify-between gap-2 rounded-lg bg-well/60 pr-1 pl-2.5">
-            <span className="text-sm text-muted">Modifier</span>
-            <span className="flex items-center gap-1">
-              <button
-                type="button"
-                className={STEP}
-                aria-label="Lower modifier"
-                disabled={modifier <= -MAX_MODIFIER}
-                onClick={() => setModifier((m) => Math.max(-MAX_MODIFIER, m - 1))}
-              >
-                <Minus className="size-3.5" aria-hidden />
-              </button>
-              <span className="w-[3ch] text-center text-sm font-semibold tabular-nums">
-                {signed(modifier)}
-              </span>
-              <button
-                type="button"
-                className={STEP}
-                aria-label="Raise modifier"
-                disabled={modifier >= MAX_MODIFIER}
-                onClick={() => setModifier((m) => Math.min(MAX_MODIFIER, m + 1))}
-              >
-                <Plus className="size-3.5" aria-hidden />
-              </button>
-            </span>
+            {DICE_SIDES.map((n) => (
+              <PoolStepper
+                key={n}
+                sides={n}
+                value={pool[n] ?? 0}
+                onChange={(delta) => adjust(n, delta)}
+              />
+            ))}
+            <PoolStepper
+              value={modifier}
+              onChange={(delta) =>
+                setModifier((m) => clamp(m + delta, -MAX_MODIFIER, MAX_MODIFIER))
+              }
+            />
           </div>
 
           <Button
@@ -407,7 +405,7 @@ export function DiceRoller({
         type="button"
         ref={trigger}
         className={cx(
-          "flex h-12 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border text-sm font-semibold text-gold-soft transition-colors hover:border-gold sm:gap-3 sm:px-3",
+          "flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg border text-[0.6875rem] leading-none font-medium text-gold-soft transition-colors hover:border-gold sm:flex-row sm:gap-2 sm:px-3 sm:text-sm sm:font-semibold",
           open ? "border-gold bg-gold/15" : "border-gold/50 bg-gold/5",
         )}
         aria-expanded={open}
@@ -416,14 +414,18 @@ export function DiceRoller({
         aria-label={latest ? `Dice, latest ${rolling ? "rolling" : result}` : "Dice"}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="inline-flex shrink-0 flex-col items-center justify-center gap-1 text-[0.6875rem] leading-none sm:flex-row sm:gap-2 sm:text-sm">
-          {open ? (
-            <X className="size-[1.125rem]" aria-hidden />
-          ) : (
-            <Dices className="size-[1.125rem]" aria-hidden />
-          )}
-          <span>Dice</span>
-        </span>
+        {open ? (
+          <X
+            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
+            aria-hidden
+          />
+        ) : (
+          <Dices
+            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
+            aria-hidden
+          />
+        )}
+        <span>Dice</span>
         {latest && (
           <>
             <span className="hidden min-w-0 flex-1 truncate text-left text-xs font-medium text-muted sm:block">
@@ -431,7 +433,7 @@ export function DiceRoller({
             </span>
             <span
               data-roll-total
-              className="inline-flex h-7 min-w-0 items-center justify-center rounded-md bg-gold/10 px-1 text-base font-bold leading-none tabular-nums sm:min-w-9 sm:px-1.5"
+              className="order-first inline-flex h-[1.125rem] max-w-full items-center justify-center px-1 text-sm leading-none font-bold tabular-nums sm:order-last sm:h-7 sm:min-w-9 sm:rounded-md sm:bg-gold/10 sm:px-1.5 sm:text-base"
             >
               {rolling ? (
                 <LoaderCircle aria-hidden className="size-4 animate-spin" />

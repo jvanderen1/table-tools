@@ -62,9 +62,28 @@ test("Armor Class explains defenses without leaving the active page", async ({
   );
 });
 
-for (const width of [320, 390, 768, 1280]) {
-  test(`controls align and stay in reach at ${width}px`, async ({ page, isMobile }) => {
-    test.skip(isMobile !== (width === 390), "One representative browser per width");
+function modes(page: Page) {
+  return [
+    ["hp", page.getByRole("textbox", { name: "Damage amount" })],
+    ["roll/skills", page.getByRole("region", { name: "Skill checks" })],
+    ["status", page.getByRole("button", { name: "Clear all conditions" })],
+    ["rest", page.getByRole("button", { name: "Short rest", exact: true })],
+    ["gear", page.getByRole("button", { name: "Browse official items" })],
+    ["bio", page.getByText("Personality & biography")],
+  ] as const;
+}
+
+for (const [desktop, phone] of [
+  [320, 320],
+  [768, 375],
+  [1024, 390],
+  [1280, 430],
+] as const) {
+  test(`toolbar and sheet fit ${desktop}px in Chromium and ${phone}px in mobile WebKit`, async ({
+    page,
+    isMobile,
+  }) => {
+    const width = isMobile ? phone : desktop;
     await page.setViewportSize({ width, height: width === 320 ? 667 : 900 });
     await openSheet(page);
     const toolbar = page.getByRole("group", { name: "History and dice" });
@@ -110,8 +129,29 @@ for (const width of [320, 390, 768, 1280]) {
       );
       expect(issues).toEqual([]);
     }
-    for (const path of ["play", "hp", "roll/skills", "status", "rest", "gear", "bio"]) {
-      if (path !== "play") await page.goto(gary + path);
+    await dice(page).click();
+    const steppers = tray(page).getByRole("button", {
+      name: /^(Remove a d|Add a d|Lower modifier|Raise modifier)/,
+    });
+    await expect(steppers).toHaveCount(16);
+    const small = await steppers.evaluateAll((nodes) =>
+      nodes
+        .filter((node) => {
+          const box = node.getBoundingClientRect();
+          return box.width < 44 || box.height < 44;
+        })
+        .map((node) => node.getAttribute("aria-label")),
+    );
+    expect(small).toEqual([]);
+    await tray(page).getByRole("button", { name: "Raise modifier" }).click();
+    await expect(
+      tray(page).getByRole("button", { name: /^Roll 1d20.*1$/ }),
+    ).toBeVisible();
+    await dice(page).click();
+    await expect(tray(page)).toBeHidden();
+    for (const [path, ready] of modes(page)) {
+      await page.goto(gary + path);
+      await expect(ready).toBeVisible();
       await expect(page.getByRole("tab", { selected: true }).first()).toHaveText(
         new RegExp("^" + path.split("/")[0] + "$", "i"),
       );
@@ -145,12 +185,23 @@ test("review the production layouts", async ({ page, isMobile }, info) => {
   await expect(tray(page)).toBeVisible();
   await capture("dice");
   await page.keyboard.press("Escape");
-  await page.goto(gary + "gear");
-  await expect(page.getByRole("button", { name: "Browse official items" })).toBeVisible();
-  await capture("gear");
+  await page.getByRole("button", { name: "Armor Class details, AC 18" }).click();
+  const armor = page.getByRole("dialog", { name: "Armor Class" });
+  await expect(armor).toBeVisible();
+  await capture("armor");
+  await armor.getByRole("button", { name: "Close" }).click();
+  for (const [path, ready] of modes(page)) {
+    await page.goto(gary + path);
+    await expect(ready).toBeVisible();
+    await capture(path.replace("/", "-"));
+  }
   if (isMobile) {
     await page.setViewportSize({ width: 320, height: 667 });
     await openSheet(page);
     await capture("narrow");
   }
+  await openSheet(page);
+  await page.getByRole("button", { name: /^Roll initiative/ }).click();
+  await expect(dice(page).locator("[data-roll-total]")).toBeVisible();
+  await capture("result");
 });

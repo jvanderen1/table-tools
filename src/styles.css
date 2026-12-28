@@ -283,7 +283,6 @@ label:has(input:disabled, select:disabled) {
 :root:not(:has([data-combat-toolbar])),
 body:has([data-combat-toolbar]) #root,
 .drawer-body,
-.dice-tray,
 :where(ul, ol, [role="region"]).overflow-y-auto {
   scrollbar-gutter: stable;
 }
@@ -297,6 +296,13 @@ body:has([data-combat-toolbar]) #root {
 body:has(dialog[open]),
 body:has(dialog[open]) #root {
   overflow: hidden;
+}
+
+/* The fixed toolbar and the sheet share a center line, even with classic scrollbars. */
+@media (min-width: 64rem) {
+  body:has([data-combat-toolbar]) #root {
+    scrollbar-gutter: stable both-edges;
+  }
 }
 
 /* Keep the three core stats above the mode tabs. The status line scrolls away. */

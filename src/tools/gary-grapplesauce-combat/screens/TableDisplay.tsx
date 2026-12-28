@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, CircleMinus, Dices, Grab, ShieldHalf } from "lucide-react";
-import { useSyncStatus } from "../../../lib/sync";
+import { syncAvailable, useSyncStatus } from "../../../lib/sync";
 import { storeGet, subscribeWrites } from "../../../lib/kv";
 import { cx } from "../../../lib/cx";
 import { prefix } from "../../../lib/sync/data";
@@ -69,10 +69,12 @@ export function TableDisplay() {
       : sync.status === "offline"
         ? "Offline · Last saved"
         : sync.status === "conflict" || sync.status === "error"
-          ? "Sync paused · Check Settings"
+          ? "Sync paused · Exit display to review"
           : sync.email || sync.status === "loading"
             ? "Connecting"
-            : "Device only · Sign in from Settings to sync";
+            : syncAvailable
+              ? "Device only · Exit display to sign in"
+              : "Device only";
   return (
     <main
       aria-label="Table display"

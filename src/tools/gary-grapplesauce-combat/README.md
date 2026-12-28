@@ -147,7 +147,7 @@ Under **Roll → Skills**, tap a skill to roll it. Each row shows the ability an
 
 Tap **Roll initiative** on Play or Status on a phone, or under the stats on desktop. The mode selector shows the effect of conditions, buffs and your manual choice. A manual choice lasts one roll.
 
-Tap **Dice** or the latest roll in the toolbar to open or close the tray. Use − and + to remove or add dice, up to 20 of each size from d4 through d100. Set a modifier and roll. **Reset** empties the pool. **Clear log** removes past rolls and leaves HP alone.
+Tap **Dice** or the latest roll in the toolbar to open or close the tray. Use − and + to remove or add dice, up to 20 of each size from d4 through d100. Set a modifier and roll. **Reset pool** clears the dice selection and modifier. **Clear log** removes past rolls and leaves HP alone.
 
 On phones, open the top menu for Settings and Backup. **Settings** remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`) and the timer (`dice-hold`, at least 3 seconds, default 5). Reduced motion turns dice animation off by default. An explicit **Show dice** setting takes priority. Taps pass through the dice to the sheet. Tap **Clear dice** to dismiss a throw. Escape closes the tray first, then dismisses the dice. **Stay** keeps the dice visible until you dismiss them or roll again.
 

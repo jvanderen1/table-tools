@@ -49,20 +49,9 @@ function ToolPage() {
   }
   const { Component, meta } = tool;
   return (
-    <Stack gap={16}>
-      <div className="hidden items-center justify-between lg:flex">
-        <BackLink to="/">All tools</BackLink>
-        {meta.hasDisplay && (
-          <TableDisplayLink
-            toolId={meta.id}
-            onPrepare={() => tool.preloadPage?.("display")}
-          />
-        )}
-      </div>
-      <Suspense fallback={null}>
-        <Component key={meta.id} />
-      </Suspense>
-    </Stack>
+    <Suspense fallback={null}>
+      <Component key={meta.id} />
+    </Suspense>
   );
 }
 
@@ -199,16 +188,21 @@ export default function App() {
         </Stack>
       </Drawer>
       <header className="mb-5 hidden lg:flex items-center justify-between gap-3 border-b border-line/70 pb-3">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-ink no-underline hover:no-underline"
-        >
-          <Dices className="size-5 text-gold" aria-hidden />
-          <span className="font-display text-sm font-semibold tracking-[0.18em] uppercase">
-            table-tools
+        {tool ? (
+          <BackLink to="/">All tools</BackLink>
+        ) : (
+          <span className="inline-flex items-center gap-2 font-display text-sm font-semibold tracking-[0.18em] uppercase">
+            <Dices className="size-5 text-gold" aria-hidden />
+            Table Tools
           </span>
-        </Link>
+        )}
         <div className="flex items-center gap-3">
+          {tool?.meta.hasDisplay && (
+            <TableDisplayLink
+              toolId={tool.meta.id}
+              onPrepare={() => tool.preloadPage?.("display")}
+            />
+          )}
           <SyncButton onOpen={() => setSyncOpen(true)} />
           <Button
             size="sm"

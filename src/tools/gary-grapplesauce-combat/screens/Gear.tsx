@@ -517,21 +517,25 @@ export function InventoryPanel({
                 value={draft}
                 options={catalogOptions}
                 onChange={setDraft}
-                placeholder="Search or type a custom item…"
+                placeholder="Item name"
               />
               <Button
                 type="submit"
                 variant="secondary"
                 icon={Plus}
                 className="shrink-0"
+                aria-label="Add to bag"
                 disabled={draft.trim() === ""}
               >
-                Add to bag
+                <span>
+                  Add<span className="hidden sm:inline"> to bag</span>
+                </span>
               </Button>
             </form>
             <div className="grid grid-cols-[1fr_auto] items-center gap-2">
               <span className="text-xs text-muted">
-                {items.length} items · New gear goes in the bag
+                {items.length} {items.length === 1 ? "item" : "items"}
+                <span className="hidden sm:inline"> · New gear goes in the bag</span>
               </span>
               <Button
                 size="sm"

@@ -39,7 +39,7 @@ import {
   itemSummary,
   type CatalogEntry,
 } from "../rules/itemCatalog";
-import { ItemCatalog, ItemReference } from "./ItemCatalog";
+import { attunementLabel, ItemCatalog, ItemReference } from "./ItemCatalog";
 import {
   BARE_GARY,
   computeGary,
@@ -753,6 +753,7 @@ function ItemEditor({
       {entry && (
         <div className="rounded-lg bg-well px-2.5 pt-2 text-sm text-muted">
           <p>{itemSummary(entry)}</p>
+          {entry.attunement && <p>{attunementLabel(entry)}</p>}
           <ItemReference entry={entry} />
         </div>
       )}

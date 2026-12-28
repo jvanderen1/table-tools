@@ -105,7 +105,7 @@ function RollButtons({
         key={spec.id}
         className={cx(
           "flex items-center gap-1 rounded-lg border bg-well/50",
-          spec.skillNote ? "min-h-12 px-1" : "min-h-14 p-1",
+          spec.skillNote ? "min-h-12 px-1 max-sm:min-h-11" : "min-h-14 p-1",
           mode === "normal" ? "border-transparent" : edgeFrame(mode),
         )}
       >
@@ -146,7 +146,14 @@ function RollButtons({
       </div>
     );
   });
-  return <Stack gap={specs[0]?.skillNote ? 4 : 6}>{buttons}</Stack>;
+  return (
+    <Stack
+      gap={specs[0]?.skillNote ? 4 : 6}
+      className={specs[0]?.skillNote ? "max-sm:gap-0.5!" : undefined}
+    >
+      {buttons}
+    </Stack>
+  );
 }
 
 const TRAINING = ["", "Proficient", "Expertise"] as const;
@@ -154,6 +161,90 @@ const TRAINING = ["", "Proficient", "Expertise"] as const;
 type SkillFilter = "all" | "trained" | "pinned";
 
 type RollGroup = "saves" | "checks" | "skills";
+
+function RollSummary({
+  result,
+  compact,
+  onOpen,
+}: {
+  result: ShownRoll | null;
+  compact: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={!result}
+      aria-haspopup="dialog"
+      onClick={onOpen}
+      className={cx(
+        "flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-gold-soft disabled:text-muted",
+        compact
+          ? "relative h-12 max-sm:h-11 max-sm:w-[37%] max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-[0.8125rem]"
+          : "h-14",
+        compact && result && "max-sm:flex-col max-sm:gap-0!",
+      )}
+      aria-live="polite"
+    >
+      <Dices
+        className={cx("size-4 shrink-0", compact && result && "max-sm:hidden")}
+        aria-hidden
+      />
+      {result ? (
+        <>
+          <span
+            className={cx(
+              "flex-1",
+              compact &&
+                "max-sm:max-w-full max-sm:flex-none max-sm:truncate max-sm:text-xs",
+            )}
+          >
+            {result.label}
+            <span
+              className={cx(
+                "block text-[0.8125rem] text-muted",
+                compact && "max-sm:sr-only",
+              )}
+            >
+              {result.swagger || result.swaggerCall
+                ? "Details & Swagger"
+                : "Roll details"}
+            </span>
+          </span>
+          <RollHold rollId={result.rollId} hold={compact ? "Rolling…" : result.hold}>
+            <strong
+              className={cx(
+                "text-3xl tabular-nums",
+                compact && "max-sm:text-lg max-sm:leading-5",
+              )}
+            >
+              {result.autoFail ? "Fail" : result.total}
+            </strong>
+          </RollHold>
+          {compact && (result.swagger || result.swaggerCall) && (
+            <Star className="absolute bottom-1 left-1 size-3.5 sm:hidden" aria-hidden />
+          )}
+          <ChevronRight
+            className={cx(
+              "size-4",
+              compact && "max-sm:absolute max-sm:right-1 max-sm:bottom-1",
+            )}
+            aria-hidden
+          />
+        </>
+      ) : compact ? (
+        <>
+          <span className="sm:hidden">Last roll</span>
+          <span className="hidden sm:inline">
+            Tap a skill to roll. Set its mode on the right.
+          </span>
+        </>
+      ) : (
+        "Tap a name to roll. Choose the mode on the right."
+      )}
+    </button>
+  );
+}
 
 export function RollPanel({
   shortcut,
@@ -312,7 +403,7 @@ export function RollPanel({
   }
 
   return (
-    <Stack gap={8}>
+    <Stack gap={8} className={group === "skills" ? "max-sm:gap-1.5!" : undefined}>
       <Segmented
         columns={3}
         label="Roll type"
@@ -324,40 +415,44 @@ export function RollPanel({
           { id: "skills", label: "Skills" },
         ]}
       />
-      <button
-        type="button"
-        disabled={!result}
-        onClick={() => setDetails(true)}
-        className={cx(
-          "flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-gold-soft disabled:text-muted",
-          group === "skills" ? "h-12" : "h-14",
-        )}
-        aria-live="polite"
+      <div
+        className={
+          group === "skills"
+            ? "flex flex-row-reverse items-center gap-2 sm:flex-col sm:items-stretch"
+            : "contents"
+        }
       >
-        <Dices className="size-4 shrink-0" aria-hidden />
-        {result ? (
-          <>
-            <span className="flex-1">
-              {result.label}
-              <span className="block text-[0.8125rem] text-muted">
-                {result.swagger || result.swaggerCall
-                  ? "Details & Swagger"
-                  : "Roll details"}
-              </span>
-            </span>
-            <RollHold rollId={result.rollId} hold={result.hold}>
-              <strong className="text-3xl tabular-nums">
-                {result.autoFail ? "Fail" : result.total}
-              </strong>
-            </RollHold>
-            <ChevronRight className="size-4" aria-hidden />
-          </>
-        ) : group === "skills" ? (
-          "Tap a skill to roll. Set its mode on the right."
-        ) : (
-          "Tap a name to roll. Choose the mode on the right."
+        <RollSummary
+          result={result}
+          compact={group === "skills"}
+          onOpen={() => setDetails(true)}
+        />
+        {group === "skills" && (
+          <div
+            role="group"
+            aria-label="Filter skills"
+            className="grid min-w-0 flex-1 grid-cols-3 border-b border-line"
+          >
+            {(
+              [
+                ["all", "All", skills.length],
+                ["trained", "Trained", trained.length],
+                ["pinned", "Pinned", pinned.length],
+              ] as const
+            ).map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={key === filter}
+                onClick={() => setFilter(key)}
+                className="inline-flex min-h-11 items-center justify-center gap-1 border-b-2 max-sm:flex-col max-sm:gap-0 border-transparent text-[0.8125rem] font-medium tabular-nums text-muted hover:bg-raised/50 aria-pressed:border-gold aria-pressed:text-gold-soft"
+              >
+                {label} <span className="text-xs">{count}</span>
+              </button>
+            ))}
+          </div>
         )}
-      </button>
+      </div>
       {result && (
         <Drawer
           open={details}
@@ -408,45 +503,20 @@ export function RollPanel({
       )}
       <div key={group} className="animate-fade-in">
         {group === "skills" ? (
-          <>
-            <div
-              role="group"
-              aria-label="Filter skills"
-              className="mb-2 grid grid-cols-3 border-b border-line"
-            >
-              {(
-                [
-                  ["all", "All", skills.length],
-                  ["trained", "Trained", trained.length],
-                  ["pinned", "Pinned", pinned.length],
-                ] as const
-              ).map(([key, label, count]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={key === filter}
-                  onClick={() => setFilter(key)}
-                  className="inline-flex min-h-11 items-center justify-center gap-1 border-b-2 border-transparent text-[0.8125rem] font-medium tabular-nums text-muted hover:bg-raised/50 aria-pressed:border-gold aria-pressed:text-gold-soft"
-                >
-                  {label} <span className="text-xs">{count}</span>
-                </button>
-              ))}
-            </div>
-            <div
-              key={filter}
-              role="region"
-              aria-label="Skill checks"
-              className="h-[clamp(10rem,calc(100dvh-var(--toolbar-height)-26.75rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-23rem),52rem)]"
-            >
-              {visibleSkills.length ? (
-                <RollButtons specs={visibleSkills} onRoll={rollD20} />
-              ) : (
-                <p className="px-3 py-5 text-center text-sm text-muted">
-                  Pin skills in Favorites to see them here.
-                </p>
-              )}
-            </div>
-          </>
+          <div
+            key={filter}
+            role="region"
+            aria-label="Skill checks"
+            className="h-[clamp(10rem,calc(100dvh-var(--toolbar-height)-22.75rem),42rem)] sm:h-[clamp(10rem,calc(100dvh-var(--toolbar-height)-26.75rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-23rem),52rem)]"
+          >
+            {visibleSkills.length ? (
+              <RollButtons specs={visibleSkills} onRoll={rollD20} />
+            ) : (
+              <p className="px-3 py-5 text-center text-sm text-muted">
+                Pin skills in Favorites to see them here.
+              </p>
+            )}
+          </div>
         ) : (
           <RollButtons specs={group === "saves" ? saves : checks} onRoll={rollD20} />
         )}

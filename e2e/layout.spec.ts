@@ -168,6 +168,33 @@ for (const [desktop, phone] of [
   });
 }
 
+test("all trained checks fit above the toolbar on a short phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.goto(gary + "roll/skills");
+  const skills = page.getByRole("region", { name: "Skill checks" });
+  await expect(skills.getByRole("button")).toHaveCount(5);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const toolbar = page.getByRole("group", { name: "History and dice" });
+  const top = (await toolbar.boundingBox())!.y;
+  const controls = skills.locator("button,select");
+  await expect(controls).toHaveCount(10);
+  for (const element of await controls.all()) {
+    const rect = (await element.boundingBox())!;
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(top);
+    await expect(element).toBeInViewport({ ratio: 1 });
+  }
+  const last = skills.getByRole("button").last();
+  const start = await last.boundingBox();
+  await last.click();
+  await expect(
+    page.getByRole("button", { name: /Perception.*Roll details/ }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(await last.boundingBox()).toEqual(start);
+});
+
 test("the production sheet matches the reviewed layouts", async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   // System fonts and the sign-in control must match the Linux production run.
@@ -205,6 +232,9 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
       await catalog.getByRole("searchbox").fill("ring of protection");
       await catalog.getByText("Ring of Protection", { exact: true }).click();
       await expect(catalog.getByRole("button", { name: "Preview equip" })).toBeVisible();
+      await expect(catalog.getByText("Requires attunement", { exact: true })).toHaveCount(
+        1,
+      );
       await compare("catalog");
       await catalog.getByRole("button", { name: "Done" }).click();
       await expect(catalog).toBeHidden();

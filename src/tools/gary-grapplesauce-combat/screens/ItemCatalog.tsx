@@ -25,17 +25,17 @@ const FILTERS = [
 ] as const;
 const PAGE_SIZE = 30;
 
+export function attunementLabel(entry: CatalogEntry) {
+  if (!entry.attunement) return null;
+  return entry.attunement === "Required"
+    ? "Requires attunement"
+    : `Requires attunement by ${entry.attunement}`;
+}
+
 export function ItemReference({ entry }: { entry: CatalogEntry }) {
   return (
     <div className="text-sm text-muted">
       {entry.detail && <p>{entry.detail}</p>}
-      {entry.attunement && (
-        <p>
-          {entry.attunement === "Required"
-            ? "Requires attunement"
-            : `Requires attunement by ${entry.attunement}`}
-        </p>
-      )}
       <a
         href={`${PDF}#page=${entry.page}`}
         target="_blank"
@@ -238,7 +238,9 @@ export function ItemCatalog(props: CatalogProps) {
                       </span>
                     )}
                     {entry.attunement && (
-                      <span className="text-xs text-gold-soft">Requires attunement</span>
+                      <span className="text-xs text-gold-soft">
+                        {attunementLabel(entry)}
+                      </span>
                     )}
                   </span>
                 </summary>
@@ -292,7 +294,7 @@ export function ItemCatalog(props: CatalogProps) {
             {notice ||
               (linking
                 ? "Link an item to keep your nickname."
-                : "Tap an item for details and equipment previews.")}
+                : "New items start unequipped.")}
           </p>
         )}
         <Button variant="primary" onClick={props.onClose}>

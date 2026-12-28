@@ -87,6 +87,7 @@ import {
   economyKey,
   swingSpends,
   swingMax,
+  nextStrike,
   useTurn,
   type Economy,
 } from "../rules/turn";
@@ -412,6 +413,7 @@ export function Play({
   const [receipt, setReceipt] = useState<string | null>(null);
   const [receiptRoll, setReceiptRoll] = useState<HeldRoll>(null);
   const [receiptFor, setReceiptFor] = useState("");
+  const [resumeAfter, setResumeAfter] = useState<string>();
   const [strikeId, setStrikeId] = useState<string | null>(null);
   const [showStrikes, setShowStrikes] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -455,6 +457,7 @@ export function Play({
   }
 
   function resetDecision() {
+    setResumeAfter(undefined);
     setStrikeId(null);
     setShowStrikes(false);
     setPhase("timing");
@@ -650,19 +653,31 @@ export function Play({
 
   const effects = effectsFor(sheet, gary);
   const cantAct = effects.cantAct.length > 0;
-  const attacks = sheet.swings.filter((swing) => swing.choiceId === "attack");
-  const lastAttack = attacks.at(-1);
+  const next = nextStrike(sheet.swings, rollApi.pendingId);
+  const resume = next && actions.find((action) => action.id === next.swing.choiceId);
+  const attackUsed = turn.action || swingSpends(sheet.swings, "action");
+  const hasAttack = sheet.swings.some((swing) => swing.choiceId === "attack");
+  const promptLock = !cantAct && !!turn.lockReady && sheet.grappleCount > 0;
+  const recommendAttack = !cantAct && !promptLock && (!!resume || !attackUsed);
+  const move = resume || ACTIONS.find((a) => a.id === "attack")!;
+  const attackLabel =
+    resume && next
+      ? {
+          rolling: "Rolling…",
+          call: "Call hit or miss",
+          damage: "Damage due",
+          next: "Next strike",
+        }[next.step]
+      : hasAttack
+        ? "Review attack"
+        : `Attack ${signed(gary.attack - effects.d20Penalty)}`;
   const attackCost = cantAct
     ? "Blocked"
-    : lastAttack && !lastAttack.call
-      ? "Call hit or miss"
-      : lastAttack?.call === "hit" && !lastAttack.damage
-        ? "Damage due"
-        : attacks.length === 1
-          ? "1 strike left"
-          : turn.action || swingSpends(sheet.swings, "action")
-            ? "Action used"
-            : "1 Action";
+    : resume
+      ? resume.name
+      : attackUsed
+        ? "Action used"
+        : "1 Action";
   const strikeStatus = strike ? availability(strike) : null;
   const canSwitch = strikes.length > 1;
   const canFollowUp = strikes.some((item) => {
@@ -691,6 +706,7 @@ export function Play({
     onBind({
       reset: resetDecision,
       onUndo: () => {
+        setResumeAfter(undefined);
         clearPlayReceipt();
         setHistoryVersion((value) => value + 1);
       },
@@ -698,16 +714,24 @@ export function Play({
   });
 
   return (
-    <div hidden={hidden}>
+    <div
+      hidden={hidden}
+      data-play-initiative={
+        !hidden && !effects.dead && phase === "timing" ? "" : undefined
+      }
+    >
       <Stack gap={8}>
         {!effects.dead ? (
           <TurnStrip
             sheet={sheet}
             canAct={!cantAct}
             onNewTurn={() => {
+              setResumeAfter(undefined);
               setSheet((current) => ({
                 ...current,
-                turn: FRESH_TURN,
+                turn: current.grappleCount
+                  ? { ...FRESH_TURN, lockReady: true }
+                  : FRESH_TURN,
                 swings: [],
                 crit: false,
               }));
@@ -740,18 +764,65 @@ export function Play({
         )}
         {!effects.dead && phase === "timing" && (
           <Stack gap={6} className="animate-fade-in">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-gold-soft">
-              What’s happening?
-            </h2>
+            <div className="flex h-11 items-center justify-between gap-1">
+              {sheet.grappleCount > 0 && !cantAct ? (
+                <Button
+                  variant={promptLock ? "primary" : "secondary"}
+                  icon={Grab}
+                  className="px-2! text-[0.8125rem]! sm:text-sm!"
+                  onClick={() => {
+                    pickTiming("turn");
+                    pickPlaybook("while-grappling");
+                  }}
+                >
+                  {promptLock ? "Compression Lock" : "While grappling"} ·{" "}
+                  {sheet.grappleCount}
+                </Button>
+              ) : (
+                <h2 className="text-base font-semibold text-gold-soft">
+                  {resume ? "Continue turn" : "Your turn"}
+                </h2>
+              )}
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center shrink-0 gap-1 px-1 text-[0.8125rem] font-semibold text-gold hover:underline sm:px-2 sm:text-sm"
+                onClick={() => setBrowser(true)}
+              >
+                Find a move <ArrowRight className="size-4" aria-hidden />
+              </button>
+            </div>
+            <Button
+              variant={recommendAttack ? "primary" : "secondary"}
+              icon={Swords}
+              onClick={() => {
+                pickMove(move);
+                if (resume && next?.step === "next") setResumeAfter(next.swing.id);
+              }}
+              disabled={cantAct || (attackUsed && !hasAttack && !resume)}
+              className="h-13 min-w-0 px-3! text-left text-base!"
+            >
+              <span className="shrink-0">{attackLabel}</span>
+              <span
+                className={cx(
+                  "ml-auto inline-flex min-w-0 items-center gap-1 text-[0.8125rem] font-medium sm:text-sm",
+                  !recommendAttack && "text-muted",
+                )}
+              >
+                <span className="truncate">{attackCost}</span>
+                <ChevronRight className="size-4 shrink-0" aria-hidden />
+              </span>
+            </Button>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <Button
-                variant={cantAct || sheet.grappleCount ? "secondary" : "primary"}
+                variant={
+                  !recommendAttack && !promptLock && !cantAct ? "primary" : "secondary"
+                }
                 disabled={cantAct}
                 className="col-span-2 sm:col-span-1"
-                icon={Swords}
+                icon={ListOrdered}
                 onClick={() => pickTiming("turn")}
               >
-                Choose a move
+                Guided plans
               </Button>
               <Button
                 variant="secondary"
@@ -771,42 +842,6 @@ export function Play({
                 Failed check
               </Button>
             </div>
-            <div className="flex items-center justify-between">
-              {sheet.grappleCount > 0 && !cantAct ? (
-                <Button
-                  variant="primary"
-                  icon={Grab}
-                  className="px-2! text-sm!"
-                  onClick={() => {
-                    pickTiming("turn");
-                    pickPlaybook("while-grappling");
-                  }}
-                >
-                  While grappling · {sheet.grappleCount}
-                </Button>
-              ) : (
-                <h2 className="text-base font-semibold text-gold-soft">Quick actions</h2>
-              )}
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-gold hover:underline"
-                onClick={() => setBrowser(true)}
-              >
-                All moves <ArrowRight className="size-4" aria-hidden />
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => pickMove(ACTIONS.find((a) => a.id === "attack")!)}
-              disabled={cantAct}
-              className="flex min-h-12 items-center gap-2 rounded-lg bg-surface px-3 text-left font-semibold text-ink hover:bg-raised disabled:opacity-50"
-            >
-              <Swords className="size-4 text-gold" aria-hidden />
-              Attack {signed(gary.attack - effects.d20Penalty)}
-              <span className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-muted">
-                {attackCost} <ChevronRight className="size-4" aria-hidden />
-              </span>
-            </button>
             {initiative}
             <CombatRecap sheet={sheet} />
           </Stack>
@@ -814,7 +849,7 @@ export function Play({
 
         <Drawer
           open={browser}
-          title="All moves"
+          title="Find a move"
           icon={BookOpen}
           onClose={() => setBrowser(false)}
         >
@@ -1025,6 +1060,7 @@ export function Play({
           <>
             <Strike
               key={`${strike.id}-${historyVersion}`}
+              resumeAfter={resumeAfter}
               choice={strike}
               sheet={sheet}
               setSheet={setSheet}
@@ -1155,12 +1191,21 @@ export function Play({
                               />
                               {choice.id === "compression-lock" && (
                                 <CompressionLockRoll
-                                  onDamage={(amount) =>
+                                  result={turn.lockRoll}
+                                  onDamage={(lockRoll) =>
                                     setSheet((current) =>
-                                      noteMove(current, "Compression Lock", amount),
+                                      current.turn.lockRoll
+                                        ? current
+                                        : noteMove(
+                                            {
+                                              ...current,
+                                              turn: { ...current.turn, lockRoll },
+                                            },
+                                            "Compression Lock",
+                                            lockRoll.total * lockRoll.count,
+                                          ),
                                     )
                                   }
-                                  key={`${historyVersion}-${sheet.grappleCount}`}
                                   count={sheet.grappleCount}
                                 />
                               )}
@@ -1356,13 +1401,14 @@ export function Play({
 function CompressionLockRoll({
   count,
   onDamage,
+  result,
 }: {
   count: number;
-  onDamage: (n: number) => void;
+  result: Sheet["turn"]["lockRoll"];
+  onDamage: (result: NonNullable<Sheet["turn"]["lockRoll"]>) => void;
 }) {
   const gary = useGary();
   const { record } = useRollLog();
-  const [result, setResult] = useState<{ id: string; total: number } | null>(null);
   const die = gary.fisticuffsDie;
   const bonus = gary.mods.str;
   const expression = diceText(die, bonus);
@@ -1376,18 +1422,21 @@ function CompressionLockRoll({
       total,
       faces: dieFaces(die, [face]),
     });
-    onDamage(total * count);
-    setResult({ id, total });
+    onDamage({ id, total, count });
   }
   return (
     <div className="grid grid-cols-[1fr_4rem] items-center gap-2">
       <Button
         icon={Sword}
-        disabled={count === 0}
+        disabled={count === 0 || !!result}
         onClick={roll}
         className="h-12 px-1! text-sm!"
       >
-        {count ? `Roll ${expression}${count > 1 ? " for both" : ""}` : "Grapple first"}
+        {result
+          ? "Rolled this turn"
+          : count
+            ? `Roll ${expression}${count > 1 ? " for both" : ""}`
+            : "Grapple first"}
       </Button>
       <span
         aria-live="polite"
@@ -1395,7 +1444,7 @@ function CompressionLockRoll({
       >
         <RollHold rollId={result?.id} hold="…">
           {result?.total ?? "—"}
-          {count > 1 && (
+          {(result?.count ?? count) > 1 && (
             <span className="block text-xs font-medium text-muted">each</span>
           )}
         </RollHold>

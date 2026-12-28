@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -6,11 +7,48 @@ import { VitePWA } from "vite-plugin-pwa";
 // Project Pages need a repo base path. Override with BASE_PATH=/ for custom domains.
 const base = process.env.BASE_PATH ?? "/table-tools/";
 
+// Enforce the same budgets in local production builds and the required CI check.
+function budget(name: string, bytes: number, limitKiB: number) {
+  const size = (bytes / 1024).toFixed(1);
+  console.log(`${name} ${size} KiB / ${limitKiB} KiB`);
+  if (!bytes || bytes > limitKiB * 1024)
+    throw new Error(`${name} outside budget (${size} KiB)`);
+}
+
 export default defineConfig({
   plugins: [
     // React Compiler, via the Oxc port. A fatal diagnostic fails the build.
     react({ compiler: { logDiagnostics: !!process.env.CI } }),
     tailwindcss(),
+    {
+      name: "play-download-budget",
+      // Count each static dependency once, including the lazy tool and Play entries.
+      writeBundle(_, bundle) {
+        const files = new Set<string>();
+        let total = 0;
+        function include(file: string) {
+          if (files.has(file)) return;
+          const chunk = bundle[file];
+          if (!chunk || chunk.type !== "chunk")
+            throw new Error(`Missing JS chunk: ${file}`);
+          files.add(file);
+          total += gzipSync(chunk.code).byteLength;
+          chunk.imports.forEach(include);
+        }
+        for (const entry of [
+          "/index.html",
+          "/gary-grapplesauce-combat/Tool.tsx",
+          "/gary-grapplesauce-combat/screens/Play.tsx",
+        ]) {
+          const root = Object.values(bundle).find(
+            (c) => c.type === "chunk" && c.facadeModuleId?.endsWith(entry),
+          );
+          if (!root) throw new Error(`Missing entry for size check: ${entry}`);
+          include(root.fileName);
+        }
+        budget("Play JavaScript (gzip)", total, 205);
+      },
+    },
     VitePWA({
       // public/site.webmanifest stays the manifest so the installed app keeps its identity
       manifest: false,
@@ -23,9 +61,30 @@ export default defineConfig({
         // A service worker install must not download the optional viewer, even
         // when the app starts directly on Gary's sheet.
         globIgnores: [
+          // Older bookmarks may still use these aliases. The document uses the
+          // 16 and 32 px favicons and the manifest lists the install icons.
+          "favicon.png",
+          "favicon-48.png",
           "**/firebase-*.js",
           "assets/GaryCompanion-*.{js,css}",
           "assets/Gary*-*.{jpg,png}",
+        ],
+        manifestTransforms: [
+          async (entries) => {
+            const bytes = entries.reduce((sum, entry) => sum + entry.size, 0);
+            budget("Offline install", bytes, 1920);
+            const icons = entries.filter((entry) =>
+              /(?:^|\/)(?:favicon[^/]*|icon-\d+|apple-touch-icon)\.(?:png|ico)$/.test(
+                entry.url,
+              ),
+            );
+            budget(
+              "Offline icons",
+              icons.reduce((sum, entry) => sum + entry.size, 0),
+              200,
+            );
+            return { manifest: entries };
+          },
         ],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,

@@ -30,6 +30,8 @@ export { MOXIE_MAX };
 
 export type Sheet = {
   session?: SessionStats;
+  /** A turn reset or clearing the dice log must not change encounter order. */
+  initiative?: { id: string; total: number };
   moxie: number;
   hp: number;
   tempHp: number;
@@ -125,6 +127,14 @@ export function normalizeSheet(
     swings: normalizeSwings(raw.swings),
   };
   if (!canHoldGrapple(sheet)) sheet.grappleCount = 0;
+  if (!sheet.grappleCount || sheet.turn.lockRoll || hasTurnActivity(sheet))
+    delete sheet.turn.lockReady;
+  if (
+    typeof sheet.initiative?.id !== "string" ||
+    !Number.isSafeInteger(sheet.initiative.total)
+  ) {
+    delete sheet.initiative;
+  }
   if (!validStats(sheet.session)) delete sheet.session;
   return sheet;
 }
@@ -203,6 +213,7 @@ export function hasTurnActivity({ turn, swings, crit }: Sheet) {
     turn.push ||
     turn.haymaker ||
     turn.swagger ||
+    turn.lockRoll ||
     turn.extraDamage ||
     turn.moxieSpent ||
     swings.length ||
@@ -224,6 +235,10 @@ export function turnDamage({ turn, swings }: Sheet) {
 export function describeSheetChange(prev: Sheet, next: Sheet): Change {
   const parts: string[] = [];
   const keys: string[] = [];
+  if (prev.initiative?.id !== next.initiative?.id) {
+    parts.push(next.initiative ? "Rolled initiative" : "Initiative cleared");
+    keys.push("initiative");
+  }
   for (const [k, label] of SHEET_NUMBERS) {
     if (prev[k] !== next[k]) {
       parts.push(`${label} ${prev[k]} → ${next[k]}`);

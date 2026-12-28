@@ -20,6 +20,9 @@ export type TurnTrack = {
   moves: Partial<Record<Economy, string>>;
   /** Strike damage lives on each swing. Other damage includes every target. */
   extraDamage?: number;
+  /** Only a hold carried into a new turn prompts Compression Lock. */
+  lockReady?: true;
+  lockRoll?: { id: string; total: number; count: number };
   moxieSpent?: number;
   haymaker: boolean;
   /** Roll id of the check waiting for a Swagger decision. */
@@ -58,6 +61,11 @@ export function normalizeTurn(raw: unknown): TurnTrack {
         .map((part) => [part, row.moves![part]]),
     ),
     // Omit empty tallies so opening an older save doesn’t create a sync edit.
+    ...(row.lockReady === true && { lockReady: true as const }),
+    ...(row.lockRoll &&
+      typeof row.lockRoll.id === "string" &&
+      hasTally(row.lockRoll.count) &&
+      Number.isSafeInteger(row.lockRoll.total) && { lockRoll: row.lockRoll }),
     ...(hasTally(row.extraDamage) && { extraDamage: row.extraDamage }),
     ...(hasTally(row.moxieSpent) && { moxieSpent: row.moxieSpent }),
     haymaker: row.haymaker === true,
@@ -108,6 +116,28 @@ export type Swing = {
 /** Attack and One-Two are two swings. Everything else is one. */
 export function swingMax(choiceId: string) {
   return abilityById(choiceId)?.swings ?? 1;
+}
+
+/** Finish calls and damage before suggesting any paid move's remaining swing. */
+export function nextStrike(swings: Swing[], pendingId: string | null) {
+  // The strike screen always opens the last attempt for this move.
+  const latest = new Map<string, { swing: Swing; count: number }>();
+  for (const swing of swings) {
+    const { choiceId } = swing;
+    const count = (latest.get(choiceId)?.count ?? 0) + 1;
+    latest.delete(choiceId);
+    latest.set(choiceId, { swing, count });
+  }
+  let remaining: Swing | undefined;
+  for (const { swing, count } of [...latest.values()].reverse()) {
+    const result = swing.damage ?? swing.roll;
+    if (result && result !== "table" && result.id === pendingId)
+      return { swing, step: "rolling" as const };
+    if (!swing.call) return { swing, step: "call" as const };
+    if (swing.call === "hit" && !swing.damage) return { swing, step: "damage" as const };
+    if (!remaining && count < swingMax(swing.choiceId)) remaining = swing;
+  }
+  return remaining ? { swing: remaining, step: "next" as const } : null;
 }
 
 export function normalizeSwings(raw: unknown): Swing[] {

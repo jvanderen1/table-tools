@@ -24,6 +24,8 @@ If the installed app still shows the old header, reopen it while online and tap 
 
 Gary’s combat sheet, gear, coins, biography, custom moves, playbooks, rolls, shared favorites, checkpoints and session recaps follow you. Each browser keeps its own tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
 
+The bottom bar keeps Undo, Redo, History and the latest roll in reach. Tap the result to open or close the dice tray. To bring back pinned actions, turn on **Settings → Show Favorites**. Hiding Favorites preserves your pins.
+
 For a different set of shortcuts on your phone, tap the star in the bottom bar, choose **Edit favorites** and turn on **Customize on this device**. The first time, the app copies your shared list. Turn the setting off to return to the shared list. The phone remembers both lists.
 
 Play offline as usual. When you reconnect, edits to different sections merge. If both devices changed the same section, tap **Conflict** at the top of the screen to compare the changes and choose a version for each conflict. Restoring a backup pauses sync until you sign in again.
@@ -55,6 +57,8 @@ bun run test          # vitest unit tests
 bun run test:e2e      # playwright use-case tests
 bun run check         # lint, format, types, and unit tests
 ```
+
+Each production build checks the compressed JavaScript needed to open Play, the offline install size and the icons in that download. The limits live in `vite.config.ts`. To check them locally, run `bun run build`.
 
 The first end-to-end run needs `bun --bun playwright install chromium`. To run the production checks from CI, install WebKit too, then run `bun run build` and `PLAYWRIGHT_PRODUCTION=1 bun run test:e2e`. Those checks exercise the built app in Chromium and mobile WebKit and verify offline access in Chromium.
 

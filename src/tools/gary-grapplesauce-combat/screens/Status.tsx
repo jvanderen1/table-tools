@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   CircleCheck,
   type LucideIcon,
-  CircleDot,
   Activity,
   ChevronRight,
   ChevronsUp,
@@ -74,7 +73,7 @@ const TONE_CHIP = {
 const CHIP =
   "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.8125rem] leading-snug";
 
-type EffectChip = { text: string; tone: "bad" | "good" };
+type EffectChip = { text: string; short?: string; tone: "bad" | "good" };
 
 function effectChips(
   e: ConditionEffects,
@@ -207,51 +206,45 @@ function StatusSection({
   );
 }
 
-/**
- * Two fixed rows of equal slots. New chips fill empty slots instead of
- * pushing content down; past the last slot, a "+N more" chip opens details.
- */
-function SlotGrid({
-  items,
-  columns,
-  empty,
-  onMore,
-}: {
-  items: ReactNode[];
-  columns: 2 | 3;
-  empty: string;
-  onMore: () => void;
-}) {
-  const slots = columns * 2;
-  const overflow = items.length > slots;
-  const shown = overflow ? items.slice(0, slots - 1) : items;
-  return (
-    <div
-      className={cx(
-        "grid h-[5.75rem] content-start gap-1",
-        columns === 3 ? "grid-cols-3" : "grid-cols-2",
-      )}
-    >
-      {items.length === 0 ? (
-        <span className="col-span-full flex h-6 items-center text-xs text-faint">
-          {empty}
-        </span>
-      ) : null}
-      {shown}
-      {overflow ? (
-        <button
-          type="button"
-          className={cx(
-            SLOT_CHIP,
-            "cursor-pointer justify-center border-gold/40 bg-gold/10 font-semibold text-gold-soft hover:bg-gold/20",
-          )}
-          onClick={onMore}
-        >
-          +{items.length - shown.length} more
-        </button>
-      ) : null}
-    </div>
-  );
+function statusEffects(sheet: Sheet, gary: GaryStats): EffectChip[] {
+  const live = effectsFor(sheet, gary);
+  const effects: EffectChip[] = [
+    ...(sheet.grappleCount > 0 ? [{ text: "Half cover +2", tone: "good" as const }] : []),
+    ...(sheet.digDeepActive &&
+    (sheet.exhaustion ?? 0) > 0 &&
+    (sheet.exhaustion ?? 0) < EXHAUSTION_DEATH
+      ? [{ text: "Exhaustion ignored", tone: "good" as const }]
+      : []),
+    ...effectChips(
+      live,
+      gary,
+      diedOf(sheet) === "saves"
+        ? "Death saves — Gary is dead"
+        : "Exhaustion 6 — Gary is dead",
+    ),
+  ];
+  if (live.dead) return effects;
+  if (sheet.conditions.deafened)
+    effects.push({ text: "Hearing checks fail", tone: "bad" });
+  if (sheet.conditions.charmed)
+    effects.push({ text: "Can’t attack the charmer", tone: "bad" });
+  if (
+    sheet.conditions.poisoned &&
+    !sheet.conditions.petrified &&
+    !live.cantAct.length &&
+    live.attack.roll === "disadvantage" &&
+    live.checks.roll === "disadvantage" &&
+    !live.d20Penalty &&
+    effects.length === 2
+  )
+    return [
+      {
+        text: "Disadvantage on attacks and checks",
+        short: "Attacks & checks at Disadv.",
+        tone: "bad",
+      },
+    ];
+  return effects;
 }
 
 function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => void }) {
@@ -292,26 +285,7 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
     );
   }
 
-  const effects = [
-    ...(sheet.grappleCount > 0 ? [{ text: "Half cover +2", tone: "good" as const }] : []),
-    ...(sheet.digDeepActive &&
-    (sheet.exhaustion ?? 0) > 0 &&
-    (sheet.exhaustion ?? 0) < EXHAUSTION_DEATH
-      ? [{ text: "Exhaustion ignored", tone: "good" as const }]
-      : []),
-    ...effectChips(
-      effectsFor(sheet, gary),
-      gary,
-      diedOf(sheet) === "saves"
-        ? "Death saves — Gary is dead"
-        : "Exhaustion 6 — Gary is dead",
-    ),
-  ].map((c) => (
-    <span key={c.text} className={cx(SLOT_CHIP, TONE_CHIP[c.tone])} title={c.text}>
-      <span className="min-w-0 truncate">{c.text}</span>
-    </span>
-  ));
-
+  const effects = statusEffects(sheet, gary);
   const digDeep: ReadyState = sheet.digDeepActive
     ? "on"
     : sheet.digDeep
@@ -336,19 +310,57 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
           </ReadyTile>
         </div>
       </StatusSection>
-      <div className="flex flex-col gap-3">
-        <StatusSection icon={CircleDot} label="Now">
-          <SlotGrid items={now} columns={2} empty="Nothing active" onMore={onDetails} />
-        </StatusSection>
-        <StatusSection icon={Activity} label="Effects">
-          <SlotGrid
-            items={effects}
-            columns={2}
-            empty="Normal numbers"
-            onMore={onDetails}
-          />
-        </StatusSection>
-      </div>
+      <section
+        aria-label="Active effects"
+        className="flex h-[5.75rem] flex-col justify-center gap-1 border-t border-line/70"
+      >
+        {now.length > 0 && (
+          <div className="flex items-center gap-1 [&>span]:min-w-0 [&>span]:flex-1">
+            {now.slice(0, 2)}
+            {now.length > 2 && (
+              <button
+                type="button"
+                className="h-11 shrink-0 px-2 text-xs font-semibold text-gold-soft"
+                onClick={onDetails}
+              >
+                +{now.length - 2} more
+              </button>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onDetails}
+          className="flex h-11 w-full items-center gap-1.5 rounded-md text-left text-[0.8125rem] text-muted hover:bg-raised hover:text-ink"
+        >
+          <Activity aria-hidden className="size-4 shrink-0" />
+          {effects.length ? (
+            <>
+              {effects.slice(0, 2).map((effect) => (
+                <span
+                  key={effect.text}
+                  className={cx(
+                    "min-w-0 truncate",
+                    effect.tone === "bad" ? "text-crimson-soft" : "text-verdant",
+                  )}
+                >
+                  {effect.text}
+                </span>
+              ))}
+              {effects.length > 2 && (
+                <span className="shrink-0 text-xs text-gold-soft">
+                  +{effects.length - 2} more
+                </span>
+              )}
+            </>
+          ) : now.length ? (
+            "View condition details"
+          ) : (
+            "No active effects"
+          )}
+          <ChevronRight className="ml-auto size-4 shrink-0" aria-hidden />
+        </button>
+      </section>
     </>
   );
 }
@@ -769,11 +781,13 @@ function MoxiePicker({
 
 export function CompactStatus({
   sheet,
+  initiativeRolling,
   onHp,
   onSummary,
   onMoxie,
 }: {
   sheet: Sheet;
+  initiativeRolling: boolean;
   onHp: () => void;
   onSummary: (page: "status" | "rest") => void;
   onMoxie: (moxie: number) => void;
@@ -802,7 +816,13 @@ export function CompactStatus({
     sheet.digDeep && "Dig Deep",
   ].filter(Boolean);
   const destination = active.length ? "status" : "rest";
-  const visible = active.slice(0, active.slice(0, 2).join(" · ").length > 26 ? 1 : 2);
+  const visible = active.slice(
+    0,
+    active.slice(0, 2).join(" · ").length > (sheet.initiative ? 20 : 26) ? 1 : 2,
+  );
+  const effect =
+    issues.length && active.length === 1 ? statusEffects(sheet, gary)[0] : undefined;
+  const consequence = effect?.short ?? effect?.text;
   const more = active.length - visible.length;
   const label = active.length
     ? visible.join(" · ")
@@ -848,25 +868,44 @@ export function CompactStatus({
         <ArmorClass sheet={sheet} />
         <MoxiePicker value={sheet.moxie} onChange={onMoxie} />
       </div>
-      <button
-        type="button"
-        className={cx(
-          "flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 border-t border-line px-2 text-[0.8125rem] font-medium hover:bg-raised lg:hidden",
-          issues.length
-            ? "text-crimson-soft"
-            : active.length
-              ? "text-gold-soft"
-              : "text-verdant",
+      <div className="flex items-center lg:hidden border-t border-line">
+        <button
+          type="button"
+          className={cx(
+            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 px-2 text-[0.8125rem] font-medium hover:bg-raised",
+            issues.length
+              ? "text-crimson-soft"
+              : active.length
+                ? "text-gold-soft"
+                : "text-verdant",
+          )}
+          {...onIntent(screens[destination].preload)}
+          aria-label={`${destination === "rest" ? "Limited uses on Rest" : "Status"}, ${label}${consequence ? ", " + consequence : ""}${more ? `, ${more} more` : ""}`}
+          onClick={() => onSummary(destination)}
+        >
+          <Icon className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 leading-4">
+            {!active.length && sheet.initiative && ready.length === 3 ? (
+              <>
+                <span className="hidden min-[360px]:inline">{label}</span>
+                <span className="min-[360px]:hidden">3 abilities ready</span>
+              </>
+            ) : (
+              <span className="block truncate">{label}</span>
+            )}
+            {consequence && (
+              <span className="block truncate text-xs text-muted">{consequence}</span>
+            )}
+          </span>
+          {more > 0 && <span className="shrink-0">+{more} more</span>}
+          <ChevronRight className="size-4 shrink-0" aria-hidden />
+        </button>
+        {sheet.initiative && (
+          <span className="initiative-summary shrink-0 border-l border-line px-2 text-[0.8125rem] font-semibold tabular-nums text-gold-soft">
+            Init {initiativeRolling ? "…" : sheet.initiative.total}
+          </span>
         )}
-        {...onIntent(screens[destination].preload)}
-        aria-label={`${destination === "rest" ? "Limited uses on Rest" : "Status"}, ${label}${more ? `, ${more} more` : ""}`}
-        onClick={() => onSummary(destination)}
-      >
-        <Icon className="size-4 shrink-0" aria-hidden />
-        <span className="truncate">{label}</span>
-        {more > 0 && <span className="shrink-0">+{more} more</span>}
-        <ChevronRight className="size-4 shrink-0" aria-hidden />
-      </button>
+      </div>
     </section>
   );
 }

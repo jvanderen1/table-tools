@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { economyKey, normalizeTurn, swingMax, swingSpends } from "./turn";
+import { nextStrike, economyKey, normalizeTurn, swingMax, swingSpends } from "./turn";
 
 describe("turn track", () => {
+  it("conceals automatic calls until the attack roll settles", () => {
+    const swings = [
+      {
+        id: "a",
+        part: "action" as const,
+        choiceId: "attack",
+        spends: true,
+        roll: { id: "a", total: 29, breakdown: "20 + 9" },
+        call: "hit" as const,
+      },
+    ];
+    expect(nextStrike(swings, "a")?.step).toBe("rolling");
+    expect(nextStrike(swings, null)?.step).toBe("damage");
+  });
+
   it("maps move parts onto action, bonus, and reaction", () => {
     expect(economyKey("Bonus Action")).toBe("bonus");
     expect(economyKey("free")).toBeNull();
@@ -30,5 +45,7 @@ describe("turn track", () => {
     };
     expect(swingSpends([first, second], "action")).toBe(true);
     expect(swingSpends([second], "action")).toBe(false);
+    // An incomplete older save should never send the player back to strike one.
+    expect(nextStrike([first, { ...second, call: "miss" }], null)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { redoNext } from "./history";
+import { redoNext, toggleFavorites } from "./history";
 
 const gary = "./#/tools/gary-grapplesauce-combat";
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
@@ -112,6 +112,7 @@ test("initiative, toolbar and form controls show the appropriate cursor", async 
     "cursor",
     "not-allowed",
   );
+  await toggleFavorites(page);
   await expect(page.getByRole("button", { name: "Favorites", exact: true })).toHaveCSS(
     "cursor",
     "pointer",
@@ -350,7 +351,7 @@ test.describe("production routes", () => {
       await page.goto("./");
       await expect(signIn).toBeVisible();
       await page.goto(gary + "/play");
-      await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
       expect([...requested]).toEqual([]);
       await expect(signIn).toBeVisible();
       await signIn.click();
@@ -431,11 +432,19 @@ test.describe("production routes", () => {
       expect(requested.has("Tool")).toBe(false);
       expect(requested.has("Play")).toBe(false);
       await card.click();
-      await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
       await expect
         .poll(() => [...requested], { timeout: 12000 })
         .toEqual(expect.arrayContaining(["Tool", "Play", "Hit", "Roll", "Conds"]));
-      for (const name of ["Rest", "Gear", "srdItems", "Bio", "DiceBox", "three"]) {
+      for (const name of [
+        "Rest",
+        "Gear",
+        "srdItems",
+        "Bio",
+        "DiceBox",
+        "three",
+        "Favorites",
+      ]) {
         expect([...requested]).not.toContain(name);
       }
       if (isMobile) await tab(page, "More").click();
@@ -522,6 +531,7 @@ test("favorites persist, a pinned skill uses the live roll, and the table has no
   isMobile,
 }) => {
   await page.goto(gary + "/play");
+  await toggleFavorites(page);
   const favorites = page.getByRole("button", { name: "Favorites", exact: true });
   await favorites.click();
   const menu = page.getByRole("dialog", { name: "Favorites" });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { toggleFavorites } from "./history";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("./#/tools/gary-grapplesauce-combat");
@@ -6,12 +7,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("walks into a turn and back to the start", async ({ page }) => {
-  await page.getByRole("button", { name: "Choose a move" }).click();
+  await page.getByRole("button", { name: "Guided plans" }).click();
   await expect(
     page.getByRole("button", { name: "Deal damage", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
 });
 
 test("keeps damage and healing apart", async ({ page }) => {
@@ -31,14 +32,14 @@ test("offers a hit die and a two-tap sheet reset", async ({ page }) => {
 });
 
 test("tapping Play keeps the plan until Play menu is chosen", async ({ page }) => {
-  await page.getByRole("button", { name: "Choose a move" }).click();
+  await page.getByRole("button", { name: "Guided plans" }).click();
   await page.getByRole("button", { name: "Deal damage", exact: true }).click();
   const menu = page.getByRole("button", { name: "Play menu" });
   await expect(menu).toBeVisible();
   await page.getByRole("tab", { name: "Play" }).click();
   await expect(menu).toBeVisible();
   await menu.click();
-  await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
 });
 
 test("takes damage, drops to 0, and healing clears the death saves", async ({ page }) => {
@@ -54,7 +55,7 @@ test("takes damage, drops to 0, and healing clears the death saves", async ({ pa
   await page.getByRole("button", { name: /^Take \d+ damage$/ }).click();
   await expect(page.getByRole("button", { name: "Roll death save" })).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Now" }).getByText("Dying"),
+    page.getByRole("region", { name: "Active effects" }).getByText("Dying"),
   ).toBeVisible();
 
   await page.getByRole("textbox", { name: "Healing amount" }).fill("10");
@@ -83,7 +84,7 @@ test("spends a hit die after Gary is hurt", async ({ page }) => {
 });
 
 test("spends Haymaker and undoes it from the plan", async ({ page }) => {
-  await page.getByRole("button", { name: "Choose a move" }).click();
+  await page.getByRole("button", { name: "Guided plans" }).click();
   await page.getByRole("button", { name: "Deal damage", exact: true }).click();
   await page.getByRole("button", { name: /^Use Haymaker/ }).click();
   const moxie = (left: number) =>
@@ -198,7 +199,7 @@ test("a narrow phone can start combat and set Moxie to zero without scrolling", 
 }) => {
   await page.setViewportSize({ width: 320, height: 667 });
   for (const name of [
-    "Choose a move",
+    "Guided plans",
     "Reaction options",
     "Failed check",
     /^Attack \+9/,
@@ -240,7 +241,7 @@ test("a phone keeps each strike in reach, including table dice and a grapple", a
   await page.setViewportSize({ width: 320, height: 667 });
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true });
-  await button("Choose a move").click();
+  await button("Guided plans").click();
   await button("Deal damage").click();
   const inReach = async (name: string | RegExp) => {
     const control = button(name);
@@ -285,6 +286,13 @@ test("a phone tracks two holds and releases one at a time without moving the con
     await button("Use my dice").click();
     await button("Hit").click();
     await button(/^On-hit options/).click();
+    // Wait for the drawer's slide before comparing the two button positions.
+    await page
+      .getByRole("dialog", { name: "On-hit options" })
+      .locator(".drawer-sheet")
+      .evaluate(async (sheet) => {
+        await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
+      });
     await button(label).click({ trial: true });
     const before = await button(label).boundingBox();
     await button(label).click();
@@ -446,6 +454,8 @@ test("a phone can roll the last skill and read the result without scrolling back
     "true",
   );
   await expect(skills.getByRole("button")).toHaveCount(5);
+  await expect(filters.getByRole("button", { name: /Pinned/ })).toHaveCount(0);
+  await toggleFavorites(page);
   await filters.getByRole("button", { name: "Pinned 1" }).click();
   await expect(skills.getByRole("button")).toHaveCount(1);
   await expect(skills.getByRole("button")).toContainText("Athletics");

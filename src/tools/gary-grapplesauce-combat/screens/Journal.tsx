@@ -300,7 +300,7 @@ export function Sessions({
             onClick={() => {
               const row = saveRecap(active);
               setLast(row.id);
-              setSheet({ ...sheet, session: undefined });
+              setSheet({ ...sheet, session: undefined, initiative: undefined });
             }}
           >
             End session & save

@@ -126,6 +126,7 @@ export function TableDisplay() {
             )}
           >
             Read only · {status}
+            {sheet.initiative && ` · Initiative ${sheet.initiative.total}`}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 md:shrink-0">

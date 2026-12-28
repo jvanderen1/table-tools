@@ -34,6 +34,7 @@ export function Strike({
   useHaymaker,
   finish,
   finishLabel,
+  resumeAfter,
 }: {
   choice: PlanChoice;
   sheet: Sheet;
@@ -43,10 +44,11 @@ export function Strike({
   useHaymaker: () => void;
   finish: () => void;
   finishLabel: string;
+  resumeAfter?: string;
 }) {
   const gary = useGary();
   const { record, edgeFor, setEdge, pendingId, log } = useRollLog();
-  const [advancedFrom, advance] = useState<string | null>(null);
+  const [advancedFrom, advance] = useState<string | null>(resumeAfter ?? null);
   const [options, showOptions] = useState(false);
   const [knocks, setKnocks] = useState<{
     id: string;

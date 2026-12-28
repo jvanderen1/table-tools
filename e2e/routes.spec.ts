@@ -284,10 +284,17 @@ test("a session survives reload and a long rest can be reversed by section", asy
   await panel.getByRole("button", { name: "Start session" }).click();
   await expect(panel.getByText("Into the tomb · Live")).toBeVisible();
   await close.click();
-  await page.getByLabel("Damage amount").fill("12");
+  // The native modal keeps the form inert until its exit transition finishes.
+  await expect(panel).toHaveCount(0);
+  const amount = page.getByRole("textbox", { name: "Damage amount" });
+  const hp = page.getByRole("meter", { name: "Hit points" });
+  await amount.fill("12");
+  await expect(amount).toHaveValue("12");
   await page.getByRole("button", { name: "Take 12 damage" }).click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "91");
   await page.goto(gary + "/rest");
   await page.getByRole("button", { name: "Long rest" }).click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "103");
   await page.reload();
   await open.click();
   await tab(page, "Sessions").click();
@@ -304,6 +311,7 @@ test("a session survives reload and a long rest can be reversed by section", asy
   await expect(panel.getByRole("status")).toHaveText("Selected sections restored.");
   await expect(panel.getByRole("button", { name: /Before restoring/ })).toBeVisible();
   await close.click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "91");
   await page.goto(gary + "/display");
   await expect(
     page.getByRole("region", { name: "Vitals" }).getByText("91", { exact: true }),

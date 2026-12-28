@@ -4,6 +4,7 @@ import {
   resetStoreForTests,
   saveFailed,
   storeGet,
+  storeRemove,
   storeSet,
   whenStored,
   type StoreDriver,
@@ -78,6 +79,45 @@ describe("saved sheet store", () => {
     resetStoreForTests(driver);
     await loadStore();
     expect(storeGet("table-tools:sheet")).toBe("2");
+  });
+
+  it.each([
+    ["80", "65"],
+    ["80", null],
+    [null, "65"],
+  ])("keeps the latest save after a failed %s followed by %s", async (first, latest) => {
+    const key = "table-tools:sheet";
+    const { driver, bag } = memoryDriver();
+    bag.set(key, "103");
+    resetStoreForTests(driver);
+    await loadStore();
+    const failedWrite = vi
+      .spyOn(driver, first === null ? "remove" : "put")
+      .mockRejectedValueOnce(new Error("temporary failure"));
+    if (first === null) storeRemove(key);
+    else storeSet(key, first);
+    if (latest === null) storeRemove(key);
+    else storeSet(key, latest);
+    await whenStored();
+    expect(saveFailed()).toBe(true);
+    expect(storeGet(key)).toBe(latest);
+
+    resetStoreForTests(driver);
+    await loadStore();
+    expect(storeGet(key)).toBe(latest);
+    expect(failedWrite).toHaveBeenCalledTimes(first && latest ? 2 : 1);
+  });
+
+  it("retries a transient failure even when another key is pending", async () => {
+    const { driver, bag } = memoryDriver();
+    resetStoreForTests(driver);
+    await loadStore();
+    vi.spyOn(driver, "put").mockRejectedValueOnce(new Error("temporary failure"));
+    storeSet("table-tools:sheet", "65");
+    storeSet("table-tools:gear", "shield");
+    await whenStored();
+    expect(bag.get("table-tools:sheet")).toBe("65");
+    expect(bag.get("table-tools:gear")).toBe("shield");
   });
 
   it("keeps the failure flag up when a write does not land", async () => {

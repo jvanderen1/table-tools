@@ -11,7 +11,6 @@ import {
   type LucideIcon,
   CircleDot,
   Activity,
-  ChevronDown,
   ChevronRight,
   ChevronsUp,
   ChevronsDown,
@@ -257,7 +256,6 @@ function SlotGrid({
 
 function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => void }) {
   const gary = useGary();
-  const [expanded, setExpanded] = useState(false);
   const now: ReactNode[] = [];
   if (isBloodied(sheet.hp, gary)) {
     now.push(
@@ -338,24 +336,7 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
           </ReadyTile>
         </div>
       </StatusSection>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((open) => !open)}
-        className="flex min-h-11 cursor-pointer items-center justify-between border-t border-line/70 text-sm font-medium lg:hidden"
-      >
-        Active conditions &amp; effects
-        <ChevronDown
-          className={cx("size-4 text-muted", expanded && "rotate-180")}
-          aria-hidden
-        />
-      </button>
-      <div
-        className={cx(
-          "flex-col gap-3 pb-3 lg:flex lg:pb-0",
-          expanded ? "flex" : "hidden",
-        )}
-      >
+      <div className="flex flex-col gap-3">
         <StatusSection icon={CircleDot} label="Now">
           <SlotGrid items={now} columns={2} empty="Nothing active" onMore={onDetails} />
         </StatusSection>
@@ -789,12 +770,12 @@ function MoxiePicker({
 export function CompactStatus({
   sheet,
   onHp,
-  onStatus,
+  onSummary,
   onMoxie,
 }: {
   sheet: Sheet;
   onHp: () => void;
-  onStatus: () => void;
+  onSummary: (page: "status" | "rest") => void;
   onMoxie: (moxie: number) => void;
 }) {
   const gary = useGary();
@@ -820,6 +801,7 @@ export function CompactStatus({
     sheet.swagger && "Swagger",
     sheet.digDeep && "Dig Deep",
   ].filter(Boolean);
+  const destination = active.length ? "status" : "rest";
   const visible = active.slice(0, active.slice(0, 2).join(" · ").length > 26 ? 1 : 2);
   const more = active.length - visible.length;
   const label = active.length
@@ -876,9 +858,9 @@ export function CompactStatus({
               ? "text-gold-soft"
               : "text-verdant",
         )}
-        {...onIntent(screens.status.preload)}
-        aria-label={`Status, ${label}${more ? `, ${more} more` : ""}`}
-        onClick={onStatus}
+        {...onIntent(screens[destination].preload)}
+        aria-label={`${destination === "rest" ? "Limited uses on Rest" : "Status"}, ${label}${more ? `, ${more} more` : ""}`}
+        onClick={() => onSummary(destination)}
       >
         <Icon className="size-4 shrink-0" aria-hidden />
         <span className="truncate">{label}</span>
@@ -904,10 +886,15 @@ export function StatusBar({
   const canHold = canHoldGrapple(sheet);
   return (
     <Card>
-      <div className="flex flex-col divide-y divide-line/70 px-3">
-        <div className="flex min-h-11 items-center gap-2 text-sm">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] px-3 lg:flex lg:flex-col lg:divide-y lg:divide-line/70">
+        <button
+          type="button"
+          className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm hover:text-gold-soft max-lg:mr-3 max-lg:border-r max-lg:border-line max-lg:pr-2 lg:gap-2"
+          {...onIntent(screens.status.preload)}
+          onClick={onEffectsDetails}
+        >
           <Footprints className="size-4 text-muted" aria-hidden />
-          <span className="text-muted">Speed</span>
+          <span className="text-muted max-[359px]:sr-only">Speed</span>
           <span
             className={cx(
               "font-semibold tabular-nums",
@@ -916,19 +903,15 @@ export function StatusBar({
           >
             {speed} ft
           </span>
-          <button
-            className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-ink hover:text-gold-soft"
-            type="button"
-            {...onIntent(screens.status.preload)}
-            onClick={onEffectsDetails}
-          >
-            Full breakdown <ChevronRight className="size-4" aria-hidden />
-          </button>
-        </div>
+          <span className="ml-auto inline-flex items-center gap-1 font-medium">
+            <span className="max-lg:sr-only">Full breakdown</span>
+            <ChevronRight className="size-4" aria-hidden />
+          </span>
+        </button>
         <div
           role="group"
           aria-label="Grapples"
-          className="flex h-16 items-center gap-1 text-sm"
+          className="col-span-2 row-start-1 flex h-14 items-center gap-1 text-sm max-lg:border-b max-lg:border-line/70 lg:h-16"
         >
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Grapples</span>
@@ -967,7 +950,7 @@ export function StatusBar({
         </div>
         <BuffControl sheet={sheet} setSheet={setSheet} />
       </div>
-      <div className="flex flex-col gap-1 border-t border-line/80 px-3 pt-2 lg:gap-2 lg:pb-3">
+      <div className="hidden flex-col gap-2 border-t border-line/80 px-3 pt-2 pb-3 lg:flex">
         <StatusPanels sheet={sheet} onDetails={onEffectsDetails} />
       </div>
     </Card>

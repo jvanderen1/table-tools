@@ -3,6 +3,97 @@ import { expect, test, type Page } from "@playwright/test";
 const gary = "./#/tools/gary-grapplesauce-combat";
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
+test("tab lists have one stop and arrows explore without changing the page", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(gary + "/play");
+  const main = page.getByRole("tablist", { name: "Main mode" });
+  const play = tab(page, "Play");
+  const last = tab(page, isMobile ? "More" : "Bio");
+  await play.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(last).toBeFocused();
+  await expect(main.locator('[tabindex="0"]')).toHaveCount(1);
+  await expect(play).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(play).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(last).toBeFocused();
+  if (isMobile) {
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(last).toBeFocused();
+  }
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "HP")).toBeFocused();
+  await expect(page).toHaveURL(/\/play$/);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/hp$/);
+  await expect(tab(page, "HP")).toBeFocused();
+  await tab(page, "Damage").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "Heal")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page).toHaveURL(/\/hp\/heal$/);
+  await expect(tab(page, "Heal")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "HP")).toHaveAttribute("tabindex", "0");
+});
+
+test("damage and healing steps preview the result before a rest", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.goto(gary + "/hp");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const result = page.getByRole("status", { name: "Resulting hit points" });
+  const hp = page.getByRole("meter", { name: "Hit points" });
+  await expect(button("Decrease amount by 1")).toBeDisabled();
+  await button("Increase amount by 10").click();
+  await button("Increase amount by 5").click();
+  await button("Decrease amount by 1").click();
+  const amount = page.getByLabel("Damage amount");
+  await expect(amount).toHaveValue("14");
+  await amount.press("ArrowUp");
+  await expect(result).toContainText("HP 103 → 88");
+  await expect(hp).toHaveAttribute("aria-valuenow", "103");
+  await amount.press("Enter");
+  await expect(hp).toHaveAttribute("aria-valuenow", "88");
+  await tab(page, "Heal").click();
+  await button("Increase amount by 5").click();
+  await expect(result).toContainText("HP 88 → 93");
+  await button("Heal").click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "93");
+
+  await tab(page, "Status").click();
+  await button("Blinded").click();
+  await button("Exhaustion 2").click();
+  await tab(page, "More").click();
+  await button("Rest").click();
+  const preview = page.getByRole("table", { name: "Rest preview" });
+  const values = (label: string) =>
+    preview
+      .getByRole("row")
+      .filter({ has: page.getByRole("rowheader", { name: label, exact: true }) })
+      .getByRole("cell");
+  await expect(values("HP")).toHaveText(["93", "93 → 103"]);
+  await expect(values("Conditions")).toHaveText(["1", "1 → 0"]);
+  await expect(values("Exhaustion")).toHaveText(["2", "2 → 1"]);
+  await page.getByRole("checkbox", { name: /Swagger Streak/ }).uncheck();
+  await expect(values("Uses ready")).toHaveText(["4 → 5", "4 → 5"]);
+  await button("Short rest").click();
+  await expect(values("Uses ready")).toHaveText(["5", "5"]);
+  await expect(values("HP")).toHaveText(["93", "93 → 103"]);
+  await button("Long rest").click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "103");
+  await expect(values("Conditions")).toHaveText(["0", "0"]);
+  await expect(values("Exhaustion")).toHaveText(["1", "1 → 0"]);
+  await button("Undo").click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "93");
+  await expect(values("Conditions")).toHaveText(["1", "1 → 0"]);
+});
+
 test("initiative, toolbar and form controls show the appropriate cursor", async ({
   page,
 }) => {

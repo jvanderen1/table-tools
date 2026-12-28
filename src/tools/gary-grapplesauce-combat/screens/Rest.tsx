@@ -19,17 +19,17 @@ import { rollDie } from "../rules/d20";
 import { withModifier, signed } from "../rules/format";
 import { useRollLog, dieFaces } from "../rules/rollLog";
 import {
-  DEFAULT_SHEET,
+  activeConditions,
   HIT_DICE_MAX,
-  MOXIE_MAX,
+  hasTurnActivity,
   canDigDeepAgain,
   clamp,
   diedOf,
   digDeepAgainNote,
-  normalizeSheet,
   wake,
   type Sheet,
 } from "../rules/sheet";
+import { afterRest } from "../rules/rest";
 import { useGary } from "../rules/stats";
 import { RollHold } from "./Dice";
 
@@ -79,6 +79,53 @@ function ResourceRow({
   );
 }
 
+const restStats: [string, (s: Sheet) => number][] = [
+  ["HP", (s) => s.hp],
+  ["Moxie", (s) => s.moxie],
+  ["Hit dice", (s) => s.hitDice],
+  [
+    "Uses ready",
+    (s) =>
+      [s.bloodiedUnbowed, s.swagger, s.guardedMind, s.digDeep, s.downButNotOut].filter(
+        Boolean,
+      ).length,
+  ],
+  ["Conditions", (s) => activeConditions(s).length],
+  ["Exhaustion", (s) => s.exhaustion],
+];
+
+function RestValue({ before, after }: { before: number; after?: number }) {
+  return (
+    <td className="h-6 text-center">
+      {after == null ? (
+        "—"
+      ) : before === after ? (
+        after
+      ) : (
+        <>
+          {before} → <strong className="text-verdant">{after}</strong>
+        </>
+      )}
+    </td>
+  );
+}
+
+function restNote(sheet: Sheet) {
+  if (diedOf(sheet)) return "Gary can’t rest while dead.";
+  const cleared = [
+    sheet.tempHp && `${sheet.tempHp} temp HP`,
+    sheet.grappleCount && "grapples",
+    sheet.buffs.length && "buffs",
+    sheet.digDeepActive && "active Dig Deep",
+    hasTurnActivity(sheet) && "turn",
+  ].filter(Boolean);
+  if (sheet.hp <= 0)
+    return "Only a long rest is available at 0 HP. It clears death saves and temporary effects.";
+  return cleared.length
+    ? `Both rests clear ${cleared.join(", ")}.`
+    : "Spend hit dice before taking a short rest to regain HP.";
+}
+
 export function RestPanel({
   onLongRest,
   sheet,
@@ -105,6 +152,14 @@ export function RestPanel({
   }, [armReset]);
   const down = sheet.hp <= 0 || diedOf(sheet) != null;
   const con = gary.conMod;
+  const short = afterRest(sheet, "short", gary.hpMax);
+  const long = afterRest(sheet, "long", gary.hpMax);
+
+  function rest(kind: "short" | "long") {
+    if (kind === "long") onLongRest?.();
+    setHitDie(null);
+    setSheet((current) => afterRest(current, kind, gary.hpMax) ?? current);
+  }
 
   function patch(partial: Partial<Sheet>) {
     setSheet((s) => ({ ...s, ...partial }));
@@ -133,9 +188,95 @@ export function RestPanel({
 
   return (
     <Stack gap={14}>
-      <Text tone="secondary">
-        Toggle what’s still available, or take a rest to reset.
-      </Text>
+      <div>
+        <table
+          aria-label="Rest preview"
+          className="w-full table-fixed text-sm tabular-nums text-muted"
+        >
+          <thead>
+            <tr>
+              <th scope="col" className="text-left text-xs font-medium">
+                After rest
+              </th>
+              <th scope="col" className="pl-1">
+                <Button
+                  size="sm"
+                  className="w-full px-0! max-[400px]:[&_svg]:hidden"
+                  icon={Coffee}
+                  disabled={!short}
+                  onClick={() => rest("short")}
+                >
+                  Short rest
+                </Button>
+              </th>
+              <th scope="col" className="pl-1">
+                <Button
+                  size="sm"
+                  className="w-full px-0! max-[400px]:[&_svg]:hidden"
+                  icon={Moon}
+                  disabled={!long}
+                  onClick={() => rest("long")}
+                >
+                  Long rest
+                </Button>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line/60">
+            {restStats.map(([label, read]) => (
+              <tr key={label}>
+                <th scope="row" className="text-left font-medium text-ink">
+                  {label}
+                </th>
+                <RestValue before={read(sheet)} after={short ? read(short) : undefined} />
+                <RestValue before={read(sheet)} after={long ? read(long) : undefined} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p
+          className="mt-2 h-12 overflow-y-auto text-[0.8125rem] leading-4 text-muted"
+          aria-live="polite"
+        >
+          {restNote(sheet)}
+        </p>
+      </div>
+      <div className="flex flex-col gap-2 border-y border-line py-3">
+        <div className="flex h-7 items-center justify-between gap-2">
+          <span className="text-sm text-muted">Hit dice</span>
+          <span className="text-lg leading-none font-semibold tabular-nums text-ink">
+            {sheet.hitDice}/{HIT_DICE_MAX}
+          </span>
+        </div>
+        <Button
+          variant="secondary"
+          icon={HeartPulse}
+          disabled={sheet.hitDice <= 0 || down || sheet.hp >= gary.hpMax}
+          onClick={spendHitDie}
+        >
+          Spend 1d10{signed(con)}
+        </Button>
+        <p
+          className={cx(
+            "h-16 overflow-y-auto text-sm leading-5",
+            hitDie ? "text-verdant" : "text-faint",
+          )}
+          aria-live="polite"
+        >
+          {hitDie ? (
+            <RollHold rollId={hitDie.id} hold={hitDie.hold}>
+              {hitDie.line}
+            </RollHold>
+          ) : down ? (
+            "He needs at least 1 HP to spend a hit die."
+          ) : sheet.hp >= gary.hpMax ? (
+            "Already at full HP. A long rest refills any dice he has spent."
+          ) : (
+            "Spend dice before tapping Short rest. Each restores 1d10 plus Constitution, minimum 0."
+          )}
+        </p>
+      </div>
+      <h3 className="font-semibold">Available uses</h3>
       <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
         <ResourceRow
           icon={Droplet}
@@ -216,82 +357,6 @@ export function RestPanel({
               : `Dig Deep ${digDeepAgainNote(sheet.exhaustion)}`}
         </Text>
       </Stack>
-      <div className="flex flex-col gap-2 border-y border-line py-3">
-        <div className="flex h-7 items-center justify-between gap-2">
-          <span className="text-sm text-muted">Hit dice</span>
-          <span className="text-lg leading-none font-semibold tabular-nums text-ink">
-            {sheet.hitDice}/{HIT_DICE_MAX}
-          </span>
-        </div>
-        <Button
-          variant="secondary"
-          icon={HeartPulse}
-          disabled={sheet.hitDice <= 0 || down || sheet.hp >= gary.hpMax}
-          onClick={spendHitDie}
-        >
-          Spend 1d10{signed(con)}
-        </Button>
-        <p
-          className={cx(
-            "h-16 overflow-y-auto text-sm leading-5",
-            hitDie ? "text-verdant" : "text-faint",
-          )}
-          aria-live="polite"
-        >
-          {hitDie ? (
-            <RollHold rollId={hitDie.id} hold={hitDie.hold}>
-              {hitDie.line}
-            </RollHold>
-          ) : down ? (
-            "He can’t rest or spend a die at 0 HP."
-          ) : sheet.hp >= gary.hpMax ? (
-            "Already at full HP. A long rest refills any dice he has spent."
-          ) : (
-            "A short rest can spend dice. Each one is 1d10 plus Constitution, minimum 0. A long rest refills them."
-          )}
-        </p>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="secondary"
-          icon={Coffee}
-          disabled={down}
-          onClick={() =>
-            setSheet((s) => ({
-              ...normalizeSheet(s),
-              moxie: MOXIE_MAX,
-              grappleCount: 0,
-              turn: DEFAULT_SHEET.turn,
-              swings: [],
-              crit: false,
-              bloodiedUnbowed: true,
-              swagger: true,
-              guardedMind: true,
-              digDeepActive: false,
-              tempHp: 0,
-              buffs: [],
-            }))
-          }
-        >
-          Short rest
-        </Button>
-        <Button
-          variant="secondary"
-          icon={Moon}
-          disabled={diedOf(sheet) != null}
-          onClick={() => {
-            onLongRest?.();
-            setSheet((s) => ({
-              ...DEFAULT_SHEET,
-              session: s.session,
-              hp: gary.hpMax,
-              exhaustion: Math.max(0, (normalizeSheet(s).exhaustion || 0) - 1),
-            }));
-          }}
-        >
-          Long rest
-        </Button>
-      </div>
       <Button
         variant={armReset ? "danger" : "ghost"}
         icon={RotateCcw}
@@ -315,7 +380,7 @@ export function RestPanel({
             ? "Gary is dead from three failed death saves. Brought back is on the HP tab. Reset sheet restores the fresh sheet."
             : sheet.exhaustion >= EXHAUSTION_DEATH
               ? "Gary is dead at Exhaustion 6 — no long rest. Reset sheet restores the fresh sheet, including Exhaustion 0."
-              : "Spend hit dice during a short rest, then tap Short rest. Short restores Moxie, Bloodied, Swagger, and Guarded Mind. Long restores HP, hit dice, and uses, clears conditions, and reduces Exhaustion by 1. Reset sheet puts everything back to the start."}
+              : "Reset sheet restores Gary’s starting stats. Gear and biography stay."}
       </Text>
     </Stack>
   );

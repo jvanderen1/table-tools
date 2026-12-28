@@ -60,10 +60,30 @@ export function ConditionsPanel({
 
   return (
     <Stack gap={12}>
-      <div className="flex flex-col gap-1.5">
-        <FieldLabel icon={BatteryLow}>
-          <Tip id="exhaustion">Exhaustion</Tip>
-        </FieldLabel>
+      <div className="flex flex-col">
+        <div className="flex h-11 items-center justify-between gap-2">
+          <FieldLabel icon={BatteryLow}>
+            <Tip id="exhaustion">Exhaustion</Tip>
+          </FieldLabel>
+          <div
+            aria-live="polite"
+            className={cx(
+              "max-h-11 overflow-y-auto text-right text-xs leading-[0.875rem] sm:text-[0.8125rem] sm:leading-5",
+              exhaustion >= EXHAUSTION_DEATH - 1 ? "text-crimson-soft" : "text-muted",
+            )}
+          >
+            {exhaustion === 0
+              ? "No penalties"
+              : exhaustion >= EXHAUSTION_DEATH
+                ? "Level 6 is fatal."
+                : sheet.digDeepActive
+                  ? "Ignored by Dig Deep"
+                  : `−${2 * exhaustion} on d20 tests · −${5 * exhaustion} ft speed`}
+            {exhaustion === EXHAUSTION_DEATH - 1 && (
+              <span className="block">Dig Deep again is fatal.</span>
+            )}
+          </div>
+        </div>
         <div
           role="group"
           aria-label="Exhaustion level"
@@ -106,24 +126,6 @@ export function ConditionsPanel({
               </button>
             );
           })}
-        </div>
-        <div
-          aria-live="polite"
-          className={cx(
-            "h-10 overflow-y-auto text-[0.8125rem] leading-5",
-            exhaustion >= EXHAUSTION_DEATH - 1 ? "text-crimson-soft" : "text-muted",
-          )}
-        >
-          {exhaustion === 0
-            ? "No exhaustion penalties."
-            : exhaustion >= EXHAUSTION_DEATH
-              ? "Gary dies at exhaustion level 6."
-              : sheet.digDeepActive
-                ? "Dig Deep suppresses the penalties."
-                : `−${2 * exhaustion} on d20 tests · −${5 * exhaustion} ft speed`}
-          {exhaustion === EXHAUSTION_DEATH - 1 && (
-            <span className="block">Using Dig Deep again would kill Gary.</span>
-          )}
         </div>
       </div>
 

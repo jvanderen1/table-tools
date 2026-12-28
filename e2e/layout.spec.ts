@@ -168,6 +168,42 @@ for (const [desktop, phone] of [
   });
 }
 
+test("a short phone keeps the main HP, Status and Rest controls above the toolbar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.goto(gary + "hp");
+  const toolbar = page.getByRole("group", { name: "History and dice" });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const fits = async (control: ReturnType<typeof button>) => {
+    await expect(control).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const box = (await control.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual((await toolbar.boundingBox())!.y);
+  };
+  const preview = page.getByRole("status", { name: "Resulting hit points" });
+  const input = page.getByLabel("Damage amount");
+  await input.fill("12");
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  expect((await preview.boundingBox())!.y).toBeLessThan((await input.boundingBox())!.y);
+  const steps = page.getByRole("group", { name: "Adjust amount" }).getByRole("button");
+  await expect(steps).toHaveCount(5);
+  for (const step of await steps.all()) await fits(step);
+  await fits(button("Take 12 damage"));
+  await page.goto(gary + "status");
+  await expect(page.getByRole("region", { name: "Limited uses" })).toBeHidden();
+  await fits(button("Add a grapple"));
+  await fits(button("Blinded"));
+  await page.getByRole("button", { name: /^Limited uses on Rest/ }).click();
+  await expect(page).toHaveURL(/\/rest$/);
+  await fits(button("Short rest"));
+  await fits(button("Long rest"));
+});
+
 test("all trained checks fit above the toolbar on a short phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 667 });
   await page.goto(gary + "roll/skills");

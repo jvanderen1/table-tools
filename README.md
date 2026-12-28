@@ -58,7 +58,7 @@ The first end-to-end run needs `bun --bun playwright install chromium`. To run t
 
 The layout tests check tap targets, alignment and horizontal overflow from 320 to 1280 pixels wide. On Linux, a production build with `VITE_FIREBASE_CONFIG` also compares the sheet with the screenshots in `e2e/visuals`. If a comparison fails, download the `layout-review` artifact from the Check run. Compare the expected image, the new screenshot and the highlighted differences. For an intentional change, replace only the affected reference images with the reviewed screenshots and rerun the checks.
 
-This repo is **colocated Jujutsu + Git**. Prefer `jj` for day-to-day changes (`jj describe`, `jj new`). Push with `bun run push -- --bookmark main`. See [AGENTS.md](./AGENTS.md).
+This repo uses colocated Jujutsu and Git. Use `jj describe` and `jj new` for day-to-day changes. [Publish](#publish) explains how to send a change for review.
 
 ```bash
 # first clone only — if you already have the git repo:
@@ -81,13 +81,14 @@ Then edit `src/tools/<id>/Tool.tsx` and `meta.ts`. Full notes in [AGENTS.md](./A
 
 ## Publish
 
-Pages is already on for this repo. A push to `main` runs [Check](https://github.com/jvanderen1/table-tools/actions/workflows/ci.yml), then [Deploy GitHub Pages](https://github.com/jvanderen1/table-tools/actions/workflows/pages.yml), which publishes [the site](https://jvanderen1.github.io/table-tools/).
+`main` is protected. Push a feature bookmark and open a pull request against `main`. For example, to publish a change on `my-feature` for the first time, run
 
 ```bash
-bun run push -- --bookmark main
+jj bookmark create my-feature -r @
+bun run push -- --bookmark my-feature
 ```
 
-That formats, runs the same lint, format, typecheck, and unit tests as Check, then pushes. A raw `jj git push` or `git push` is blocked locally when that check fails.
+The push script formats the code and runs lint, formatting checks, TypeScript and unit tests. Keep the branch up to date with `main` and wait for [Check](https://github.com/jvanderen1/table-tools/actions/workflows/ci.yml), including the browser tests, to pass before merging. The merge triggers [Deploy GitHub Pages](https://github.com/jvanderen1/table-tools/actions/workflows/pages.yml) to publish [the site](https://jvanderen1.github.io/table-tools/).
 
 The Pages build sets `BASE_PATH` from the repository name (`/table-tools/`). A fork with another name picks that up from the workflow. For a custom domain at the site root, build with `BASE_PATH=/`.
 
@@ -103,7 +104,7 @@ The same pushes to `main` can deploy a second copy as a Worker with static asset
 
 1. **Workers & Pages → Create → Import a repository**, pick this repo.
 2. Project name `table-tools` (must match `name` in `wrangler.jsonc`).
-3. Build command `BASE_PATH=/ bun run build` (the site lives at the domain root there), deploy command `bun --bun wrangler deploy`, preview command left as the default. The lockfile is `bun.lock`, so the build image should use Bun 1.4.5.
+3. Leave the build command empty. Set the deploy command to `npx wrangler deploy` and the preview command to `npx wrangler preview`. Wrangler builds the site at the domain root with `BASE_PATH=/ bun run build`. Adding a build command in the dashboard would build the site twice.
 4. Set `VITE_FIREBASE_CONFIG` on the production build trigger in Cloudflare using the same public configuration as GitHub Pages. Vite reads this value at build time. Rebuild the Worker after changing it.
 5. Add the mirror’s hostname to the authorized domains in Firebase Authentication. Check that **Sign in** opens **Device sync** and that **Sign in with Google** is available on both sites.
 

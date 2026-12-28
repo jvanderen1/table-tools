@@ -728,3 +728,32 @@ test("a device can keep a different first pin, then return to the shared order",
   await close();
   await expect(first).toHaveAccessibleName("Favorite · Haymaker");
 });
+
+test("a phone shows a move’s live damage in Favorites and makes room for a long pin", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSheet(page);
+  const pins = page.getByRole("group", { name: "Pinned favorites" }).getByRole("button");
+  await expect(pins).toHaveCount(2);
+  await page.getByRole("tab", { name: "Status", exact: true }).click();
+  await page.getByRole("button", { name: "Add a grapple", exact: true }).click();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Favorites" });
+  const lock = panel.getByRole("button", { name: /^Compression Lock/ });
+  await expect(lock).toContainText("1d10+5");
+  await panel.getByRole("button", { name: "Move Compression Lock to first" }).click();
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(pins).toHaveCount(1);
+  await expect(pins).toHaveAccessibleName("Favorite · Compression Lock");
+  await expect(pins).toContainText("1d10+5");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(pins).toBeDisabled();
+  await expect(pins).toContainText("Needs a grapple");
+  const fits = await pins
+    .locator(".truncate")
+    .evaluateAll((labels) =>
+      labels.every((label) => label.scrollWidth <= label.clientWidth + 1),
+    );
+  expect(fits).toBe(true);
+});

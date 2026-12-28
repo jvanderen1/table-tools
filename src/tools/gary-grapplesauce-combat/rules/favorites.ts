@@ -84,7 +84,7 @@ export function favoriteChoices(
       return {
         key: "move:" + a.id,
         name: a.name,
-        detail: cost,
+        detail: hint === cost ? cost : hint + " · " + cost,
         hint,
         blocked: dead ?? reason,
         id: a.id,

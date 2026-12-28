@@ -36,9 +36,7 @@ export const defaults: Save = {
   pins: JSON.stringify(defaultPins),
 };
 
-function validSection(key: Section, text: string) {
-  if (typeof text !== "string") return false;
-  const value = JSON.parse(text);
+function validSection(key: Section, value: ReturnType<typeof JSON.parse>) {
   if (!value || typeof value !== "object") return false;
   switch (key) {
     case "pins":
@@ -101,7 +99,11 @@ export function readRevision(raw: unknown): Revision {
     data.pins = JSON.stringify(favorites);
     data.sheet = JSON.stringify(combat);
   }
-  if (!sections.every((key) => validSection(key, data[key])))
+  if (
+    !sections.every(
+      (key) => typeof data[key] === "string" && validSection(key, JSON.parse(data[key])),
+    )
+  )
     throw new Error("Invalid cloud save");
   return { revision: value.revision, data };
 }
@@ -111,8 +113,14 @@ export function readLocal() {
   for (const key of sections) {
     const raw = storeGet(prefix + key);
     if (raw === null) continue;
-    if (!validSection(key, raw)) throw new Error("Invalid device save");
-    data[key] = raw;
+    const parsed = JSON.parse(raw);
+    if (!validSection(key, parsed)) throw new Error("Invalid device save");
+    // An older PWA could copy the whole Firestore sheet into local combat history.
+    // Its embedded list must never override the pins key on upgrade or Undo.
+    if (key === "sheet" && Object.hasOwn(parsed, "favorites")) {
+      delete parsed.favorites;
+      data.sheet = JSON.stringify(parsed);
+    } else data[key] = raw;
   }
   return data;
 }

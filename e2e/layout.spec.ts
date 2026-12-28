@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { redoNext } from "./history";
 
 const gary = "./#/tools/gary-grapplesauce-combat/";
 const dice = (page: Page) => page.getByRole("button", { name: /^Dice\b/ });
@@ -472,7 +473,7 @@ test("Gary waits for each strike call and stays quiet on damage and history", as
   await button("Undo").click();
   await button("Undo").click();
   await expect(button("Miss")).toBeVisible();
-  await button(/^Redo/).click();
+  await redoNext(page);
   await expect(button(/^Damage at table/)).toBeVisible();
   expect(await reaction()).toBe("idle");
 });
@@ -510,14 +511,7 @@ test("a hit plays once and leaves Gary in the right stance", async ({ page }) =>
   await expect(hp).toHaveAttribute("aria-valuenow", "103");
   await expect(figure).toHaveAttribute("data-stance", "ready");
   expect(await figure.getAttribute("data-reaction")).toEqual("idle");
-  const compact = (page.viewportSize()?.width ?? 0) < 480;
-  if (compact) await page.getByRole("button", { name: "History", exact: true }).click();
-  await page.getByRole("button", { name: /^Redo/ }).click();
-  if (compact)
-    await page
-      .getByRole("dialog", { name: "History", exact: true })
-      .getByRole("button", { name: "Close", exact: true })
-      .click();
+  await redoNext(page);
   await expect(hp).toHaveAttribute("aria-valuenow", "43");
   await expect(figure).toHaveAttribute("data-stance", "bloodied");
   expect(await figure.getAttribute("data-reaction")).toEqual("idle");

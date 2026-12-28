@@ -6,7 +6,7 @@ import {
   subscribeSaves,
   whenStored,
 } from "../kv";
-import { applyLocal, prefix, readLocal, readRevision, sections } from "./data";
+import { applyLocal, defaults, prefix, readLocal, readRevision, sections } from "./data";
 import type { Device } from "./session";
 import { BASE_KEY } from "./sections";
 import { checkpoint } from "./journal";
@@ -31,7 +31,11 @@ export function localDevice(uid: string): Device {
       if (!raw) return null;
       const saved = JSON.parse(raw);
       if (saved.uid !== uid) throw new Error("Account mismatch");
-      return readRevision(saved);
+      const base = readRevision(saved);
+      // An older client could cache a cloud list it never applied to its local pins.
+      // Compare those pins as a first sync so an upgrade cannot erase either edit.
+      if (!Object.hasOwn(saved.data, "pins")) base.data.pins = defaults.pins;
+      return base;
     },
     remember(revision) {
       storeSet(BASE_KEY, JSON.stringify({ uid, schema: 1, ...revision }));

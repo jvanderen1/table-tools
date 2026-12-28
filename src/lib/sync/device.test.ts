@@ -15,7 +15,8 @@ import { loadStore, resetStoreForTests, storeGet, storeSet, whenStored } from ".
 import { usePersistentState } from "../usePersistentState";
 import { useUndoableState } from "../useUndoableState";
 import { useFavoritePins } from "../../tools/gary-grapplesauce-combat/rules/useFavoritePins";
-import { cloudData, defaults, prefix, readRevision } from "./data";
+import { cloudData, defaults, prefix, readRevision, reconcile } from "./data";
+import { BASE_KEY } from "./sections";
 import { compare } from "./compare";
 import { localDevice, OWNER_KEY } from "./device";
 import { pauseForRestore } from "./index";
@@ -156,6 +157,24 @@ it("reads existing saves and round trips ordered pins through the v1 Firestore s
   expect(compare("pins", '["move:compression-lock"]', '["roll:athletics"]')).toEqual([
     { label: "Favorite 1", local: "Compression Lock", cloud: "Athletics" },
   ]);
+});
+
+it("upgrades an older PWA that copied cloud favorites into the combat sheet", () => {
+  const client = localDevice("player");
+  const remote = { ...defaults, pins: '["move:haymaker"]' };
+  const data = cloudData(remote);
+  storeSet(BASE_KEY, JSON.stringify({ uid: "player", schema: 1, revision: 2, data }));
+  storeSet(prefix + "sheet", data.sheet);
+  expect(client.read()).toEqual(defaults);
+  const base = client.base()!.data;
+  expect(reconcile(base, client.read(), remote)).toEqual({
+    merged: remote,
+    conflicts: [],
+  });
+  storeSet(prefix + "pins", '["roll:survival"]');
+  expect(reconcile(base, client.read(), remote).conflicts).toEqual(["pins"]);
+  client.remember({ revision: 3, data: remote });
+  expect(client.base()!.data).toEqual(remote);
 });
 
 it("preserves existing pins, keeps a separate device layout, and follows shared changes on return", async () => {

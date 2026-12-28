@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { makeBuff } from "./buffs";
 import { type Swing } from "./turn";
 import {
+  armorClass,
   DEFAULT_SHEET,
   HIT_DICE_MAX,
   describeSheetChange,
@@ -12,7 +14,36 @@ import {
   wake,
   type Sheet,
 } from "./sheet";
-import { DEFAULT_GARY } from "./stats";
+import { DEFAULT_GARY, computeGary } from "./stats";
+
+describe("Armor Class", () => {
+  it("reports the actual equipment contribution", () => {
+    expect(armorClass(DEFAULT_SHEET, DEFAULT_GARY)).toEqual({
+      ironChin: 12,
+      constitution: 3,
+      gear: 3,
+      shield: 0,
+      base: 18,
+      covered: null,
+    });
+    expect(armorClass(DEFAULT_SHEET, computeGary([]))).toMatchObject({
+      base: 15,
+      gear: 0,
+    });
+  });
+  it("applies Shield of Faith to everyone and half cover only against other attackers", () => {
+    const shield = makeBuff("shield");
+    const sheet = { ...DEFAULT_SHEET, grappleCount: 2, buffs: [shield] };
+    expect(armorClass(sheet, DEFAULT_GARY)).toMatchObject({
+      base: 20,
+      covered: 22,
+      shield: 2,
+    });
+    expect(
+      armorClass({ ...sheet, buffs: [{ ...shield, armed: false }] }, DEFAULT_GARY),
+    ).toMatchObject({ base: 18, covered: 20, shield: 0 });
+  });
+});
 
 function swing(id: string, spends: boolean): Swing {
   return { id, part: "action", choiceId: "attack", spends };

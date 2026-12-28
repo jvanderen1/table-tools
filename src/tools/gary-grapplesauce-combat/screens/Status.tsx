@@ -29,7 +29,6 @@ import { onIntent } from "../../../lib/pages";
 import { screens } from "../pages";
 import { Button, Card, Drawer, IconButton, Stack, Text, Eyebrow } from "../../../ui";
 import {
-  acBonus,
   buffName,
   buffRules,
   makeBuff,
@@ -48,6 +47,7 @@ import {
 import { reasonText, signed } from "../rules/format";
 import {
   activeConditions,
+  armorClass,
   canHoldGrapple,
   diedOf,
   effectsFor,
@@ -57,7 +57,7 @@ import {
   type Sheet,
   MOXIE_MAX,
 } from "../rules/sheet";
-import { IRON_CHIN, useGary, type GaryStats } from "../rules/stats";
+import { useGary, type GaryStats } from "../rules/stats";
 import { Tip } from "./Tip";
 
 const ROLL_SHORT = {
@@ -433,16 +433,10 @@ function EffectRow({
   );
 }
 
-function armorClass(gary: GaryStats, sheet: Sheet) {
-  const base = gary.ac + acBonus(sheet.buffs);
-  const cover = meatShieldCover(sheet);
-  return { base, covered: cover ? base + cover : null };
-}
-
 export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
   const gary = useGary();
   const e = effectsFor(sheet, gary);
-  const ac = armorClass(gary, sheet);
+  const ac = armorClass(sheet, gary);
   if (!e.any && !sheet.grappleCount && !e.dead) {
     return (
       <Text tone="tertiary">
@@ -638,10 +632,8 @@ const STAT_VALUE = "text-xl leading-none font-semibold tabular-nums";
 function ArmorClass({ sheet }: { sheet: Sheet }) {
   const gary = useGary();
   const [open, setOpen] = useState(false);
-  const { base, covered } = armorClass(gary, sheet);
+  const { base, covered, ironChin, constitution, gear, shield } = armorClass(sheet, gary);
   const held = sheet.grappleCount === 1 ? "the grappled target" : "both grappled targets";
-  const gear = gary.ac - IRON_CHIN - gary.mods.con;
-  const shield = acBonus(sheet.buffs);
   return (
     <>
       <button
@@ -685,11 +677,11 @@ function ArmorClass({ sheet }: { sheet: Sheet }) {
           <dl className="divide-y divide-line tabular-nums">
             <div className="flex min-h-11 items-center justify-between">
               <dt>Iron Chin</dt>
-              <dd>{IRON_CHIN}</dd>
+              <dd>{ironChin}</dd>
             </div>
             <div className="flex min-h-11 items-center justify-between">
               <dt>Constitution</dt>
-              <dd>{signed(gary.mods.con)}</dd>
+              <dd>{signed(constitution)}</dd>
             </div>
             {gary.sources.ac && (
               <div className="flex items-baseline justify-between gap-3 py-3">

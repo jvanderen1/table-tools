@@ -5,7 +5,7 @@
 
 import { type Change } from "../../../lib/useUndoableState";
 import { validStats, type SessionStats } from "./sessionStats";
-import { describeBuffs, normalizeBuffs, type ActiveBuff } from "./buffs";
+import { acBonus, describeBuffs, normalizeBuffs, type ActiveBuff } from "./buffs";
 import {
   CONDITION_DEFS,
   EXHAUSTION_DEATH,
@@ -159,6 +159,14 @@ export function grappleOnHit(sheet: Sheet, id: string): Sheet {
 /** Half cover applies once against creatures outside the grapple. */
 export function meatShieldCover(sheet: Sheet) {
   return sheet.grappleCount > 0 ? 2 : 0;
+}
+
+/** Half cover only applies against attackers Gary isn't holding. */
+export function armorClass(sheet: Sheet, gary: GaryStats) {
+  const shield = acBonus(sheet.buffs);
+  const base = gary.ac + shield;
+  const cover = meatShieldCover(sheet);
+  return { ...gary.acParts, shield, base, covered: cover ? base + cover : null };
 }
 
 export function activeConditions(sheet: Sheet) {

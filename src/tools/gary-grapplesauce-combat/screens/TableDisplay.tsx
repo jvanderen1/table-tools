@@ -10,13 +10,13 @@ import {
   DEFAULT_SHEET,
   MOXIE_MAX,
   normalizeSheet,
-  meatShieldCover,
+  armorClass,
   activeConditions,
   diedOf,
   effectsFor,
   isBloodied,
 } from "../rules/sheet";
-import { acBonus, buffName } from "../rules/buffs";
+import { buffName } from "../rules/buffs";
 import { DEFAULT_INVENTORY, normalizeInventory } from "../rules/inventoryData";
 import { computeGary } from "../rules/stats";
 import type { RollLogEntry } from "../rules/rollLog";
@@ -44,8 +44,7 @@ export function TableDisplay() {
   const rolls = useValue<RollLogEntry[]>("roll-log", []);
   const latest = rolls[0];
   const hp = Math.min(sheet.hp, gary.hpMax);
-  const base = gary.ac + acBonus(sheet.buffs);
-  const cover = meatShieldCover(sheet);
+  const { base, covered } = armorClass(sheet, gary);
   const down = diedOf(sheet);
   const locked = effectsFor(sheet, gary).cantAct.length > 0;
   const conditions = [
@@ -134,7 +133,7 @@ export function TableDisplay() {
             AC
           </div>
           <strong className="text-4xl text-ink tabular-nums sm:text-7xl">{base}</strong>
-          {cover > 0 && <p className="text-verdant">{base + cover} vs others</p>}
+          {covered !== null && <p className="text-verdant">{covered} vs others</p>}
         </div>
         <div>
           <div>Moxie</div>

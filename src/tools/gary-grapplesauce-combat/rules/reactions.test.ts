@@ -92,7 +92,9 @@ describe("Gary's poses", () => {
 
   it.each(INCAPACITATING_CONDITIONS)("keeps Gary quiet while %s", (id) => {
     const disabled = withChange({ conditions: { ...ready.conditions, [id]: true } });
-    expect(reactionFor(disabled, { ...disabled, swings: [swing] })).toBeNull();
+    expect(
+      reactionFor(disabled, { ...disabled, swings: [{ ...swing, call: "hit" }] }),
+    ).toBeNull();
     expect(reactionFor(disabled, { ...disabled, moxie: 0 })).toBeNull();
     expect(reactionFor(disabled, { ...disabled, hp: 10 })).toBeNull();
     expect(reactionFor(disabled, { ...disabled, tempHp: 5 })).toBeNull();
@@ -157,15 +159,28 @@ describe("Gary's poses", () => {
     expect(reactionFor(ready, withChange({ digDeepActive: true }))).toBe("rally");
   });
 
-  it("keeps natural rolls private and waits for the player to call a miss", () => {
+  it("waits for an outcome even when a strike also spends Moxie or a reaction", () => {
     const attack = withChange({ swings: [swing] });
     const miss = withChange({ swings: [{ ...swing, call: "miss" }] });
     const crit = withChange({ swings: [{ ...swing, critical: true, call: "hit" }] });
-    for (const sheet of [attack, miss, crit])
-      expect(reactionFor(ready, sheet)).toBe("punch");
+    expect(reactionFor(ready, attack)).toBeNull();
+    expect(reactionFor(ready, { ...attack, moxie: ready.moxie - 1 })).toBeNull();
+    expect(
+      reactionFor(ready, { ...attack, turn: { ...ready.turn, reaction: true } }),
+    ).toBeNull();
+    expect(reactionFor(ready, miss)).toBe("miss");
+    expect(reactionFor(ready, crit)).toBe("punch");
     expect(reactionFor(attack, miss)).toBe("miss");
     expect(reactionFor(attack, crit)).toBe("punch");
     expect(reactionFor(crit, ready)).toBeNull();
+  });
+
+  it("uses explicit standalone Haymaker calls, never a turn reset", () => {
+    const armed = withChange({ turn: { ...ready.turn, haymaker: true }, moxie: 4 });
+    const spent = withChange({ moxie: 4 });
+    expect(reactionFor(armed, ready, "Haymaker hit")).toBe("punch");
+    expect(reactionFor(armed, spent, "Haymaker missed")).toBe("miss");
+    expect(reactionFor(armed, spent)).toBeNull();
   });
 
   it("follows a call on an earlier strike after another move", () => {

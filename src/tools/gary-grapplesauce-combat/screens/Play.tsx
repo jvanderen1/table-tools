@@ -384,7 +384,7 @@ export function Play({
   initiative,
 }: {
   sheet: Sheet;
-  setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
+  setSheet: (next: Sheet | ((prev: Sheet) => Sheet), label?: string) => void;
   hidden: boolean;
   initiative: ReactNode;
   onBind: (api: { reset: () => void; onUndo: () => void }) => void;
@@ -635,11 +635,14 @@ export function Play({
 
   function settleHaymaker(hit: boolean) {
     if (!turn.haymaker) return;
-    setSheet({
-      ...sheet,
-      moxie: sheet.moxie + Number(hit),
-      turn: { ...turn, haymaker: false },
-    });
+    setSheet(
+      {
+        ...sheet,
+        moxie: sheet.moxie + Number(hit),
+        turn: { ...turn, haymaker: false },
+      },
+      hit ? "Haymaker hit" : "Haymaker missed",
+    );
     setReceiptFor("haymaker");
     setReceiptRoll(null);
     setReceipt(

@@ -420,6 +420,39 @@ test("the Table display follows motion preferences and pauses behind the viewer"
   await expectFigureMotion(actor, "moving");
 });
 
+test("Gary waits for each strike call and stays quiet on damage and history", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openSheet(page);
+  await reactions(page, "Full body");
+  const figure = garyAvatar(page).locator("svg[data-stance]");
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  const reaction = () => figure.getAttribute("data-reaction");
+  await expect(figure).toHaveAttribute("data-reaction", "idle");
+  await button(/^Attack \+9/).click();
+  await button("Use my dice").click();
+  expect(await reaction()).toBe("idle");
+  await button("Miss").click();
+  await expect(figure).toHaveAttribute("data-reaction", "miss");
+  await expect(figure).toHaveAttribute("data-reaction", "idle");
+  await button("Next strike").click();
+  await button("Use my dice").click();
+  expect(await reaction()).toBe("idle");
+  await button("Hit").click();
+  await expect(figure).toHaveAttribute("data-reaction", "punch");
+  await expect(figure).toHaveAttribute("data-reaction", "idle");
+  await button(/^Damage at table/).click();
+  expect(await reaction()).toBe("idle");
+  await button("Undo").click();
+  await button("Undo").click();
+  await expect(button("Miss")).toBeVisible();
+  await button(/^Redo/).click();
+  await expect(button(/^Damage at table/)).toBeVisible();
+  expect(await reaction()).toBe("idle");
+});
+
 test("a hit plays once and leaves Gary in the right stance", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(gary + "hp");

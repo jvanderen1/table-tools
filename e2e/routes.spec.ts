@@ -356,6 +356,32 @@ test("a session survives reload and a long rest can be reversed by section", asy
   await page.goto(gary + "/rest");
   await page.getByRole("button", { name: "Long rest" }).click();
   await expect(hp).toHaveAttribute("aria-valuenow", "103");
+  // A force reload bypasses the installed app's save-before-reload behavior.
+  // Wait for the checkpoint and the rested sheet to be on disk, not just painted.
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve, reject) => {
+        const open = indexedDB.open("table-tools");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("kv");
+          const store = tx.objectStore("kv");
+          const key = "table-tools:gary-grapplesauce-combat:";
+          const journal = store.get(key + "journal");
+          const sheet = store.get(key + "sheet");
+          tx.oncomplete = () =>
+            resolve(
+              Boolean(
+                journal.result?.includes("Before long rest") &&
+                JSON.parse(sheet.result ?? "{}").hp === 103,
+              ),
+            );
+          tx.onabort = () => reject(tx.error);
+          db.close();
+        };
+      }),
+  );
   await page.reload();
   await open.click();
   await tab(page, "Sessions").click();

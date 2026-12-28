@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { RefreshCw, X } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { saveFailed, whenStored } from "./lib/kv";
 import { Button } from "./ui";
 import { usePresence } from "./ui/usePresence";
 
@@ -56,6 +57,9 @@ export function UpdatePrompt() {
     onNeedRefresh() {
       if (!touched.current) void applyUpdate();
     },
+    onNeedReload() {
+      // applyUpdate owns the reload. A controller change must not bypass the save queue.
+    },
   });
 
   async function applyUpdate() {
@@ -83,6 +87,12 @@ export function UpdatePrompt() {
       }
     } catch {
       // Reload anyway so a stuck worker doesn't trap the page.
+    }
+    await whenStored();
+    if (saveFailed()) {
+      // Leave the save warning and its backup action available.
+      setNeedRefresh(false);
+      return;
     }
     window.location.reload();
   }

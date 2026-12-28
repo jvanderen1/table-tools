@@ -105,10 +105,10 @@ export function Strike({
     );
   }
 
-  function updateSwing(changes: Partial<Swing>, nextCritical = sheet.crit) {
+  function updateSwing(changes: Partial<Swing>, nextCritical?: boolean) {
     setSheet((s) => ({
       ...s,
-      crit: nextCritical,
+      crit: nextCritical ?? s.crit,
       swings: s.swings.map((item) =>
         item.id === current?.id ? { ...item, ...changes } : item,
       ),
@@ -215,7 +215,11 @@ export function Strike({
               <span
                 className={cx(
                   "strike-stamp -rotate-6 rounded border-2 px-2 py-0.5 text-lg font-extrabold tracking-wider uppercase",
-                  hit ? "text-verdant" : "text-muted",
+                  hit && critical
+                    ? "strike-critical bg-gold/10 text-gold-soft"
+                    : hit
+                      ? "text-verdant"
+                      : "text-muted",
                 )}
               >
                 {hit && critical ? "Crit" : current.call}

@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
-import { ChevronRight, ExternalLink, Plus, Search } from "lucide-react";
+import { useDeferredValue, useRef, useState } from "react";
+import { ChevronRight, ExternalLink, Link2, Plus, Search } from "lucide-react";
 import { Button, Segmented, fieldClass } from "../../../ui";
 import {
   carriedEntry,
+  catalogItem,
   itemSummary,
   searchCatalog,
   type CatalogEntry,
@@ -81,30 +82,56 @@ function Attribution() {
   );
 }
 
-export function ItemCatalog({
-  items,
-  onAdd,
-  onPreview,
-  onClose,
-}: {
-  items: InventoryItem[];
-  onPreview: (entry: CatalogEntry) => void;
-  onAdd: (entry: CatalogEntry) => void;
-  onClose: () => void;
-}) {
+type CatalogProps = { onClose: () => void } & (
+  | { onLink: (entry: CatalogEntry) => void }
+  | {
+      items: InventoryItem[];
+      onPreview: (entry: CatalogEntry) => void;
+      onAdd: (entry: CatalogEntry) => void;
+      onCustom: (name: string) => void;
+    }
+);
+
+export function ItemCatalog(props: CatalogProps) {
+  const linking = "onLink" in props;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [notice, setNotice] = useState("");
   const list = useRef<HTMLUListElement>(null);
-  const results = searchCatalog(query, filter);
+  const name = query.trim();
+  const deferredName = useDeferredValue(name);
+  const stale = deferredName !== name;
+  const results = searchCatalog(deferredName, filter);
+  const exact = catalogItem(name);
+  const canCreate = !linking && !!name && !exact;
+  const ActionIcon = linking ? Link2 : Plus;
   const carried = new Map<string, InventoryItem>();
-  for (const item of items) {
+  for (const item of linking ? [] : props.items) {
     const entry = carriedEntry(item);
     if (entry && !carried.has(entry.name)) carried.set(entry.name, item);
   }
 
+  function choose(entry: CatalogEntry) {
+    if (linking) {
+      props.onLink(entry);
+      return;
+    }
+    const owned = carried.get(entry.name);
+    const qty = owned?.qty ?? 0;
+    if (qty >= QTY_MAX) return;
+    props.onAdd(entry);
+    setNotice(`Added ${owned?.name || entry.name} · ×${qty + 1}`);
+  }
+
+  function create() {
+    if (linking || !canCreate) return;
+    props.onCustom(name);
+    props.onClose();
+  }
+
   function resetResults() {
+    setNotice("");
     setLimit(PAGE_SIZE);
     if (list.current) list.current.scrollTop = 0;
   }
@@ -119,7 +146,28 @@ export function ItemCatalog({
           className={fieldClass + " pl-9"}
           type="search"
           aria-label="Search items"
-          placeholder="Search by name, type, or bonus"
+          placeholder={
+            linking ? "Search by name, type, or bonus" : "Search or type a custom name"
+          }
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.repeat || !name) return;
+            if (event.key === "ArrowDown" && !stale) {
+              event.preventDefault();
+              list.current?.querySelector("summary")?.focus();
+            }
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            // Enter can arrive before React finishes rendering the filtered list.
+            const matches = stale ? searchCatalog(name, filter) : results;
+            const first = matches[0];
+            if (first && (matches.length === 1 || first === exact)) {
+              choose(first);
+            } else if (!matches.length && !exact) {
+              create();
+            } else if (!stale) {
+              list.current?.querySelector("summary")?.focus();
+            }
+          }}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -150,11 +198,13 @@ export function ItemCatalog({
         key={filter}
         ref={list}
         aria-label="Catalog results"
+        aria-busy={stale}
+        inert={stale}
         className="m-0 min-h-32 flex-1 animate-fade-in list-none divide-y divide-line overflow-y-auto overscroll-contain border-y border-line p-0"
       >
         {results.length === 0 && (
           <li className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted">
-            No matches. You can add custom items in Gear.
+            {exact ? "Clear the filter to see this item." : "No catalog matches."}
             <Button
               size="sm"
               onClick={() => {
@@ -196,8 +246,8 @@ export function ItemCatalog({
                   {!effects && <p>Track manually. No automatic stat changes.</p>}
                   {owned && owned.name !== entry.name && <p>Carried as {owned.name}</p>}
                   <ItemReference entry={entry} />
-                  {(effects || entry.attunement) && !owned?.equipped && (
-                    <Button size="sm" onClick={() => onPreview(entry)}>
+                  {!linking && (effects || entry.attunement) && !owned?.equipped && (
+                    <Button size="sm" onClick={() => props.onPreview(entry)}>
                       Preview equip
                     </Button>
                   )}
@@ -205,18 +255,15 @@ export function ItemCatalog({
               </details>
               <button
                 type="button"
-                aria-label={`Add ${entry.name}`}
+                aria-label={`${linking ? "Link" : "Add"} ${entry.name}`}
                 title={owned ? `${owned.name} · ${qty} carried` : undefined}
                 disabled={qty >= QTY_MAX}
                 className="mt-1 flex min-h-12 w-14 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-line bg-well text-gold-soft hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
-                onClick={() => {
-                  onAdd(entry);
-                  setNotice(`Added ${owned?.name || entry.name} · ×${qty + 1}`);
-                }}
+                onClick={() => choose(entry)}
               >
-                <Plus className="size-4" aria-hidden />
+                <ActionIcon className="size-4" aria-hidden />
                 <span className="text-xs font-medium tabular-nums">
-                  {qty ? `×${qty}` : "Add"}
+                  {linking ? "Link" : qty ? `×${qty}` : "Add"}
                 </span>
               </button>
             </li>
@@ -231,11 +278,25 @@ export function ItemCatalog({
         )}
       </ul>
       <div className="flex shrink-0 items-center gap-3 pt-3">
-        <p className="line-clamp-2 min-w-0 flex-1 text-sm text-muted" role="status">
-          {notice || "New items start unequipped. Equip boosts in Gear."}
-        </p>
-        <Button variant="primary" onClick={onClose}>
-          Done
+        {canCreate && !notice ? (
+          <button
+            type="button"
+            className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1 text-sm text-gold-soft hover:bg-raised"
+            onClick={create}
+          >
+            <Plus className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">Create “{name}”</span>
+          </button>
+        ) : (
+          <p className="line-clamp-2 min-w-0 flex-1 text-sm text-muted" role="status">
+            {notice ||
+              (linking
+                ? "Link an item to keep your nickname."
+                : "Tap an item for details and equipment previews.")}
+          </p>
+        )}
+        <Button variant="primary" onClick={props.onClose}>
+          {linking ? "Cancel" : "Done"}
         </Button>
       </div>
     </div>

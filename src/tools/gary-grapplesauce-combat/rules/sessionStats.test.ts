@@ -1,7 +1,65 @@
 import { expect, it } from "vitest";
-import { DEFAULT_SHEET, normalizeSheet } from "./sheet";
+import {
+  DEFAULT_SHEET,
+  normalizeSheet,
+  hasTurnActivity,
+  turnDamage,
+  describeSheetChange,
+} from "./sheet";
 import { beginSession, noteMove, trackAction } from "./sessionStats";
 import { FRESH_TURN, type Swing } from "./turn";
+
+it("counts only damage resolved this turn, even without session recording", () => {
+  expect(hasTurnActivity(DEFAULT_SHEET)).toBe(false);
+  const first = trackAction(DEFAULT_SHEET, {
+    ...DEFAULT_SHEET,
+    moxie: 4,
+    swings: [
+      {
+        id: "a",
+        part: "action",
+        choiceId: "attack",
+        spends: true,
+        damage: { id: "d", total: 9, breakdown: "4+5" },
+      },
+      { id: "b", part: "action", choiceId: "attack", spends: false, damage: "table" },
+    ],
+  });
+  const extra = trackAction(first, noteMove(first, "Compression Lock", 12));
+  const saved = normalizeSheet(JSON.parse(JSON.stringify(extra)));
+  expect(saved.session).toBeUndefined();
+  expect(hasTurnActivity(saved)).toBe(true);
+  expect(turnDamage(saved)).toEqual({ dealt: 21, manual: 1 });
+  expect(saved.turn.moxieSpent).toBe(1);
+  const reset = trackAction(saved, { ...saved, turn: FRESH_TURN, swings: [] });
+  expect(hasTurnActivity(reset)).toBe(false);
+  expect(turnDamage(reset)).toEqual({ dealt: 0, manual: 0 });
+  expect(reset.turn).toEqual(FRESH_TURN);
+  expect(turnDamage(first)).toEqual({ dealt: 9, manual: 1 });
+});
+
+it("keeps independent turn actions resettable and records damage-only changes for undo", () => {
+  for (const state of [
+    { hardKnocks: "damage" },
+    { push: true },
+    { haymaker: true },
+    { swagger: "roll" },
+    { bonus: true },
+    { moxieSpent: 1 },
+  ] as const) {
+    expect(
+      hasTurnActivity(
+        normalizeSheet({
+          ...DEFAULT_SHEET,
+          turn: { ...FRESH_TURN, ...state },
+        }),
+      ),
+    ).toBe(true);
+  }
+  const damage = noteMove(DEFAULT_SHEET, "Compression Lock", 11);
+  expect(describeSheetChange(DEFAULT_SHEET, damage)?.label).toContain("Damage 11");
+  expect(describeSheetChange(damage, DEFAULT_SHEET)?.label).toContain("Reset turn");
+});
 
 it("keeps resolved combat totals through turn resets without counting repeated updates", () => {
   const start = { ...DEFAULT_SHEET, session: beginSession("Fight") };

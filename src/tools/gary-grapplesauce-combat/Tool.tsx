@@ -291,7 +291,12 @@ function CombatSheet() {
       turn: turnTrack,
       setTurn,
 
-      toggle: (part) => setTurn((current) => ({ ...current, [part]: !current[part] })),
+      toggle: (part) =>
+        setTurn((current) => {
+          const moves = { ...current.moves };
+          delete moves[part];
+          return { ...current, moves, [part]: !current[part] };
+        }),
     }),
     [turnTrack, setTurn],
   );
@@ -324,8 +329,16 @@ function CombatSheet() {
   const initNote = modeNote(initEffect, edgeFor("initiative"));
 
   const [more, setMore] = useState(false);
+  const [pins, setPins] = usePersistentState<string[]>("gary-grapplesauce-combat:pins", [
+    "roll:athletics",
+    "move:haymaker",
+    "move:compression-lock",
+  ]);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [request, send] = useState<{ page: Page; shortcut: Shortcut }>();
+  function openPage(next: Page, replace = false) {
+    if (next !== page) void go(`/tools/${meta.id}/${next}`, { replace });
+  }
   function favorite(destination: Page, id: string) {
     let pending = true;
     send({
@@ -341,14 +354,10 @@ function CombatSheet() {
     openPage(destination);
     document.getElementById("root")?.scrollTo({ top: 0 });
   }
-  function openPage(next: Page, replace = false) {
-    if (next !== page) void go(`/tools/${meta.id}/${next}`, { replace });
-  }
 
   function navigate(id: MainTab) {
     if (id !== tab) openPage(id === "hp" ? hpPage() : id);
     else {
-      if (id === "play") playApi.current.reset();
       document.getElementById("root")?.scrollTo({ top: 0 });
     }
     setMore(false);
@@ -472,6 +481,8 @@ function CombatSheet() {
                 {stats}
                 {initiative}
                 <Favorites
+                  pins={pins}
+                  setPins={setPins}
                   inventory={inventory.value}
                   open={favoritesOpen}
                   show={setFavoritesOpen}
@@ -501,7 +512,7 @@ function CombatSheet() {
                     onChange={(id) => (id === "more" ? setMore(true) : navigate(id))}
                     options={[
                       ...MAIN_TABS.slice(0, 4),
-                      { id: "more", label: current?.label ?? "More", icon: Ellipsis },
+                      { id: "more", label: "More", icon: Ellipsis },
                     ]}
                   />
                 </div>
@@ -614,6 +625,7 @@ function CombatSheet() {
                   </div>
                   <CardBody>
                     <RollPanel
+                      pins={pins}
                       shortcut={request?.page === page ? request.shortcut : undefined}
                       sheet={sheet}
                       setSheet={setSheet}

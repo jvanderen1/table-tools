@@ -14,7 +14,7 @@ afterEach(cleanup);
 
 it("adds several items without closing the catalog or taking an attunement slot", () => {
   render(createElement(Gear));
-  fireEvent.click(screen.getByRole("button", { name: "Browse official items" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add item" }));
   const catalog = within(screen.getByRole("dialog", { name: "Item catalog" }));
   const search = catalog.getByLabelText("Search items");
   fireEvent.change(search, { target: { value: "healing potion" } });
@@ -58,9 +58,11 @@ it("keeps nicknames, custom effects and notes when linking an existing item", ()
 
 it("previews an atomic attunement swap before changing Gary’s stats", () => {
   render(createElement(Gear));
-  fireEvent.change(screen.getByLabelText("New item name"), {
+  fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+  fireEvent.change(screen.getByLabelText("Search items"), {
     target: { value: "Ring of Protection" },
   });
+  fireEvent.click(screen.getByText("Ring of Protection"));
   fireEvent.click(screen.getByRole("button", { name: "Preview equip" }));
   const preview = within(screen.getByRole("dialog", { name: "Equipment preview" }));
   expect(

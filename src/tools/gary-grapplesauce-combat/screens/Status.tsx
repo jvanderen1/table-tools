@@ -433,6 +433,9 @@ function EffectRow({
   );
 }
 
+const joinDetail = (...parts: (string | undefined)[]) =>
+  parts.filter(Boolean).join(" · ") || undefined;
+
 export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
   const gary = useGary();
   const e = effectsFor(sheet, gary);
@@ -460,9 +463,6 @@ export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
 
   const pen = e.d20Penalty;
   const penaltyNote = pen > 0 ? `Exhaustion −${pen}` : undefined;
-  const joinDetail = (...parts: (string | undefined)[]) =>
-    parts.filter(Boolean).join(" · ") || undefined;
-
   return (
     <div className="flex flex-col">
       <EffectRow
@@ -756,7 +756,7 @@ function MoxiePicker({
               key={i}
               className={cx(
                 "size-1.5 rounded-full border",
-                i < value ? "border-gold bg-gold" : "border-faint",
+                i < value ? "moxie-filled border-gold bg-gold" : "scale-90 border-faint",
               )}
             />
           ))}

@@ -21,6 +21,8 @@ import {
   Footprints,
   Target,
   CircleCheck,
+  CircleMinus,
+  Ban,
   Flame,
   TriangleAlert,
   Check,
@@ -71,7 +73,14 @@ import {
   type PlanPart,
   type ReactionKind,
 } from "../rules/plan";
-import { MOXIE_MAX, effectsFor, isBloodied, type Sheet } from "../rules/sheet";
+import {
+  MOXIE_MAX,
+  effectsFor,
+  isBloodied,
+  hasTurnActivity,
+  turnDamage,
+  type Sheet,
+} from "../rules/sheet";
 import { diceText, useGary } from "../rules/stats";
 import {
   FRESH_TURN,
@@ -79,7 +88,6 @@ import {
   swingSpends,
   swingMax,
   useTurn,
-  type Swing,
   type Economy,
 } from "../rules/turn";
 import { RollHold } from "./Dice";
@@ -222,11 +230,11 @@ function PlayPick({
 }
 
 function TurnStrip({
-  swings,
+  sheet,
   canAct,
   onNewTurn,
 }: {
-  swings: Swing[];
+  sheet: Sheet;
   canAct: boolean;
   onNewTurn: () => void;
 }) {
@@ -238,8 +246,16 @@ function TurnStrip({
   ];
   const [editing, setEditing] = useState(false);
   const fields = parts.map(({ id, label }) => {
-    const rolled = swings.some((swing) => swing.part === id);
-    return { id, label, rolled, used: turn[id] || rolled };
+    const rolled = sheet.swings.some((swing) => swing.part === id);
+    const used = turn[id] || rolled;
+    return {
+      id,
+      label,
+      rolled,
+      used,
+      state: used ? "Used" : canAct ? "Ready" : "Blocked",
+      Icon: used ? CircleMinus : canAct ? CircleCheck : Ban,
+    };
   });
   return (
     <div className="flex items-center gap-1" role="group" aria-label="This turn">
@@ -247,25 +263,31 @@ function TurnStrip({
         type="button"
         className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-lg hover:bg-raised/60"
         aria-haspopup="dialog"
-        aria-label={`Edit turn usage. ${fields.map(({ label, used }) => label + (used ? " used" : canAct ? " ready" : " blocked")).join(", ")}`}
+        aria-label={`Edit turn usage. ${fields.map(({ label, state }) => label + " " + state.toLowerCase()).join(", ")}`}
         onClick={() => setEditing(true)}
       >
-        {fields.map(({ id, label, used }) => (
+        {fields.map(({ id, label, used, state, Icon }) => (
           <span key={id} className="flex flex-1 flex-col text-[0.8125rem] font-medium">
             {label}
             <span
               className={cx(
-                "text-xs",
-                !canAct ? "text-crimson-soft" : used ? "text-muted" : "text-verdant",
+                "inline-flex items-center justify-center gap-0.5 text-xs",
+                used ? "text-muted" : canAct ? "text-verdant" : "text-crimson-soft",
               )}
             >
-              {used ? "Used" : canAct ? "Ready" : "Blocked"}
+              <Icon className="size-3 shrink-0" aria-hidden />
+              {state}
             </span>
           </span>
         ))}
         <Pencil className="mr-1 size-3.5 shrink-0 text-muted" aria-hidden />
       </button>
-      <Button variant="secondary" className="px-2! text-[0.8125rem]!" onClick={onNewTurn}>
+      <Button
+        variant="secondary"
+        className="px-2! text-[0.8125rem]!"
+        disabled={!hasTurnActivity(sheet)}
+        onClick={onNewTurn}
+      >
         Reset turn
       </Button>
       <Drawer
@@ -294,6 +316,55 @@ function TurnStrip({
         </Stack>
       </Drawer>
     </div>
+  );
+}
+
+function CombatRecap({ sheet }: { sheet: Sheet }) {
+  const { log, pendingId } = useRollLog();
+  const { dealt, manual } = turnDamage(sheet);
+  return (
+    <section
+      aria-label="Combat recap"
+      className="mt-2 hidden grid-cols-[1fr_1.4fr] gap-6 border-y border-line py-3 text-sm tabular-nums lg:grid"
+    >
+      <div>
+        <h3 className="mb-1 text-base font-semibold text-gold-soft">This turn</h3>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-1 leading-6">
+          <dt className="text-muted">Damage dealt</dt>
+          <dd className="text-right font-semibold">
+            {pendingId ? "…" : manual && !dealt ? "—" : dealt}
+          </dd>
+          <dt className="text-muted">Moxie spent</dt>
+          <dd className="text-right font-semibold">{sheet.turn.moxieSpent ?? 0}</dd>
+        </dl>
+        {manual > 0 && (
+          <p className="text-xs leading-6 text-muted">
+            {manual} {manual === 1 ? "roll" : "rolls"} at the table excluded
+          </p>
+        )}
+      </div>
+      <div className="min-w-0">
+        <h3 className="mb-1 text-base font-semibold text-gold-soft">Recent rolls</h3>
+        <ol className="h-[4.5rem] leading-6">
+          {!log.length && <li className="text-muted">No rolls yet</li>}
+          {log.slice(0, 3).map((roll) => (
+            <li key={roll.id} className="flex justify-between gap-2">
+              <span className="min-w-0 truncate text-muted" title={roll.label}>
+                {roll.label}
+              </span>
+              <span
+                className={cx(
+                  "font-semibold",
+                  roll.id !== pendingId && roll.flag === "crit" && "text-gold-soft",
+                )}
+              >
+                {roll.id === pendingId ? "…" : (roll.result ?? roll.total)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -644,7 +715,7 @@ export function Play({
       <Stack gap={8}>
         {!effects.dead ? (
           <TurnStrip
-            swings={sheet.swings}
+            sheet={sheet}
             canAct={!cantAct}
             onNewTurn={() => {
               setSheet((current) => ({
@@ -673,7 +744,7 @@ export function Play({
                 {activePlaybook.title}
               </span>
             )}
-            {phase === "result" && (timing === "turn" || timing === "reaction") && (
+            {phase === "result" && (
               <Button variant="ghost" className="px-1! text-sm!" onClick={resetDecision}>
                 Play menu
               </Button>
@@ -750,6 +821,7 @@ export function Play({
               </span>
             </button>
             {initiative}
+            <CombatRecap sheet={sheet} />
           </Stack>
         )}
 

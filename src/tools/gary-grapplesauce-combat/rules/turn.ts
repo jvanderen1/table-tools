@@ -18,6 +18,9 @@ export type TurnTrack = {
   push: boolean;
   /** Which paid moves may still roll without spending again. */
   moves: Partial<Record<Economy, string>>;
+  /** Strike damage lives on each swing. Other damage includes every target. */
+  extraDamage?: number;
+  moxieSpent?: number;
   haymaker: boolean;
   /** Roll id of the check waiting for a Swagger decision. */
   swagger: string | null;
@@ -36,6 +39,10 @@ export const FRESH_TURN: TurnTrack = {
 
 const KNOCKS = new Set<HardKnocks>(["damage", "endanger", "provoke"]);
 
+function hasTally(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 export function normalizeTurn(raw: unknown): TurnTrack {
   if (!raw || typeof raw !== "object") return { ...FRESH_TURN };
   const row = raw as Partial<TurnTrack>;
@@ -50,6 +57,9 @@ export function normalizeTurn(raw: unknown): TurnTrack {
         .filter((part) => row[part] && typeof row.moves?.[part] === "string")
         .map((part) => [part, row.moves![part]]),
     ),
+    // Omit empty tallies so opening an older save doesn’t create a sync edit.
+    ...(hasTally(row.extraDamage) && { extraDamage: row.extraDamage }),
+    ...(hasTally(row.moxieSpent) && { moxieSpent: row.moxieSpent }),
     haymaker: row.haymaker === true,
     swagger: typeof row.swagger === "string" ? row.swagger : null,
   };

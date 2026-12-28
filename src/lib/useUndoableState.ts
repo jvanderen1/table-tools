@@ -66,10 +66,14 @@ function write(key: string, value: unknown) {
  * `usePersistentState` with an undo/redo timeline. The value keeps its usual
  * `table-tools:<key>` slot; the timeline lives in `table-tools:<key>-history`.
  */
+function identity<T>(value: T) {
+  return value;
+}
+
 export function useUndoableState<T>(
   key: string,
   defaultValue: T,
-  { describe, normalize = (v) => v, max = 40, coalesceMs = 600 }: Options<T>,
+  { describe, normalize = identity, max = 40, coalesceMs = 600 }: Options<T>,
 ): Undoable<T> {
   const valueKey = `table-tools:${key}`;
   const historyKey = `${valueKey}-history`;

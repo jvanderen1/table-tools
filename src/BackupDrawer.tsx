@@ -36,6 +36,15 @@ export function BackupDrawer({ open, onClose }: { open: boolean; onClose: () => 
   );
 }
 
+async function finishRestore(file: ReturnType<typeof parseBackup>) {
+  pauseForRestore();
+  restoreBackup(file);
+  await whenStored();
+  if (saveFailed())
+    throw new Error("Couldn’t finish saving the backup. Keep the original file.");
+  window.location.reload();
+}
+
 function BackupPanel() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [lastBackup, setLastBackup] = useState(lastBackupAt);
@@ -125,12 +134,7 @@ function BackupPanel() {
       ) {
         return;
       }
-      pauseForRestore();
-      restoreBackup(file);
-      await whenStored();
-      if (saveFailed())
-        throw new Error("Couldn’t finish saving the backup. Keep the original file.");
-      window.location.reload();
+      await finishRestore(file);
     } catch (err) {
       setNotice({
         tone: "warning",

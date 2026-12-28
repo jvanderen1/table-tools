@@ -338,29 +338,6 @@ export function DamageAdjuster({
     setAmount(String(Math.max(0, raw + delta)));
   }
 
-  function onAmountKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Backspace" || e.key === "Delete") return;
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      bump(1);
-      return;
-    }
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      bump(-1);
-      return;
-    }
-    if (e.key === "Enter") {
-      e.preventDefault();
-      if (intent === "heal") heal();
-      else takeDamage();
-      return;
-    }
-    if (e.key.length === 1 && !/\d/.test(e.key) && !e.metaKey && !e.ctrlKey) {
-      e.preventDefault();
-    }
-  }
-
   function takeDamage() {
     if (!canTakeDamage) return;
     const finalDamage = preview;
@@ -450,6 +427,29 @@ export function DamageAdjuster({
       title: "Healed",
       detail: `+${raw} HP (${sheet.hp} → ${next})${wasDown ? ". Death saves cleared." : "."}`,
     });
+  }
+
+  function onAmountKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Backspace" || e.key === "Delete") return;
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      bump(1);
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      bump(-1);
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (intent === "heal") heal();
+      else takeDamage();
+      return;
+    }
+    if (e.key.length === 1 && !/\d/.test(e.key) && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+    }
   }
 
   const effHint =

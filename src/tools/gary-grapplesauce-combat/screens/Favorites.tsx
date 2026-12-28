@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { Drawer, Button, Stack, Text, fieldClass } from "../../../ui";
 import { storeGet, subscribeWrites } from "../../../lib/kv";
-import { usePersistentState } from "../../../lib/usePersistentState";
 import { prefix } from "../../../lib/sync/data";
 import { ACTIONS, PART_LABEL, type CustomAction } from "../rules/actions";
 import { ABILITIES, ABILITY_NAME } from "../rules/conditions";
@@ -46,24 +45,23 @@ function readMoves(input: string): CustomAction[] {
     return [];
   }
 }
-const starting = ["roll:athletics", "move:haymaker", "move:compression-lock"];
 export function Favorites({
+  pins,
+  setPins,
   inventory,
   onUse,
   run,
   open,
   show,
 }: {
+  pins: string[];
+  setPins: (pins: string[]) => void;
   inventory: Inventory;
   onUse: (item: InventoryItem) => void;
   run: (page: Page, id: string) => void;
   open: boolean;
   show: (open: boolean) => void;
 }) {
-  const [pins, setPins] = usePersistentState<string[]>(
-    "gary-grapplesauce-combat:pins",
-    starting,
-  );
   const [manage, edit] = useState(false);
   const [query, search] = useState("");
   const [selected, select] = useState("");

@@ -217,6 +217,14 @@ export function PersonaPanel({ status }: { status: string }) {
   );
 }
 
+async function withCleanup(run: () => Promise<void>, cleanup: () => void) {
+  try {
+    await run();
+  } finally {
+    cleanup();
+  }
+}
+
 function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
   const [settings, setSettings] = useState<AiSettings | null>(loadAiSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -251,36 +259,41 @@ function VoiceCard({ bio, status }: { bio: Bio; status: string }) {
     ]
       .filter(Boolean)
       .join("\n\n");
-    try {
-      let text = spokenLine(
-        await generateText(
-          settings,
-          systemPrompt(bio, status),
-          prompt,
-          controller.signal,
-        ),
-      );
-      if (recent.some((line) => sameLine(line, text))) {
-        text = spokenLine(
-          await generateText(
-            settings,
-            systemPrompt(bio, status),
-            `${prompt}\n\nThat repeated a line he already said. Say something else.`,
-            controller.signal,
-          ),
-        );
-      }
-      setLog((prev) =>
-        [{ id: lineId(), label: ask?.label ?? "Line", text }, ...prev].slice(
-          0,
-          VOICE_LOG_MAX,
-        ),
-      );
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") setError((err as Error).message);
-    } finally {
-      if (abortRef.current === controller) setBusy(false);
-    }
+    await withCleanup(
+      async () => {
+        try {
+          let text = spokenLine(
+            await generateText(
+              settings,
+              systemPrompt(bio, status),
+              prompt,
+              controller.signal,
+            ),
+          );
+          if (recent.some((line) => sameLine(line, text))) {
+            text = spokenLine(
+              await generateText(
+                settings,
+                systemPrompt(bio, status),
+                `${prompt}\n\nThat repeated a line he already said. Say something else.`,
+                controller.signal,
+              ),
+            );
+          }
+          setLog((prev) =>
+            [{ id: lineId(), label: ask?.label ?? "Line", text }, ...prev].slice(
+              0,
+              VOICE_LOG_MAX,
+            ),
+          );
+        } catch (err) {
+          if ((err as Error).name !== "AbortError") setError((err as Error).message);
+        }
+      },
+      () => {
+        if (abortRef.current === controller) setBusy(false);
+      },
+    );
   }
 
   async function copyLatest() {
@@ -492,16 +505,21 @@ function AiSettingsForm({
   async function checkKey() {
     setChecking(true);
     setCheck(null);
-    try {
-      const ids = await listModels(provider, apiKey.trim(), baseUrl.trim());
-      setModels(ids);
-      if (!model || !ids.includes(model)) setModel(suggestModel(provider, ids));
-      setCheck({ ok: true, text: `Key works · ${ids.length} models available.` });
-    } catch (err) {
-      setCheck({ ok: false, text: (err as Error).message });
-    } finally {
-      setChecking(false);
-    }
+    await withCleanup(
+      async () => {
+        try {
+          const ids = await listModels(provider, apiKey.trim(), baseUrl.trim());
+          setModels(ids);
+          if (!model || !ids.includes(model)) setModel(suggestModel(provider, ids));
+          setCheck({ ok: true, text: `Key works · ${ids.length} models available.` });
+        } catch (err) {
+          setCheck({ ok: false, text: (err as Error).message });
+        }
+      },
+      () => {
+        setChecking(false);
+      },
+    );
   }
 
   const trimmedKey = apiKey.trim();

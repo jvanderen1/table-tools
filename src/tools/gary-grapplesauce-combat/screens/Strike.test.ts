@@ -330,6 +330,7 @@ it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidanc
     .mockReturnValueOnce(3);
   tap(/^Roll Nature \+2/);
   expect(button(/Nature.*Roll details/)).toBeTruthy();
+  tap("All 18");
   tap(/^Roll Sleight of Hand \+1/);
   expect(button(/Sleight of Hand.*Details & Swagger/)).toBeTruthy();
   const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);

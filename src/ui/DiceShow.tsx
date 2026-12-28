@@ -4,6 +4,10 @@ import type { DiceBox } from "@3d-dice/dice-box-threejs/src/DiceBox.js";
 import { cx } from "../lib/cx";
 import { diceBoxNotation, type DieFace } from "./diceGeometry";
 
+function loadDiceBox() {
+  return import("@3d-dice/dice-box-threejs/src/DiceBox.js");
+}
+
 type SettledDie = {
   position: { x: number; y: number; z: number };
   quaternion: { x: number; y: number; z: number; w: number };
@@ -169,7 +173,7 @@ export function DiceShow({
     const fallback = window.setTimeout(settle, 4000);
     async function show() {
       if (!boxRef.current) {
-        const { DiceBox } = await import("@3d-dice/dice-box-threejs/src/DiceBox.js");
+        const { DiceBox } = await loadDiceBox();
         const host = stage.current;
         if (done || !host) return;
         const box = new DiceBox(`#${host.id}`, {

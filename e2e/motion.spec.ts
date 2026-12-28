@@ -8,7 +8,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
   }) => {
     await page.emulateMedia({ reducedMotion: preference });
     await page.goto(gary + "/gear");
-    const browse = page.getByRole("button", { name: "Browse official items" });
+    const browse = page.getByRole("button", { name: "Add item" });
     await browse.scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready.then(() => true));
 

@@ -56,14 +56,14 @@ export function catalogItem(name: string) {
 
 export function searchCatalog(query: string, filter: CatalogFilter) {
   const terms = normalize(query).split(" ").filter(Boolean);
+  const exact = catalogItem(query);
   const matches = index.filter(({ entry, text, boost }) => {
     if (filter === "gear" && entry.rarity) return false;
     if (filter === "magic" && !entry.rarity) return false;
     if (filter === "boosts" && !boost) return false;
-    return terms.every((term) => text.includes(term));
+    return entry === exact || terms.every((term) => text.includes(term));
   });
   // Put exact matches (e.g. Shield) ahead of items that merely mention one.
-  const exact = catalogItem(query);
   const result = matches.map(({ entry }) => entry);
   if (exact && result.includes(exact))
     return [exact, ...result.filter((item) => item !== exact)];

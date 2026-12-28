@@ -1,3 +1,5 @@
+import { Grab } from "lucide-react";
+import { cx } from "../../../lib/cx";
 import { Button } from "../../../ui";
 import { ON_HIT_RULES } from "../rules/actions";
 import { MAX_GRAPPLES } from "../rules/sheet";
@@ -10,12 +12,14 @@ function Rider({
   disabled,
   onClick,
   children,
+  held = false,
 }: {
   label: string;
   text: string;
   disabled: boolean;
   onClick: () => void;
   children: string;
+  held?: boolean;
 }) {
   return (
     <div className="flex items-center gap-1">
@@ -23,9 +27,15 @@ function Rider({
         variant="secondary"
         disabled={disabled}
         onClick={onClick}
-        className="min-w-0 flex-1 px-1! text-sm!"
+        className={cx(
+          "min-w-0 flex-1 px-1! text-sm!",
+          held && "border-verdant/50! bg-verdant/10! text-verdant! disabled:opacity-100!",
+        )}
       >
-        <span>{children}</span>
+        <span className="inline-flex items-center justify-center gap-1">
+          {held && <Grab aria-hidden className="grapple-grip size-4" />}
+          {children}
+        </span>
       </Button>
       <Explain label={label} text={text} size="md" iconOnly />
     </div>
@@ -104,6 +114,7 @@ export function HitFollowup({
         <Rider
           label="Grapple"
           text={ON_HIT_RULES.grapple}
+          held={grappled && grappleCount > 0}
           disabled={grappled || handsFull}
           onClick={onGrapple}
         >

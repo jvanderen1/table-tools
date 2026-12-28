@@ -194,6 +194,32 @@ const SHEET_FLAGS: [keyof Sheet, string, on: string, off: string][] = [
   ["stable", "Death saves", "stable", "dying"],
 ];
 
+export function hasTurnActivity({ turn, swings, crit }: Sheet) {
+  return !!(
+    turn.action ||
+    turn.bonus ||
+    turn.reaction ||
+    turn.hardKnocks ||
+    turn.push ||
+    turn.haymaker ||
+    turn.swagger ||
+    turn.extraDamage ||
+    turn.moxieSpent ||
+    swings.length ||
+    crit
+  );
+}
+
+export function turnDamage({ turn, swings }: Sheet) {
+  let dealt = turn.extraDamage ?? 0;
+  let manual = 0;
+  for (const { damage } of swings) {
+    if (damage === "table") manual++;
+    else if (damage) dealt += Math.max(0, damage.total);
+  }
+  return { dealt, manual };
+}
+
 /** Plain-language summary of one sheet change, for the undo timeline. */
 export function describeSheetChange(prev: Sheet, next: Sheet): Change {
   const parts: string[] = [];
@@ -242,6 +268,19 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
       );
       keys.push(`turn-${key}`);
     }
+  }
+  const extraDamage = (after.extraDamage ?? 0) - (before.extraDamage ?? 0);
+  if (extraDamage > 0) {
+    parts.push(`Damage ${extraDamage}`);
+    keys.push("extra-damage");
+  } else if (
+    (before.extraDamage || before.moxieSpent) &&
+    !after.extraDamage &&
+    !after.moxieSpent &&
+    !prev.swings.length
+  ) {
+    parts.push("Reset turn");
+    keys.push("turn-reset");
   }
   const prevSwings = prev.swings ?? [];
   const nextSwings = next.swings ?? [];

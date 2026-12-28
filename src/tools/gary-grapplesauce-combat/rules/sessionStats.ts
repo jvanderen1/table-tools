@@ -57,6 +57,12 @@ export function validStats(value: unknown): value is SessionStats {
 }
 
 export function noteMove(next: Sheet, name: string, dealt = 0): Sheet {
+  if (dealt > 0) {
+    next = {
+      ...next,
+      turn: { ...next.turn, extraDamage: (next.turn.extraDamage ?? 0) + dealt },
+    };
+  }
   const stats = next.session;
   if (!stats) return next;
   const moves = stats.moves.filter((m) => m.name !== name);
@@ -72,9 +78,16 @@ export function noteMove(next: Sheet, name: string, dealt = 0): Sheet {
 }
 
 export function trackAction(before: Sheet, next: Sheet): Sheet {
+  const spent = Math.max(0, before.moxie - next.moxie);
+  if (spent) {
+    next = {
+      ...next,
+      turn: { ...next.turn, moxieSpent: (next.turn.moxieSpent ?? 0) + spent },
+    };
+  }
   if (!before.session || before.session.started !== next.session?.started) return next;
   const stats = { ...next.session };
-  stats.spent += Math.max(0, before.moxie - next.moxie);
+  stats.spent += spent;
   stats.grapples += Math.max(0, next.grappleCount - before.grappleCount);
   for (const hit of next.swings) {
     const old = before.swings.find((r) => r.id === hit.id);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePersistentState } from "../../../lib/usePersistentState";
 import { useShortcut, type Shortcut } from "../rules/shortcut";
 import {
   Dices,
@@ -103,7 +104,8 @@ function RollButtons({
       <div
         key={spec.id}
         className={cx(
-          "flex min-h-14 items-center gap-1 rounded-lg border bg-well/50 p-1",
+          "flex items-center gap-1 rounded-lg border bg-well/50",
+          spec.skillNote ? "min-h-12 px-1" : "min-h-14 p-1",
           mode === "normal" ? "border-transparent" : edgeFrame(mode),
         )}
       >
@@ -128,6 +130,7 @@ function RollButtons({
           <span
             className={cx(
               "font-semibold tabular-nums",
+              spec.skillNote && !spec.autoFail.length && "text-base text-gold-soft",
               spec.autoFail.length > 0 && "text-crimson-soft",
             )}
           >
@@ -143,15 +146,18 @@ function RollButtons({
       </div>
     );
   });
-  return <Stack gap={6}>{buttons}</Stack>;
+  return <Stack gap={specs[0]?.skillNote ? 4 : 6}>{buttons}</Stack>;
 }
 
 const TRAINING = ["", "Proficient", "Expertise"] as const;
+
+type SkillFilter = "all" | "trained" | "pinned";
 
 type RollGroup = "saves" | "checks" | "skills";
 
 export function RollPanel({
   shortcut,
+  pins,
   sheet,
   setSheet,
   group,
@@ -162,8 +168,13 @@ export function RollPanel({
   group: RollGroup;
   onGroupChange: (group: RollGroup) => void;
   shortcut?: Shortcut;
+  pins: string[];
 }) {
   const gary = useGary();
+  const [filter, setFilter] = usePersistentState<SkillFilter>(
+    "gary-grapplesauce-combat:skill-filter",
+    "trained",
+  );
   const [result, setResult] = useState<ShownRoll | null>(null);
   const [details, setDetails] = useState(false);
   const { record, edgeFor, setEdge } = useRollLog();
@@ -202,8 +213,16 @@ export function RollPanel({
   );
   const skills = gary.skills.map(({ id, label, ability, bonus, proficiency }) => ({
     ...check(id, label, ability, bonus),
+    proficiency,
     skillNote: [ability.toUpperCase(), TRAINING[proficiency]].filter(Boolean).join(" · "),
   }));
+
+  const trained = skills.filter((skill) => skill.proficiency > 0);
+  const pinned = pins.flatMap((pin) =>
+    skills.filter((skill) => pin === "roll:" + skill.id),
+  );
+  const visibleSkills =
+    filter === "pinned" ? pinned : filter === "trained" ? trained : skills;
 
   function rollD20(spec: D20Spec) {
     const built = resolveD20({
@@ -309,7 +328,10 @@ export function RollPanel({
         type="button"
         disabled={!result}
         onClick={() => setDetails(true)}
-        className="flex h-14 w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-gold-soft disabled:text-muted"
+        className={cx(
+          "flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-gold-soft disabled:text-muted",
+          group === "skills" ? "h-12" : "h-14",
+        )}
         aria-live="polite"
       >
         <Dices className="size-4 shrink-0" aria-hidden />
@@ -331,7 +353,7 @@ export function RollPanel({
             <ChevronRight className="size-4" aria-hidden />
           </>
         ) : group === "skills" ? (
-          `Tap a skill to roll. Scroll for all ${skills.length}.`
+          "Tap a skill to roll. Set its mode on the right."
         ) : (
           "Tap a name to roll. Choose the mode on the right."
         )}
@@ -386,13 +408,45 @@ export function RollPanel({
       )}
       <div key={group} className="animate-fade-in">
         {group === "skills" ? (
-          <div
-            role="region"
-            aria-label="Skill checks"
-            className="h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-24rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-20rem),52rem)]"
-          >
-            <RollButtons specs={skills} onRoll={rollD20} />
-          </div>
+          <>
+            <div
+              role="group"
+              aria-label="Filter skills"
+              className="mb-2 grid grid-cols-3 border-b border-line"
+            >
+              {(
+                [
+                  ["all", "All", skills.length],
+                  ["trained", "Trained", trained.length],
+                  ["pinned", "Pinned", pinned.length],
+                ] as const
+              ).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={key === filter}
+                  onClick={() => setFilter(key)}
+                  className="inline-flex min-h-11 items-center justify-center gap-1 border-b-2 border-transparent text-[0.8125rem] font-medium tabular-nums text-muted hover:bg-raised/50 aria-pressed:border-gold aria-pressed:text-gold-soft"
+                >
+                  {label} <span className="text-xs">{count}</span>
+                </button>
+              ))}
+            </div>
+            <div
+              key={filter}
+              role="region"
+              aria-label="Skill checks"
+              className="h-[clamp(10rem,calc(100dvh-var(--toolbar-height)-26.75rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-23rem),52rem)]"
+            >
+              {visibleSkills.length ? (
+                <RollButtons specs={visibleSkills} onRoll={rollD20} />
+              ) : (
+                <p className="px-3 py-5 text-center text-sm text-muted">
+                  Pin skills in Favorites to see them here.
+                </p>
+              )}
+            </div>
+          </>
         ) : (
           <RollButtons specs={group === "saves" ? saves : checks} onRoll={rollD20} />
         )}

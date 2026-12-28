@@ -1,11 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import {
   Backpack,
   ArrowRight,
   Gem,
-  Shield,
-  Sword,
-  FlaskConical,
+  Search,
   BookOpen,
   ChevronDown,
   Check,
@@ -39,7 +37,6 @@ import {
   carriedEntry,
   catalogItem,
   itemSummary,
-  searchCatalog,
   type CatalogEntry,
 } from "../rules/itemCatalog";
 import { ItemCatalog, ItemReference } from "./ItemCatalog";
@@ -204,30 +201,6 @@ function GearStats() {
   );
 }
 
-function glyph(kind: string) {
-  if (/potion/i.test(kind)) return FlaskConical;
-  if (/armor|shield/i.test(kind)) return Shield;
-  if (/weapon/i.test(kind)) return Sword;
-  return Gem;
-}
-const catalogOptions = searchCatalog("", "all").map((entry) => ({
-  id: entry.name,
-  label: entry.name,
-  icon: glyph(entry.kind),
-  detail: [
-    entry.rarity ?? entry.kind,
-    magicItem(entry.name)?.effects.map(effectLabel).join(" · "),
-    entry.attunement ? "Attunement" : "",
-  ]
-    .filter(Boolean)
-    .join(" · "),
-  keywords: [
-    entry.kind,
-    entry.detail,
-    entry.name === "Stone of Good Luck" ? "luckstone" : "",
-  ].join(" "),
-}));
-
 type Preview = { id: string; entry?: CatalogEntry };
 function EquipmentPreview({
   inventory,
@@ -374,7 +347,6 @@ export function InventoryPanel({
   setInventory: (next: Inventory | ((prev: Inventory) => Inventory)) => void;
 }) {
   const [preview, setPreview] = useState<Preview>();
-  const [draft, setDraft] = useState("");
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -410,16 +382,7 @@ export function InventoryPanel({
     if (listRef.current) listRef.current.scrollTop = 0;
   }
 
-  function addItem(e: FormEvent) {
-    e.preventDefault();
-    const name = draft.trim();
-    if (!name) return;
-    const entry = catalogItem(name);
-    if (entry) {
-      addOfficial(entry);
-      setDraft("");
-      return;
-    }
+  function addCustom(name: string) {
     const id = itemId();
     setInventory((inv) => {
       return {
@@ -440,7 +403,7 @@ export function InventoryPanel({
         ],
       };
     });
-    setDraft("");
+    setEditing(null);
     if (listRef.current) listRef.current.scrollTop = 0;
   }
 
@@ -468,7 +431,6 @@ export function InventoryPanel({
               setInventory(next);
               setPreview(undefined);
               setBrowsing(false);
-              setDraft("");
               setEditing(null);
               if (listRef.current) listRef.current.scrollTop = 0;
             }}
@@ -492,11 +454,11 @@ export function InventoryPanel({
           <Stack gap={14}>
             <Button
               variant="primary"
-              icon={BookOpen}
+              icon={Plus}
               aria-haspopup="dialog"
               onClick={() => setBrowsing(true)}
             >
-              Browse official items
+              Add item
             </Button>
             <Drawer
               open={browsing}
@@ -507,44 +469,16 @@ export function InventoryPanel({
               <ItemCatalog
                 items={items}
                 onAdd={addOfficial}
+                onCustom={addCustom}
                 onPreview={(entry) => setPreview({ entry, id: itemId() })}
                 onClose={() => setBrowsing(false)}
               />
             </Drawer>
-            <form className="flex gap-2" onSubmit={addItem}>
-              <Picker
-                label="New item name"
-                value={draft}
-                options={catalogOptions}
-                onChange={setDraft}
-                placeholder="Item name"
-              />
-              <Button
-                type="submit"
-                variant="secondary"
-                icon={Plus}
-                className="shrink-0"
-                aria-label="Add to bag"
-                disabled={draft.trim() === ""}
-              >
-                <span>
-                  Add<span className="hidden sm:inline"> to bag</span>
-                </span>
-              </Button>
-            </form>
-            <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-              <span className="text-xs text-muted">
+            <div className="flex justify-between gap-2 text-xs text-muted">
+              <span>
                 {items.length} {items.length === 1 ? "item" : "items"}
-                <span className="hidden sm:inline"> · New gear goes in the bag</span>
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!catalogItem(draft)?.attunement && !magicItem(draft)}
-                onClick={() => setPreview({ id: itemId(), entry: catalogItem(draft) })}
-              >
-                Preview equip
-              </Button>
+              <span>Tap a name to edit</span>
             </div>
             <ul
               ref={listRef}
@@ -717,8 +651,8 @@ export function InventoryPanel({
             </div>
 
             <Text tone="tertiary">
-              Tap a name to edit it. Use the switch to preview equipment or take it off.
-              Undo reverses a swap in one step.
+              Use the switch to preview equipment or take it off. Undo reverses a swap in
+              one step.
             </Text>
           </Stack>
         </CardBody>
@@ -742,6 +676,7 @@ function ItemEditor({
   onDone: () => void;
 }) {
   const entry = carriedEntry(item);
+  const [linking, setLinking] = useState(false);
   const previousPreset = useRef(magicItem(entry?.name ?? ""));
 
   function setAka(aka: string) {
@@ -788,13 +723,32 @@ function ItemEditor({
       </label>
       <div className="flex flex-col gap-1">
         <span className={LABEL}>Real item (optional)</span>
-        <Picker
-          label="Real item (optional)"
-          placeholder="e.g. Ring of Protection"
-          value={item.aka}
-          onChange={setAka}
-          options={catalogOptions}
-        />
+        <div className="flex gap-1">
+          <input
+            className={FIELD + " min-w-0 flex-1"}
+            aria-label="Real item (optional)"
+            placeholder="e.g. Ring of Protection"
+            value={item.aka}
+            onChange={(event) => setAka(event.target.value)}
+          />
+          <Button icon={Search} aria-haspopup="dialog" onClick={() => setLinking(true)}>
+            Find
+          </Button>
+        </div>
+        <Drawer
+          open={linking}
+          title="Link a real item"
+          icon={BookOpen}
+          onClose={() => setLinking(false)}
+        >
+          <ItemCatalog
+            onLink={(entry) => {
+              setAka(entry.name);
+              setLinking(false);
+            }}
+            onClose={() => setLinking(false)}
+          />
+        </Drawer>
       </div>
       {entry && (
         <div className="rounded-lg bg-well px-2.5 pt-2 text-sm text-muted">

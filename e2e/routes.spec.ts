@@ -86,7 +86,7 @@ test("Gear browses official items, preserves nicknames and saves quantities", as
   page,
 }) => {
   await page.goto(gary + "/gear");
-  await page.getByRole("button", { name: "Browse official items" }).click();
+  await page.getByRole("button", { name: "Add item" }).click();
   const catalog = page.getByRole("dialog", { name: "Item catalog" });
   const search = catalog.getByRole("searchbox", { name: "Search items" });
   await expect(catalog.getByText("533 items")).toBeVisible();
@@ -263,7 +263,7 @@ test.describe("production routes", () => {
         page.getByRole("switch", { name: "Equip Lifting Belt" }),
       ).toBeVisible();
       await expect(page).toHaveURL(/\/gear$/);
-      if (isMobile) await tab(page, "Gear").click();
+      if (isMobile) await tab(page, "More").click();
       const bio = page.getByRole(isMobile ? "button" : "tab", {
         name: "Bio",
         exact: true,
@@ -277,28 +277,54 @@ test.describe("production routes", () => {
   });
 });
 
-test("the searchable picker accepts keyboard input and adds to the bag", async ({
+test("the catalog supports keyboard entry, custom items and linking a nickname", async ({
   page,
 }) => {
   await page.goto(gary + "/gear");
-  const trigger = page.getByRole("button", { name: "Browse New item name" });
+  const trigger = page.getByRole("button", { name: "Add item" });
   await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "New item name" });
-  const search = dialog.getByRole("combobox");
+  const dialog = page.getByRole("dialog", { name: "Item catalog" });
+  const search = dialog.getByRole("searchbox");
   await search.fill("amulet of health");
-  await expect(dialog.getByRole("option", { name: /Amulet of Health/ })).toHaveCSS(
+  await expect(dialog.getByRole("button", { name: "Add Amulet of Health" })).toHaveCSS(
     "cursor",
     "pointer",
   );
   await search.press("Enter");
-  await expect(page.getByRole("textbox", { name: "New item name" })).toHaveValue(
-    "Amulet of Health",
-  );
-  await page.getByRole("button", { name: "Add to bag" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Added Amulet of Health");
+  await search.fill("Championship gloves");
+  await dialog.getByRole("button", { name: /Create .Championship gloves/ }).click();
+  await expect(dialog).toBeHidden();
   await expect(
     page.getByRole("switch", { name: "Equip Amulet of Health" }),
   ).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText("Attuned 3/3")).toBeVisible();
+  await page.getByRole("button", { name: /^Championship gloves/ }).click();
+  await page.getByRole("button", { name: "Find", exact: true }).click();
+  const link = page.getByRole("dialog", { name: "Link a real item" });
+  await link.getByRole("searchbox").fill("luckstone");
+  await link.getByRole("button", { name: "Link Stone of Good Luck" }).click();
+  await expect(page.getByRole("textbox", { name: "Real item (optional)" })).toHaveValue(
+    "Stone of Good Luck",
+  );
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+    "Championship gloves",
+  );
+});
+
+test("previewing an official item doesn’t add it until confirmed", async ({ page }) => {
+  await page.goto(gary + "/gear");
+  await page.getByRole("button", { name: "Add item" }).click();
+  const dialog = page.getByRole("dialog", { name: "Item catalog" });
+  await dialog.getByRole("searchbox").fill("amulet of health");
+  await dialog.getByText("Amulet of Health", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Preview equip" }).click();
+  const preview = page.getByRole("dialog", { name: "Equipment preview" });
+  await expect(preview.getByRole("button", { name: "Swap & equip" })).toBeDisabled();
+  await preview.getByRole("button", { name: "Add to bag" }).click();
+  await expect(
+    page.getByRole("switch", { name: "Equip Amulet of Health" }),
+  ).toHaveAttribute("aria-checked", "false");
 });
 
 test("favorites persist, a pinned skill uses the live roll, and the table has no editing controls", async ({
@@ -321,6 +347,10 @@ test("favorites persist, a pinned skill uses the live roll, and the table has no
     await menu.getByRole("button", { name: /^Survival/ }).click();
   } else await page.getByRole("button", { name: "Favorite · Survival" }).click();
   await expect(page).toHaveURL(/roll\/skills$/);
+  await page.getByRole("button", { name: "Pinned 2" }).click();
+  await expect(
+    page.getByRole("region", { name: "Skill checks" }).getByRole("button").first(),
+  ).toContainText("Survival");
   await expect(page.getByRole("button", { name: /^Dice, latest/ })).toBeVisible();
   if (isMobile) await tab(page, "More").click();
   await page.getByRole("link", { name: "Table display", exact: true }).click();

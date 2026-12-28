@@ -249,6 +249,39 @@ label:has(input:disabled, select:disabled) {
   .strike-stamp {
     animation: stamp 160ms cubic-bezier(0.2, 0.8, 0.25, 1);
   }
+  .strike-critical {
+    animation:
+      stamp 180ms var(--ease-arrive),
+      critical-flash 680ms ease-out;
+  }
+  @keyframes critical-flash {
+    25% {
+      background-color: color-mix(in srgb, var(--color-gold) 34%, transparent);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--color-gold) 40%, transparent);
+    }
+  }
+
+  .grapple-grip {
+    animation: tighten-grip 360ms var(--ease-arrive);
+  }
+  @keyframes tighten-grip {
+    0% {
+      rotate: -18deg;
+      scale: 1.2;
+    }
+    45% {
+      rotate: 4deg;
+      scale: 0.82;
+    }
+  }
+
+  /* Only a pip changing from empty to full gets the bounce. */
+  .moxie-filled {
+    scale: 1;
+    transition:
+      background-color 220ms ease-out,
+      scale 460ms cubic-bezier(0.12, 5, 0.28, 1);
+  }
   @keyframes stamp {
     from {
       scale: 1.25;

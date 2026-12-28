@@ -71,7 +71,7 @@ function modes(page: Page) {
     ["roll/skills", page.getByRole("region", { name: "Skill checks" })],
     ["status", page.getByRole("button", { name: "Clear all conditions" })],
     ["rest", page.getByRole("button", { name: "Short rest", exact: true })],
-    ["gear", page.getByRole("button", { name: "Browse official items" })],
+    ["gear", page.getByRole("button", { name: "Add item" })],
     ["bio", page.getByText("Personality & biography")],
   ] as const;
 }
@@ -156,7 +156,9 @@ for (const [desktop, phone] of [
       await page.goto(gary + path);
       await expect(ready).toBeVisible();
       await expect(page.getByRole("tab", { selected: true }).first()).toHaveText(
-        new RegExp("^" + path.split("/")[0] + "$", "i"),
+        width < 1024 && ["gear", "rest", "bio"].includes(path)
+          ? "More"
+          : new RegExp("^" + path.split("/")[0] + "$", "i"),
       );
       const overflow = await page
         .locator("#root")
@@ -167,6 +169,7 @@ for (const [desktop, phone] of [
 }
 
 test("the production sheet matches the reviewed layouts", async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
   // System fonts and the sign-in control must match the Linux production run.
   test.skip(
     process.platform !== "linux" ||
@@ -196,6 +199,16 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
     await page.goto(gary + path);
     await expect(ready).toBeVisible();
     await compare(path.replace("/", "-"));
+    if (path === "gear") {
+      await ready.click();
+      const catalog = page.getByRole("dialog", { name: "Item catalog" });
+      await catalog.getByRole("searchbox").fill("ring of protection");
+      await catalog.getByText("Ring of Protection", { exact: true }).click();
+      await expect(catalog.getByRole("button", { name: "Preview equip" })).toBeVisible();
+      await compare("catalog");
+      await catalog.getByRole("button", { name: "Done" }).click();
+      await expect(catalog).toBeHidden();
+    }
   }
   if (isMobile) {
     await page.setViewportSize({ width: 320, height: 667 });

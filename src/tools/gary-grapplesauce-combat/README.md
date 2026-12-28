@@ -62,7 +62,8 @@ On phones, the four main tabs are **Play**, **HP**, **Roll** and **Status**. Ope
 
 - Expand **Gary’s numbers** below the bag to see all six scores, then AC, to hit, damage, Str save, Athletics, initiative, speed, max HP. Each tile shows how much gear adds (“+13 gear” / “base”). Hover or long-press a tile to see which items are responsible. Values pop when they change.
 - Items can carry **effects**: AC, all saves, all ability checks (also skills and initiative), unarmed attack, unarmed damage, speed, initiative, “Str becomes N” (no effect if already higher), or “Str ±N”. Effects count only while the item is **equipped**, has quantity > 0, and is **attuned** if it requires attunement.
-- **Browse official items** searches the [SRD 5.2.1](https://www.dndbeyond.com/srd) offline. Tap a name for details and a link to the rules. Tap **+** to put a copy in Gary’s bag. If he already carries the item, even under a nickname, the quantity goes up. Adding gear costs no coins.
+- **Add item** searches the [SRD 5.2.1](https://www.dndbeyond.com/srd) offline. Tap a name for details and a link to the rules. Tap **+** to put a copy in Gary’s bag. If he already carries the item, even under a nickname, the quantity goes up. Adding gear costs no coins.
+- For a custom item, type a name and tap **Create**. To link it to the catalog later, tap its name in the bag and choose **Find** beside **Real item**. Gary keeps the nickname, notes and custom effects.
 - **Boosts** shows items with automatic stat changes. New items go into the bag unequipped. Use **Preview equip** or tap an item’s switch to see what would change. When all three slots are full, choose an item to take off. Undo reverses both sides of a swap.
 - The catalog in `rules/srdItems.json` draws on the equipment tables (pp. 91–102) and Magic Items A–Z (pp. 209–253). It lists variants separately and shortens descriptions. Gear loads this file separately from combat. Keep automatic effects in `MAGIC_ITEMS` in `rules/inventoryData.ts`. The catalog shows the source and license under **SRD 5.2.1**.
 - Everything downstream follows: header stats, Roll tab bonuses, plan text (Brace Up, Compression Lock, Mage Slayer), dice buttons, bloodied threshold, and max HP (Con items). If max HP drops below current HP, current HP is capped.
@@ -97,6 +98,7 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 ### Decision tree behavior
 
 - **Abilities** (`rules/ability.ts`) are one record per move: cost, trigger, effects, chips, and the glossary line. `rules/actions.ts` re-exports that catalog. A trigger of `choose` or `as-you-attack` is “Before you swing.” `on-hit` is “When you hit.” Anything else is “When it comes up.” Haymaker is called as you attack, before you know the result. Hard Knocks, the push, and Stop and Drop wait for a hit. Dig Deep can be taken with nothing having happened. The glossary copies those records, and keeps separate entries only for things that are not buttons (Moxie, Iron Chin, Bloodied, Squared Circle). Every move is in at least one plan. To add custom moves, open **Choose a move → Manage moves**.
+- Tap **Play** again to scroll to the top of your current plan. **Back** takes you up one step. **Play menu** returns to Quick actions without resetting your turn. On a phone, **More** opens Rest, Gear, Bio and the table display.
 - **Choose a move** lists the turn plans from `rules/playbooks.ts` alongside custom plans. **Reaction options** and **Failed check** use the same catalog.
 - **All moves** lets you search by name or browse by action type. Tap ⓘ to read a rule, even if the move is unavailable.
 - **Attack** and **Deal damage** show one strike at a time. Call **Haymaker** before rolling. It costs 1 Moxie. A hit refunds the point and deals maximum damage. A miss spends it.
@@ -143,7 +145,9 @@ Buttons use the same condition math as the effects card (Exhaustion −2 per lev
 | Ability checks | Str +5, Dex +3, Con +3, Int +0, Wis +2, Cha +1                   |
 | Skills         | All 18 skills in D&D Beyond order                                |
 
-Under **Roll → Skills**, tap a skill to roll it. Each row shows the ability and current bonus. Gary has expertise in Athletics (+13) and proficiency in Animal Handling (+6), Insight (+6), Nature (+4) and Perception (+6). The other skills use the corresponding ability check bonus.
+**Roll → Skills** starts on **Trained**. **All** lists all 18 skills in D&D Beyond order. **Pinned** follows the order in **Favorites**. Each device remembers the last filter you used.
+
+Tap a skill to roll it. Each row shows the ability and current bonus. Gary has expertise in Athletics (+13) and proficiency in Animal Handling (+6), Insight (+6), Nature (+4) and Perception (+6). The other skills use the corresponding ability check bonus.
 
 Tap **Roll initiative** on Play or Status on a phone, or under the stats on desktop. The mode selector shows the effect of conditions, buffs and your manual choice. A manual choice lasts one roll.
 
@@ -165,7 +169,9 @@ Open **Status** for the effects on Gary’s rolls and movement. Athletics is und
 
 **Buffs** (the row under Grapples) are spells other people put on Gary: Guidance, Resistance, Bless, Bardic Inspiration, advantage on one ability’s checks, and Shield of Faith (+2 AC). Armed buffs are added on the roll they match: Guidance on a check or initiative, Resistance on a save (including a death save), Bless on an attack or save, Bardic Inspiration on any of those, advantage on checks with that ability. One-shot dice then drop off. Pause a chip first if that roll should not spend it. A natural 1 or natural 20 on an attack or death save does not spend a one-shot die. Bless and Shield of Faith stay until removed. A short or long rest clears them.
 
-**This turn** shows whether Gary’s Action, Bonus and Reaction are ready, used or blocked. Tap the pencil to record table actions. Use **Undo** to restore a move you rolled here. **Reset turn** clears all three, the strikes, Hard Knocks and the tavern push.
+**This turn** shows whether Gary’s Action, Bonus and Reaction are ready, used or blocked. Tap the pencil to record table actions. Use **Undo** to restore a move you rolled here. **Reset turn** becomes available once there’s something to clear. It resets all three, the strikes, Hard Knocks, the tavern push and the turn totals.
+
+On desktop, look below Quick actions for damage dealt and Moxie spent this turn, plus the last three rolls. Damage includes Hard Knocks and every enemy hit by Compression Lock. The recap counts physical damage rolls separately because Gary doesn’t know their totals. It works even when you aren’t recording a session.
 
 On an attack roll the app calls a natural 20 a hit and a natural 1 a miss. For any other result, compare the total with the target’s AC and tap **Hit** or **Miss**. Open **On-hit options** for Hard Knocks, Push 5 ft, Grapple and Shove.
 

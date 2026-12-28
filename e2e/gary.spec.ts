@@ -30,10 +30,14 @@ test("offers a hit die and a two-tap sheet reset", async ({ page }) => {
   await expect(page.getByText("Tap Reset sheet again")).toBeVisible();
 });
 
-test("tapping Play again leaves a plan", async ({ page }) => {
+test("tapping Play keeps the plan until Play menu is chosen", async ({ page }) => {
   await page.getByRole("button", { name: "Choose a move" }).click();
   await page.getByRole("button", { name: "Deal damage", exact: true }).click();
+  const menu = page.getByRole("button", { name: "Play menu" });
+  await expect(menu).toBeVisible();
   await page.getByRole("tab", { name: "Play" }).click();
+  await expect(menu).toBeVisible();
+  await menu.click();
   await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
 });
 
@@ -301,10 +305,50 @@ test("a phone tracks two holds and releases one at a time without moving the con
   ).toBe(true);
 });
 
+test("the desktop recap keeps rolls across turns and counts real damage and Moxie", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  const recap = page.getByRole("region", { name: "Combat recap" });
+  await expect(recap).toContainText("No rolls yet");
+  const before = await button("Cheat sheet").boundingBox();
+  await button("Set Moxie, 5 of 5").click();
+  await button("Set Moxie to 4").click();
+  await button(/^Attack \+9/).click();
+  await button("Use my dice").click();
+  await button("Hit").click();
+  await button(/^Critical hit,/).click();
+  await expect(page.locator(".strike-critical")).toHaveCSS("animation-name", "none");
+  await button(/^On-hit options/).click();
+  await button("Grapple").click();
+  await expect(button("Grappled").locator(".grapple-grip")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await button("Done").click();
+  await button("Roll damage").click();
+  await button("Play menu").click();
+  await expect(recap).toContainText("Unarmed damage · crit");
+  const damage = await recap.getByRole("listitem").locator("span").last().innerText();
+  expect(Number(damage)).toBeGreaterThan(0);
+  await expect(recap.locator("dd")).toHaveText([damage, "1"]);
+  expect(await button("Cheat sheet").boundingBox()).toEqual(before);
+  await button("Reset turn").click();
+  await expect(recap.locator("dd")).toHaveText(["0", "0"]);
+  await expect(recap).toContainText("Unarmed damage · crit");
+  await expect(button("Reset turn")).toBeDisabled();
+  await button("Undo").click();
+  await expect(recap.locator("dd")).toHaveText([damage, "1"]);
+});
+
 test("manual turn edits require a deliberate tap and leave the guide available", async ({
   page,
 }) => {
   const usage = page.getByRole("button", { name: /^Edit turn usage/ });
+  const reset = page.getByRole("button", { name: "Reset turn" });
+  await expect(reset).toBeDisabled();
   await usage.click();
   const dialog = page.getByRole("dialog", { name: "Edit turn usage" });
   await expect(
@@ -313,8 +357,10 @@ test("manual turn edits require a deliberate tap and leave the guide available",
   await dialog.getByRole("button", { name: /Reaction Mark used/ }).click();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(usage).toHaveAccessibleName(/Reaction used/);
+  await expect(reset).toBeEnabled();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(usage).toHaveAccessibleName(/Reaction ready/);
+  await expect(reset).toBeDisabled();
 });
 
 test("reduced motion skips the 3D throw and preserves the result", async ({ page }) => {
@@ -369,6 +415,16 @@ test("a phone can roll the last skill and read the result without scrolling back
   await page.getByRole("tab", { name: "Roll", exact: true }).click();
   await page.getByRole("tab", { name: "Skills" }).click();
   const skills = page.getByRole("region", { name: "Skill checks" });
+  const filters = page.getByRole("group", { name: "Filter skills" });
+  await expect(filters.getByRole("button", { name: "Trained 5" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(skills.getByRole("button")).toHaveCount(5);
+  await filters.getByRole("button", { name: "Pinned 1" }).click();
+  await expect(skills.getByRole("button")).toHaveCount(1);
+  await expect(skills.getByRole("button")).toContainText("Athletics");
+  await filters.getByRole("button", { name: "All 18" }).click();
   await expect(skills.getByRole("button")).toHaveCount(18);
   await expect(
     skills.getByRole("button", { name: /Animal Handling \+6.*WIS.*Proficient/ }),

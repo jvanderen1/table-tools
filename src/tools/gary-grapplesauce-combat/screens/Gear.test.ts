@@ -34,6 +34,26 @@ it("adds several items without closing the catalog or taking an attunement slot"
   ).toHaveLength(1);
 });
 
+it("never guesses between multiple matches or creates an official item hidden by a filter", () => {
+  render(createElement(Gear));
+  fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+  const catalog = within(screen.getByRole("dialog", { name: "Item catalog" }));
+  const search = catalog.getByLabelText("Search items");
+  fireEvent.change(search, { target: { value: "potion" } });
+  fireEvent.keyDown(search, { key: "Enter" });
+  expect(
+    catalog
+      .getByRole("list", { name: "Catalog results" })
+      .contains(document.activeElement),
+  ).toBe(true);
+  fireEvent.click(catalog.getByRole("tab", { name: "Boosts" }));
+  fireEvent.change(search, { target: { value: "Bag of Holding" } });
+  fireEvent.keyDown(search, { key: "Enter" });
+  expect(catalog.queryByRole("button", { name: /Create/ })).toBeNull();
+  fireEvent.click(catalog.getByRole("button", { name: "Done" }));
+  expect(screen.getByRole("list", { name: "6 items" })).toBeTruthy();
+});
+
 it("keeps nicknames, custom effects and notes when linking an existing item", () => {
   render(createElement(Gear));
   fireEvent.click(screen.getByRole("button", { name: /^Brass Knuckles/ }));

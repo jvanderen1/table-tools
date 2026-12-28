@@ -34,12 +34,13 @@ import {
 import { ABILITIES, ABILITY_NAME } from "../rules/conditions";
 import {
   addFromCatalog,
+  attunementLabel,
   carriedEntry,
   catalogItem,
   itemSummary,
   type CatalogEntry,
 } from "../rules/itemCatalog";
-import { attunementLabel, ItemCatalog, ItemReference } from "./ItemCatalog";
+import { ItemCatalog, ItemReference } from "./ItemCatalog";
 import {
   BARE_GARY,
   computeGary,

@@ -2,6 +2,7 @@ import { useDeferredValue, useRef, useState } from "react";
 import { ChevronRight, ExternalLink, Link2, Plus, Search } from "lucide-react";
 import { Button, Segmented, fieldClass } from "../../../ui";
 import {
+  attunementLabel,
   carriedEntry,
   catalogItem,
   itemSummary,
@@ -24,13 +25,6 @@ const FILTERS = [
   { id: "boosts", label: "Boosts" },
 ] as const;
 const PAGE_SIZE = 30;
-
-export function attunementLabel(entry: CatalogEntry) {
-  if (!entry.attunement) return null;
-  return entry.attunement === "Required"
-    ? "Requires attunement"
-    : `Requires attunement by ${entry.attunement}`;
-}
 
 export function ItemReference({ entry }: { entry: CatalogEntry }) {
   return (

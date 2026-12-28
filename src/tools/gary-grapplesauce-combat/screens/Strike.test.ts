@@ -311,6 +311,20 @@ it("shows both grapple AC values with Shield of Faith and applies cover only aga
   expect(button(/^Roll Dexterity save \+4/)).toBeTruthy();
 });
 
+it("remembers the skill filter without inventing pins when Favorites is empty", async () => {
+  localStorage.setItem(prefix + "pins", "[]");
+  const view = await mountTool(base + "/roll/skills");
+  await screen.findByRole("region", { name: "Skill checks" });
+  tap("Pinned 0");
+  expect(screen.getByText(/Pin skills in Favorites/)).toBeTruthy();
+  tap("All 18");
+  view.unmount();
+  await mountTool(base + "/roll/skills");
+  const checks = await screen.findByRole("region", { name: "Skill checks" });
+  expect(button("All 18").getAttribute("aria-pressed")).toBe("true");
+  expect(within(checks).getAllByRole("button")).toHaveLength(18);
+});
+
 it("rolls new skills with Exhaustion, ability-specific buffs and one-use Guidance", async () => {
   localStorage.setItem(prefix + "tab", JSON.stringify("roll"));
   localStorage.setItem(

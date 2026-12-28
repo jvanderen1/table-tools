@@ -22,6 +22,13 @@ export type CatalogEntry = {
 
 export type CatalogFilter = "all" | "gear" | "magic" | "boosts";
 
+export function attunementLabel(entry: CatalogEntry) {
+  if (!entry.attunement) return null;
+  return entry.attunement === "Required"
+    ? "Requires attunement"
+    : `Requires attunement by ${entry.attunement}`;
+}
+
 export function itemSummary(entry: CatalogEntry) {
   return [entry.kind, entry.rarity, entry.cost, entry.weight].filter(Boolean).join(" · ");
 }

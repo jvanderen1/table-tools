@@ -2,6 +2,14 @@
 
 Phone-friendly play aid for **Gary Grapplesauce** at the table. Live at [jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat).
 
+## Gary’s reactions
+
+In Settings, choose **Portrait** or **Full body**. Tap Gary to try a move without editing the sheet. He stands still between moves. With reduced motion on, tap a move to see its pose and tap again to return to his current stance. Each device starts with reactions off.
+
+The first use downloads the viewer and front painting. The service worker saves both for offline play. The other three views in `art/` are references. The large viewer uses WebGPU when available. Small views, still poses and the fallback renderer draw the same mesh on the CPU.
+
+Edit `rules/poses.ts` for timing and poses, `figure/mesh.ts` for the rig and `rules/reactions.ts` for sheet events. The hand mesh includes a fist and an open grip. To rebuild it from the repository root with Blender 4.5 LTS, run `blender -b -t 2 -P scripts/gary-hands.py`. The script also runs with Python 3.11 and `bpy==4.5.18`. Commit the updated `art/Gary-hand.json` with the script. The app build reads the export directly.
+
 ## Who is Gary?
 
 - **Player:** ClericOfWisdom (this tool’s owner)

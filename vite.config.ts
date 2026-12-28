@@ -20,21 +20,34 @@ export default defineConfig({
       injectRegister: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,jpg,webmanifest}", "**/*latin*.woff2"],
-        // Cache the optional character texture and Firebase only after first use.
-        globIgnores: ["**/firebase-*.js", "**/Gary*Front-*.jpg"],
+        // A service worker install must not download the optional viewer, even
+        // when the app starts directly on Gary's sheet.
+        globIgnores: [
+          "**/firebase-*.js",
+          "assets/GaryCompanion-*.{js,css}",
+          "assets/Gary*-*.{jpg,png}",
+        ],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
         // Prompt mode waits for SKIP_WAITING. Claiming clients lets the
         // waiting worker take this page so Reload can refresh into it.
         clientsClaim: true,
         runtimeCaching: [
-          // Optional character art is available offline after the first use.
+          // The lazy chunk, its stylesheet and artwork share a bounded cache.
           {
             urlPattern: ({ sameOrigin, url }) =>
               sameOrigin &&
-              /\/assets\/Gary(?:%20|_|-)?Front-[^/]+\.jpg$/.test(url.pathname),
+              /\/assets\/Gary(?:Companion-[^/]+\.(?:js|css)|[^/]*-[^/]+\.(?:jpg|png|webp|glb|bin))$/.test(
+                url.pathname,
+              ),
             handler: "CacheFirst",
-            options: { cacheName: "gary-reactions", expiration: { maxEntries: 2 } },
+            options: {
+              cacheName: "gary-reactions",
+              // On first install, CACHE_URLS fetches without the Origin header
+              // of module preloads. These same-origin, hashed files are identical.
+              matchOptions: { ignoreVary: true },
+              expiration: { maxEntries: 12 },
+            },
           },
           {
             urlPattern: ({ sameOrigin, url }) =>

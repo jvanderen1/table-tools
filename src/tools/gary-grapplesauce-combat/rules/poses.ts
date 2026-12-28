@@ -14,6 +14,9 @@ const neutral = {
   nod: 0,
   eyes: 0,
   tension: 0,
+  open: 0,
+  towel: 0,
+  jaw: 0,
   left: 24,
   lift: 0,
   cross: 13,
@@ -25,14 +28,14 @@ const neutral = {
 };
 export type Pose = typeof neutral;
 const guard = {
-  left: 12,
-  lift: 19,
-  cross: -26,
-  curl: 148,
-  right: 10,
-  farLift: 15,
-  farCross: -22,
-  farCurl: 156,
+  left: 7,
+  lift: 35,
+  cross: -23,
+  curl: 152,
+  right: 5,
+  farLift: 39,
+  farCross: -21,
+  farCurl: 158,
   drop: 17,
   lean: 7,
   nod: 5,
@@ -40,7 +43,24 @@ const guard = {
   tension: 0.5,
 };
 const stances: Record<Stance, Partial<Pose>> = {
-  ready: {},
+  // Hold a little weight over the rear foot between gestures. No idle loop.
+  ready: {
+    turn: -7,
+    hips: -3,
+    bank: 1,
+    shift: 11,
+    drop: 7,
+    head: -2,
+    gaze: 3,
+    left: 19,
+    lift: 8,
+    cross: 4,
+    curl: 19,
+    right: 21,
+    farLift: -2,
+    farCross: 10,
+    farCurl: 7,
+  },
   guard,
   bloodied: {
     head: 6,
@@ -48,6 +68,7 @@ const stances: Record<Stance, Partial<Pose>> = {
     lean: 6,
     nod: 9,
     eyes: 0.34,
+    jaw: 0.21,
     drop: 17,
     shift: 22,
     lift: -7,
@@ -58,6 +79,8 @@ const stances: Record<Stance, Partial<Pose>> = {
     head: 16,
     nod: 23,
     eyes: 1,
+    open: 0.56,
+    jaw: 0.48,
     bank: 7,
     drop: 62,
     shift: -21,
@@ -86,6 +109,7 @@ const stances: Record<Stance, Partial<Pose>> = {
     gaze: -6,
     nod: 7,
     eyes: 0.79,
+    jaw: 0.43,
     drop: 21,
     shift: -14,
     left: 29,
@@ -112,8 +136,8 @@ const stances: Record<Stance, Partial<Pose>> = {
 };
 
 export const timing: Record<Reaction, { ms: number; peak: number }> = {
-  punch: { ms: 1080, peak: 0.445 },
-  grapple: { ms: 1260, peak: 0.61 },
+  punch: { ms: 1150, peak: 0.458 },
+  grapple: { ms: 1260, peak: 0.37 },
   rally: { ms: 1410, peak: 0.55 },
   hurt: { ms: 940, peak: 0.175 },
   recover: { ms: 1460, peak: 0.57 },
@@ -126,57 +150,66 @@ export const timing: Record<Reaction, { ms: number; peak: number }> = {
 type Beat = [number, Partial<Pose>];
 const load = {
   ...guard,
-  hips: 12,
-  shift: -43,
-  drop: 42,
-  turn: 25,
-  bank: -6,
-  lean: 11,
-  gaze: -6,
-  head: 6,
-  lift: 0,
-  left: 21,
-  curl: 139,
-  farLift: 33,
-  farCurl: 140,
-  eyes: 0.15,
+  towel: 12,
+  hips: 16,
+  shift: -54,
+  drop: 56,
+  turn: 28,
+  bank: -7,
+  lean: 13,
+  gaze: -11,
+  head: 7,
+  nod: 9,
+  lift: 21,
+  left: 14,
+  cross: -21,
+  curl: 143,
+  right: 5,
+  farLift: 47,
+  farCross: -13,
+  farCurl: 156,
+  eyes: 0.18,
 };
 const extend = {
   ...guard,
-  hips: -16,
-  shift: 34,
-  turn: -35,
-  lean: 12,
-  bank: 2,
-  drop: 26,
-  head: 4,
-  gaze: 12,
-  nod: 8,
+  towel: -33,
+  jaw: 0.53,
+  hips: -21,
+  shift: 38,
+  turn: -38,
+  lean: 14,
+  bank: 6,
+  drop: 22,
+  head: -4,
+  gaze: 9,
+  nod: 9,
   tension: 1,
-  left: 9,
-  lift: 94,
-  cross: -11,
-  curl: 108,
-  right: 18,
-  farLift: 30,
-  farCross: -11,
-  farCurl: 162,
+  left: 3,
+  lift: 97,
+  cross: -8,
+  curl: 107,
+  right: 4,
+  farLift: 51,
+  farCross: -17,
+  farCurl: 158,
 };
 // prettier-ignore
 const beats:Record<Reaction,Beat[]>={
   punch:[
-    [.17,{...guard,turn:14,shift:-21,drop:22,curl:108,farCurl:128,nod:9}],
-    [.30,load],
-    [.395,{...extend,shift:19,turn:-21,bank:-4,left:24,lift:59,cross:-16,curl:124,eyes:.13}],
-    [.445,extend],
-    [.54,{...extend,shift:41,hips:-10,turn:-26,drop:36,head:-4,nod:12,lift:51,cross:-19,curl:132,left:24,eyes:.3}],
-    [.70,{...guard,shift:9,drop:27,bank:2,head:-4,turn:-4,eyes:.05}],
-    [.91,{shift:-4,nod:-2,head:2,curl:14,farCurl:28,farLift:-6,lift:-5}]
+    [.155,{...guard,turn:11,shift:-13,drop:21,lift:20,curl:89,farCurl:111,nod:8}],
+    [.285,load],
+    [.365,{...load,towel:5,hips:-13,turn:2,bank:-2,shift:-8,drop:44,lift:45,curl:139,left:17,farLift:48,farCross:-18,nod:10}],
+    [.416,{...extend,towel:-18,shift:29,turn:-29,bank:3,left:12,lift:72,cross:-15,curl:121,eyes:.18}],
+    [.458,extend],
+    [.494,{...extend,towel:-38,shift:47,turn:-37,lift:94,curl:109,lean:16,drop:28,head:-6,eyes:.17}],
+    [.60,{...guard,towel:12,shift:33,turn:-17,hips:-10,drop:44,lean:12,bank:4,lift:47,curl:143,farLift:48,nod:12,gaze:6,head:-3,eyes:.36}],
+    [.707,{...guard,towel:19,shift:3,drop:26,bank:1,head:2,turn:3,eyes:.04}],
+    [.86,{shift:-5,towel:-8,turn:4,nod:-2,head:2,curl:40,farCurl:65,farLift:3,lift:2}]
   ],
   miss:[
     [.29,load],
-    [.43,{...extend,cross:-8,curl:105,shift:45}],
-    [.54,{...extend,shift:60,turn:-39,bank:7,left:4,lift:55,cross:-26,curl:80,lean:16,nod:17,drop:44,head:-9}],
+    [.43,{...extend,cross:-14,curl:103,shift:44}],
+    [.54,{...extend,towel:-42,shift:64,turn:-46,bank:10,left:3,lift:69,cross:-32,curl:91,lean:19,nod:17,drop:60,head:-9}],
     [.74,{...guard,turn:-7,head:6,shift:21,drop:29,lean:6,eyes:.51}]
   ],
   brace:[
@@ -185,40 +218,41 @@ const beats:Record<Reaction,Beat[]>={
     [.66,{...guard,shift:13,turn:9,lean:4,nod:7,bank:-3}]
   ],
   grapple:[
-    [.2,{left:35,right:32,lift:32,farLift:26,cross:-8,farCross:-12,curl:85,farCurl:94,lean:6,shift:-18,hips:9,drop:34,turn:13,nod:7}],
-    [.37,{left:39,right:34,lift:58,farLift:53,cross:-23,farCross:-16,curl:98,farCurl:116,shift:9,drop:54,lean:14,turn:-7,nod:5,head:-6,tension:.6}],
-    [.61,{left:8,right:9,lift:12,farLift:16,cross:-60,farCross:-53,curl:88,farCurl:129,turn:-17,hips:-10,shift:28,nod:12,head:-8,lean:6,eyes:.45,drop:22,tension:1}],
-    [.77,{...guard,turn:-6,shift:16,drop:11,cross:-41,curl:112,farCross:-45,farCurl:131,gaze:9,nod:2}]
+    [.2,{open:.73,left:35,right:32,lift:32,farLift:26,cross:-8,farCross:-12,curl:85,farCurl:94,lean:6,shift:-18,hips:9,drop:34,turn:13,nod:7}],
+    [.37,{open:1,towel:-13,left:17,right:19,lift:74,farLift:68,cross:-22,farCross:-17,curl:111,farCurl:122,shift:9,drop:67,lean:14,turn:-7,nod:5,head:-6,tension:.6}],
+    [.48,{open:.52,towel:-19,jaw:.48,left:12,right:13,lift:63,farLift:48,cross:-38,farCross:-47,curl:98,farCurl:132,shift:32,drop:59,lean:12,turn:-13,nod:9,tension:1}],
+    [.61,{towel:11,jaw:.31,left:5,right:5,lift:22,farLift:29,cross:-66,farCross:-58,curl:105,farCurl:141,turn:-17,hips:-10,shift:28,nod:12,head:-8,lean:6,eyes:.45,drop:22,tension:1}],
+    [.77,{...guard,towel:-6,turn:-6,shift:16,drop:11,cross:-41,curl:112,farCross:-45,farCurl:131,gaze:9,nod:2}]
   ],
   hurt:[
-    [.095,{bank:4,turn:9,head:6,gaze:11,nod:-8,eyes:.95,shift:6,drop:5,farCross:5,tension:.91}],
-    [.175,{bank:7,turn:23,head:14,gaze:27,nod:-14,lean:-5,eyes:1,shift:21,drop:24,left:32,lift:14,curl:38,farCurl:20,farLift:-11,farCross:1,tension:1}],
-    [.37,{bank:2,turn:11,head:7,nod:9,eyes:.7,shift:43,drop:51,lean:4,left:24,lift:6,cross:-29,curl:105,right:21,farCurl:50,farCross:-9,tension:.8}],
-    [.57,{bank:-3,turn:-6,head:-5,gaze:-7,nod:16,lean:8,shift:22,drop:32,eyes:.31,cross:-42,lift:18,curl:134,farCurl:80,farCross:-13}],
+    [.095,{jaw:.42,bank:4,turn:9,head:6,gaze:11,nod:-8,eyes:.95,shift:6,drop:5,farCross:5,tension:.91}],
+    [.175,{jaw:1,towel:24,bank:7,turn:23,head:14,gaze:27,nod:-14,lean:-5,eyes:1,shift:21,drop:24,left:32,lift:14,curl:38,farCurl:20,farLift:-11,farCross:1,tension:1}],
+    [.37,{jaw:.76,towel:-17,bank:2,turn:11,head:7,nod:9,eyes:.7,shift:43,drop:51,lean:4,left:24,lift:6,cross:-29,curl:105,right:21,farCurl:50,farCross:-9,tension:.8}],
+    [.57,{jaw:.3,towel:12,bank:-3,turn:-6,head:-5,gaze:-7,nod:16,lean:8,shift:22,drop:32,eyes:.31,cross:-42,lift:18,curl:134,farCurl:80,farCross:-13}],
     [.81,{shift:-6,head:2,nod:-2,drop:5,curl:45,farCurl:27,lift:-6}]
   ],
   recover:[
-    [.23,{drop:23,lean:8,bank:-2,nod:14,gaze:-7,head:5,eyes:1,shift:-6,curl:27,farCurl:18}],
-    [.45,{drop:7,lean:-1,nod:-4,eyes:.64,lift:3,farLift:4,left:28,right:28,curl:9,farCurl:17}],
-    [.60,{nod:-12,head:-3,eyes:.05,shift:4,lean:-4,left:31,right:30,cross:15,farCross:19,curl:-5,tension:-.42}],
+    [.23,{jaw:.31,drop:23,lean:8,bank:-2,nod:14,gaze:-7,head:5,eyes:1,shift:-6,curl:27,farCurl:18}],
+    [.45,{jaw:.56,drop:7,lean:-1,nod:-4,eyes:.64,lift:3,farLift:4,left:28,right:28,curl:9,farCurl:17}],
+    [.60,{jaw:.28,nod:-12,head:-3,eyes:.05,shift:4,lean:-4,left:31,right:30,cross:15,farCross:19,curl:-5,tension:-.42}],
     [.82,{head:2,gaze:5,lean:1,nod:2,lift:2,farLift:-2}]
   ],
   rally:[
     [.22,{...guard,turn:9,drop:36,lean:11,nod:12,curl:105,farCurl:97,head:4}],
     [.43,{left:58,right:54,lift:8,farLift:8,cross:-22,farCross:-15,curl:147,farCurl:139,nod:-3,turn:4,eyes:.21,drop:6}],
-    [.56,{left:63,right:63,lift:6,farLift:9,cross:-13,farCross:-12,curl:163,farCurl:158,nod:-10,head:-4,gaze:7,lean:-3,tension:1}],
-    [.68,{left:59,right:61,lift:9,farLift:8,cross:-16,farCross:-18,curl:161,farCurl:161,nod:-5,head:-1,tension:.8}],
+    [.56,{jaw:.84,left:66,right:64,lift:9,farLift:14,cross:-13,farCross:-12,curl:163,farCurl:158,nod:-10,head:-4,gaze:7,lean:-3,tension:1}],
+    [.68,{jaw:.64,left:62,right:63,lift:10,farLift:12,cross:-16,farCross:-18,curl:161,farCurl:161,nod:-5,head:-1,tension:.8}],
     [.87,{left:28,right:26,lift:2,farLift:5,cross:-11,farCross:-6,curl:60,farCurl:70,drop:8,nod:5}]
   ],
   stagger:[
-    [.14,{turn:-14,shift:-15,bank:-4,head:-13,nod:7,eyes:1,gaze:-16,lift:5,farLift:9}],
-    [.43,{turn:16,bank:7,shift:27,drop:31,head:14,gaze:14,nod:-6,eyes:.48,left:29,right:17,curl:25,farCurl:32,farCross:3}],
-    [.74,{turn:-8,bank:-3,shift:-18,head:-9,gaze:-4,nod:11,eyes:.74,left:16,right:26,farCurl:18}]
+    [.14,{jaw:.4,towel:-9,turn:-14,shift:-15,bank:-4,head:-13,nod:7,eyes:1,gaze:-16,lift:5,farLift:9}],
+    [.43,{jaw:.68,towel:14,turn:16,bank:7,shift:27,drop:31,head:14,gaze:14,nod:-6,eyes:.48,left:29,right:17,curl:25,farCurl:32,farCross:3}],
+    [.74,{jaw:.54,towel:-8,turn:-8,bank:-3,shift:-18,head:-9,gaze:-4,nod:11,eyes:.74,left:16,right:26,farCurl:18}]
   ],
   fall:[
     [.18,{turn:-9,bank:-4,shift:-15,head:-8,nod:-7,eyes:.67,drop:13}],
     [.5,{turn:7,shift:9,bank:3,head:9,nod:11,eyes:1,drop:51,left:30,right:29,curl:28,farCurl:21,farCross:0}],
-    [.66,{turn:12,bank:9,head:19,nod:26,shift:21,drop:81,lean:13,eyes:1,left:19,right:11,lift:-12,farLift:-8}],
+    [.66,{open:.68,jaw:.73,towel:-12,turn:12,bank:9,head:19,nod:26,shift:21,drop:81,lean:13,eyes:1,left:19,right:11,lift:-12,farLift:-8}],
     [.83,{...stances.down,drop:55,head:12,nod:17}]
   ]
 };
@@ -233,6 +267,7 @@ function swapLead(track: Beat[]): Beat[] {
       {
         ...f,
         shift: -f.shift,
+        towel: -f.towel,
         hips: -f.hips,
         turn: -f.turn,
         bank: -f.bank,
@@ -284,9 +319,11 @@ export function poseAt(
           ? -0.018
           : joint === "head" || joint === "gaze" || joint === "nod"
             ? 0.021
-            : joint === "farCurl"
-              ? 0.012
-              : 0;
+            : joint === "towel"
+              ? 0.048
+              : joint === "farCurl"
+                ? 0.012
+                : 0;
     const time = t - offset * 4 * t * (1 - t);
     let i = 1;
     while (i < track.length - 1 && track[i]![0] < time) i++;

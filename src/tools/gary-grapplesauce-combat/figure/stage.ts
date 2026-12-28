@@ -5,11 +5,13 @@ import { createGpu } from "./gpu";
 
 export function readPainting(image: HTMLImageElement) {
   const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  // A browser can decode a smaller image under memory pressure. UVs are
+  // authored in the original painting's pixel coordinates on both paths.
+  canvas.width = 896;
+  canvas.height = 1200;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  ctx.drawImage(image, 0, 0);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 

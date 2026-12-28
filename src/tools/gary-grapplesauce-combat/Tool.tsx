@@ -157,11 +157,22 @@ function loadSheet(raw: Sheet) {
 
 const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
 const Sessions = lazyPage(() => import("./screens/Journal").then((m) => m.Sessions));
-const GaryCompanion = lazy(() =>
-  import("./screens/GaryCompanion").catch(() => ({
+const GaryCompanion = lazy(async () => {
+  // A failed dynamic import can be remembered by the browser for this whole
+  // visit. Keep the regular portrait until the first download is possible.
+  if (!navigator.onLine && navigator.serviceWorker?.controller) {
+    const cached = await caches.has("gary-reactions").catch(() => false);
+    if (!cached && !navigator.onLine) {
+      await new Promise<void>((resolve) => {
+        window.addEventListener("online", () => resolve(), { once: true });
+      });
+    }
+  }
+  return import("./screens/GaryCompanion").catch(() => ({
     default: ({ fallback }: { fallback: React.ReactNode }) => fallback,
-  })),
-);
+  }));
+});
+
 export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   const mode = usePortraitMode();
   const sheetHistory = useUndoableState<Sheet>(

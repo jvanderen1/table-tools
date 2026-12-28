@@ -1,4 +1,11 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   BicepsFlexed,
@@ -12,18 +19,31 @@ import { Button, Drawer } from "../../../ui";
 import type { Undoable } from "../../../lib/useUndoableState";
 import { type PortraitMode, useStillPoses } from "../portraitMode";
 import type { Sheet } from "../rules/sheet";
-import {
-  reactionFor,
-  stanceFor,
-  stanceLabel,
-  type Reaction,
-  type Stance,
-} from "../rules/reactions";
+import { stanceFor, stanceLabel, type Reaction, type Stance } from "../rules/reactions";
+import { useReaction, type Cue } from "../useReaction";
 import front from "../art/Gary Front.jpg";
 import { GaryFigure } from "./GaryFigure";
 import { readPainting } from "../figure/stage";
-import { timing, poseAt, type Pose } from "../rules/poses";
+import { timing, poseAt } from "../rules/poses";
 import "./companion.css";
+
+// Enabling Gary during the first service worker install can beat its fetch
+// handler. Ask Workbox to cache those same URLs when the worker is ready.
+if (
+  import.meta.env.PROD &&
+  navigator.serviceWorker &&
+  !navigator.serviceWorker.controller
+) {
+  const styles = Array.from(document.styleSheets)
+    .map((sheet) => sheet.href)
+    .filter((url) => url?.includes("/GaryCompanion-"));
+  void navigator.serviceWorker.ready.then(({ active }) => {
+    active?.postMessage({
+      type: "CACHE_URLS",
+      payload: { urlsToCache: [import.meta.url, front, ...styles] },
+    });
+  });
+}
 
 const examples = [
   ["punch", "Punch", Swords],
@@ -34,42 +54,11 @@ const examples = [
   ["stagger", "Stunned", Sparkles],
 ] as const;
 
-type Cue = { action: Reaction; at: number; from?: Pose; otherHand?: boolean };
 const desktop = "(min-width: 64rem)";
 function watchWidth(listener: () => void) {
   const media = window.matchMedia(desktop);
   media.addEventListener("change", listener);
   return () => media.removeEventListener("change", listener);
-}
-
-// The undo reducer retains the exact previous value on a new step. History
-// travel, restored saves and other windows must only update the resting pose.
-function useReaction(history: Undoable<Sheet>, still: boolean, bloodiedAt: number) {
-  const { past, value, future } = history;
-  const step = past.at(-1);
-  const [last, setLast] = useState({ step, value, future, cue: null as Cue | null });
-  if (last.value !== value || last.step !== step) {
-    const fresh =
-      step && step.state === last.value && !last.future.some((row) => row.id === step.id);
-    let cue: Cue | null = null;
-    if (fresh && !still && !document.hidden) {
-      const action = reactionFor(step.state, value, step.label);
-      if (action) {
-        const busy = last.cue && step.at - last.cue.at < timing[last.cue.action].ms;
-        cue =
-          busy && action !== "fall"
-            ? last.cue
-            : {
-                action,
-                at: step.at,
-                from: poseAt(stanceFor(step.state, bloodiedAt), null, 1),
-                otherHand: value.swings.length % 2 === 0,
-              };
-      }
-    }
-    setLast({ step, value, future, cue });
-  }
-  return last.cue;
 }
 
 function Figure({
@@ -78,31 +67,41 @@ function Figure({
   cue,
   portrait = false,
   still,
-  preview = false,
+  preview,
 }: {
   texture: ImageData | null;
   stance: Stance;
   cue: Cue | null;
   portrait?: boolean;
   still: boolean;
-  preview?: boolean;
+  preview?: RefObject<number>;
 }) {
   // Keep the mesh and its shared texture mounted. Only this subtree draws
   // frames, and only between the start and end of a single gesture.
   const [frame, setFrame] = useState<{ cue: Cue; progress: number } | null>(null);
   useEffect(() => {
     if (!cue || still) return;
+    // Start the preview on its first painted frame. Shader setup or a slow
+    // tap handler shouldn't consume the wind-up. Bound the extra time on
+    // slow hardware so interrupted or hidden previews never play a backlog.
+    const duration = timing[cue.action].ms;
     let request: number;
-    function draw(active: Cue) {
-      const progress = document.hidden
-        ? 1
-        : Math.min(1, Math.max(0, (Date.now() - active.at) / timing[active.action].ms));
-      setFrame({ cue: active, progress });
-      if (progress < 1) request = requestAnimationFrame(() => draw(active));
-    }
-    request = requestAnimationFrame(() => draw(cue));
+    let elapsed = 0;
+    let previous = performance.now();
+    const draw = (now: number) => {
+      const age = Math.max(0, Date.now() - cue.at);
+      elapsed = preview
+        ? Math.max(age - 180, elapsed + Math.min(40, Math.max(0, now - previous)))
+        : age;
+      previous = now;
+      const progress = document.hidden ? 1 : Math.min(1, elapsed / duration);
+      if (preview) preview.current = progress;
+      setFrame({ cue, progress });
+      if (progress < 1) request = requestAnimationFrame(draw);
+    };
+    request = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(request);
-  }, [cue, still]);
+  }, [cue, still, preview]);
   const progress =
     still && preview && cue
       ? timing[cue.action].peak
@@ -116,7 +115,7 @@ function Figure({
     <GaryFigure
       source={front}
       texture={texture}
-      large={preview}
+      large={!!preview}
       still={still}
       from={cue?.from}
       otherHand={cue?.otherHand}
@@ -139,7 +138,10 @@ function Studio({
   label: string;
   still: boolean;
 }) {
-  const [sample, setSample] = useState<Cue | null>(null);
+  const progress = useRef(0);
+  const [sample, setSample] = useState<(Cue & { still: boolean }) | null>(null);
+  // Changing motion preferences cancels a preview without moving keyboard focus.
+  if (sample && sample.still !== still) setSample(null);
   function tryMove(action: Reaction) {
     if (still && sample?.action === action) {
       setSample(null);
@@ -150,17 +152,13 @@ function Studio({
     // a punch. Rapid taps neither queue up nor snap him back to attention.
     const from =
       sample && !still
-        ? poseAt(
-            stance,
-            sample.action,
-            (at - sample.at) / timing[sample.action].ms,
-            sample.from,
-            sample.otherHand,
-          )
+        ? poseAt(stance, sample.action, progress.current, sample.from, sample.otherHand)
         : undefined;
+    progress.current = 0;
     setSample({
       at,
       action,
+      still,
       from,
       otherHand: action === "punch" && sample?.action === "punch" && !sample.otherHand,
     });
@@ -171,7 +169,7 @@ function Studio({
     <div className="flex flex-col items-center gap-3">
       <div className="gary-stage">
         <Figure
-          preview
+          preview={progress}
           texture={texture}
           stance={sample && still ? "ready" : stance}
           cue={sample}

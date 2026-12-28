@@ -337,8 +337,18 @@ test("a hit plays once and leaves Gary in the right stance", async ({ page }) =>
   await amount.fill("60");
   await amount.press("Enter");
   await hit;
+  const hp = page.getByRole("meter", { name: "Hit points" });
+  await expect(hp).toHaveAttribute("aria-valuenow", "43");
   await expect(figure).toHaveAttribute("data-stance", "bloodied");
   await expect(figure).toHaveAttribute("data-reaction", "idle");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "103");
+  await expect(figure).toHaveAttribute("data-stance", "ready");
+  expect(await figure.getAttribute("data-reaction")).toEqual("idle");
+  await page.getByRole("button", { name: /^Redo/ }).click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "43");
+  await expect(figure).toHaveAttribute("data-stance", "bloodied");
+  expect(await figure.getAttribute("data-reaction")).toEqual("idle");
 });
 
 test("the full-body viewer renders changing frames even when the GPU declines", async ({

@@ -67,22 +67,37 @@ export function stanceLabel(sheet: Sheet, bloodiedAt: number) {
   return active.join(" · ") || "Ready to fight";
 }
 
+// Another move can interrupt a strike before the player calls its result.
+export function changedStrike(before: Sheet, after: Sheet) {
+  return after.swings.findLastIndex((swing, index) => {
+    const old = before.swings[index];
+    return (
+      !old ||
+      swing.id !== old.id ||
+      swing.call !== old.call ||
+      swing.shoved !== old.shoved
+    );
+  });
+}
+
 /** Pick one response for a complete sheet edit. Never reveal a hidden die result. */
 export function reactionFor(
   before: Sheet,
   after: Sheet,
   label?: string,
+  strike = changedStrike(before, after),
 ): Reaction | null {
   if (diedOf(after) || after.hp === 0 || after.conditions.unconscious) {
     return before.hp > 0 && !diedOf(before) && !before.conditions.unconscious
       ? "fall"
       : null;
   }
+  if (after.conditions.petrified || after.conditions.paralyzed)
+    return before.conditions.petrified || before.conditions.paralyzed ? null : "stagger";
   if (label === "Long rest complete" || label === "Short rest complete") return "recover";
   if (!before.hp || diedOf(before) || before.conditions.unconscious) return "recover";
   const gained = activeConditions(after).find((c) => !before.conditions[c.id]);
   if (gained || after.exhaustion > before.exhaustion) return "stagger";
-  if (after.conditions.petrified || after.conditions.paralyzed) return null;
   if (after.hp < before.hp || (after.tempHp < before.tempHp && after.hp === before.hp))
     return "hurt";
   if (
@@ -93,8 +108,8 @@ export function reactionFor(
   )
     return "recover";
   if (after.grappleCount > before.grappleCount) return "grapple";
-  const swing = after.swings.at(-1);
-  const last = before.swings.at(-1);
+  const swing = after.swings[strike];
+  const last = before.swings[strike];
   if (swing && swing.id !== last?.id) return "punch";
   if (swing?.call && swing.call !== last?.call)
     return swing.call === "miss" ? "miss" : "punch";

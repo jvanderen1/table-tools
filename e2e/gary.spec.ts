@@ -117,6 +117,31 @@ test("a condition changes what Gary can do", async ({ page }) => {
   await expect(page.getByText("Attack +9 Dis").filter({ visible: true })).toBeVisible();
 });
 
+test("switching motion preferences clears a preview and keeps keyboard focus", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.getByRole("tab", { name: "Portrait" }).click();
+  await settings.getByRole("button", { name: "Close" }).click();
+  const actor = page.getByRole("button", { name: /^View Gary’s full body/ });
+  await actor.press("Enter");
+  const studio = page.getByRole("dialog", { name: "Gary Grapplesauce" });
+  const punch = studio.getByRole("button", { name: "Punch" });
+  await punch.press("Enter");
+  await expect(punch).toHaveAttribute("aria-pressed", "true");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(studio.getByText("Preview · Punch")).toHaveCount(0);
+  await expect(punch).toBeFocused();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(punch).toHaveAttribute("aria-pressed", "false");
+  await expect(punch).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(actor).toBeFocused();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+});
+
 test("the dice tray rolls a die into the log", async ({ page }) => {
   await page.getByRole("button", { name: "Dice", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Dice" });

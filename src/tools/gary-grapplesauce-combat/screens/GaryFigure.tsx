@@ -57,7 +57,7 @@ export function GaryFigure({
   const view = portrait ? "288 -7 328 328" : "0 0 896 1200";
   const wave = action ? Math.sin(progress * Math.PI) : 0;
   const impact =
-    action === "punch" ? Math.max(0, 1 - Math.abs(progress - timing.punch.peak) * 8) : 0;
+    action === "punch" ? Math.max(0, 1 - Math.abs(progress - timing.punch.peak) * 11) : 0;
   const aura =
     action === "hurt" ? "#cf5144" : action === "recover" ? "#87d69b" : "#e2b969";
   return (
@@ -74,6 +74,11 @@ export function GaryFigure({
             <stop offset=".66" stopColor="#32221d" />
             <stop offset="1" stopColor="#171311" />
           </radialGradient>
+          <radialGradient id={id + "-floor"}>
+            <stop stopColor="#0f0806" stopOpacity=".94" />
+            <stop offset=".7" stopColor="#0f0806" stopOpacity=".72" />
+            <stop offset="1" stopColor="#0f0806" stopOpacity="0" />
+          </radialGradient>
           <radialGradient id={id + "-shine"}>
             <stop stopColor={aura} stopOpacity=".9" />
             <stop offset="1" stopColor={aura} stopOpacity="0" />
@@ -85,9 +90,17 @@ export function GaryFigure({
             <g fill="none" stroke="#b48750" opacity=".55">
               <circle cx="448" cy="456" r="369" strokeWidth="2" />
               <circle cx="448" cy="456" r="381" />
-              <ellipse cx="448" cy="1127" rx="375" ry="48" strokeWidth="2" />
+              {large &&
+                [0, 90, 180, 270].map((angle) => (
+                  <g key={angle} transform={`rotate(${angle} 448 456)`}>
+                    <path d="M424 81l24 -15 24 15 -24 15Z" strokeWidth="2" />
+                    <path d="M436 81l12 -7 12 7 -12 7Z" fill="#d8a96c" />
+                    <path d="M375 86l-4 -15 M521 86l4 -15" strokeWidth="3" />
+                  </g>
+                ))}
+              <ellipse cx="448" cy="1135" rx="365" ry="50" strokeWidth="2" />
             </g>
-            <ellipse cx="448" cy="1144" rx="344" ry="37" fill="#0e0b09" opacity=".8" />
+            <ellipse cx="448" cy="1149" rx="393" ry="49" fill={`url(#${id}-floor)`} />
           </>
         )}
         {action && (
@@ -95,7 +108,7 @@ export function GaryFigure({
             cx="451"
             cy={portrait ? 155 : 455}
             r={portrait ? 230 : 541}
-            opacity={wave * 0.6}
+            opacity={wave * 0.43 + impact * 0.13}
             fill={`url(#${id}-shine)`}
           />
         )}
@@ -118,10 +131,10 @@ export function GaryFigure({
       />
       <svg viewBox={view} className="absolute inset-0 block size-full">
         {(stance === "dazed" || action === "stagger") && (
-          <g transform={`rotate(${wave * 12} 450 78)`}>
-            <Spark x={364} y={86} r={21} />
-            <Spark x={468} y={38} r={15} />
-            <Spark x={543} y={78} r={24} />
+          <g transform={`rotate(${wave * 9} 450 64)`}>
+            <Spark x={355} y={87} r={21} />
+            <Spark x={464} y={33} r={15} />
+            <Spark x={571} y={58} r={24} />
           </g>
         )}
         {stance === "sick" && (
@@ -146,20 +159,19 @@ export function GaryFigure({
             opacity={impact}
             transform={
               (otherHand ? "translate(902 0) scale(-1 1) " : "") +
-              (portrait ? "translate(390 179) scale(.56)" : "translate(309 290)")
+              (portrait ? "translate(365 160) scale(.52)" : "translate(401 188)")
             }
-            strokeLinecap="round"
-            stroke="#ffe8a3"
-            fill="none"
+            fill="#ffe8a3"
           >
-            {[-68, -22, 29, 65].map((angle) => (
+            {[-63, -38, -11, 18, 46, 68].map((angle, i) => (
               <path
                 key={angle}
-                transform={`rotate(${angle})`}
-                strokeWidth="5"
-                d={`M${-100 - 30 * (1 - impact)} 0l${-62 * impact} 0`}
+                transform={`rotate(${angle}) translate(${-107 - 58 * (1 - impact)} 0)`}
+                d={`M0 -5 Q-9 0 0 5 L${-(i % 2 ? 46 : 91) * impact} 0Z`}
               />
             ))}
+            <Spark x={-134} y={-86} r={16} />
+            <Spark x={-105} y={98} r={10} />
           </g>
         )}
       </svg>

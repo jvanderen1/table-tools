@@ -20,6 +20,35 @@ describe("Gary's 3D motion", () => {
     expect(first.hips[0]).toBeGreaterThan(second.hips[0]);
   });
 
+  it("drives the punch with the hips before the wrist turns over", () => {
+    const load = poseAt("ready", "punch", 0.285);
+    const drive = poseAt("ready", "punch", 0.365);
+    const contact = poseAt("ready", "punch", timing.punch.peak);
+    expect(load.shift).toBeLessThan(-40);
+    expect(load.drop).toBeGreaterThan(contact.drop);
+    expect(drive.hips).toBeLessThan(0);
+    expect(drive.lift).toBeLessThan(50);
+    expect(contact.lift).toBeGreaterThan(90);
+    expect(contact.towel).toBeLessThan(0);
+    expect(poseAt("ready", "punch", 0.64).towel).toBeGreaterThan(0);
+  });
+
+  it("opens the fingers to reach and closes them before pulling back", () => {
+    const reach = poseAt("ready", "grapple", timing.grapple.peak);
+    const pull = poseAt("ready", "grapple", 0.61);
+    expect(reach.open).toBe(1);
+    expect(pull.open).toBe(0);
+    expect(skeleton(reach).left.fist[2]).toBeGreaterThan(skeleton(pull).left.fist[2]);
+    // The baked shapes must affect actual vertices without changing the
+    // index buffer that was uploaded when the WebGPU viewer opened.
+    const mesh = new Mesh().update(reach);
+    const vertices = mesh.vertices.slice(0, mesh.used * stride);
+    const indices = mesh.indices.slice(0, mesh.count);
+    mesh.update({ ...reach, open: 0 });
+    expect(mesh.vertices.subarray(0, mesh.used * stride)).not.toEqual(vertices);
+    expect(mesh.indices.subarray(0, mesh.count)).toEqual(indices);
+  });
+
   it("starts a second move from the current pose and settles into the new stance", () => {
     const previous = poseAt("ready", "punch", 0.36);
     expect(poseAt("bloodied", "hurt", 0, previous)).toEqual(previous);
@@ -46,7 +75,14 @@ describe("Gary's 3D motion", () => {
           expect(distance(shoulder, elbow)).toBeCloseTo(185);
           expect(distance(elbow, fist)).toBeCloseTo(219);
         }
+        for (const side of [-1, 1]) {
+          const { hip, knee, ankle } = rig.leg(side);
+          expect(distance(hip, knee)).toBeCloseTo(184);
+          expect(distance(knee, ankle)).toBeCloseTo(184);
+        }
         mesh.update(pose);
+        expect(mesh.count).toBeLessThanOrEqual(mesh.indices.length);
+        expect(mesh.used * stride).toBeLessThanOrEqual(mesh.vertices.length);
         expect(mesh.vertices.subarray(0, mesh.used * stride).every(Number.isFinite)).toBe(
           true,
         );

@@ -38,6 +38,13 @@ describe("Gary's poses", () => {
     });
     expect(stanceFor(stone, bloodiedAt)).toBe("stone");
     expect(reactionFor(stone, { ...stone, hp: 10 })).toBeNull();
+    expect(
+      reactionFor(stone, {
+        ...stone,
+        conditions: { ...stone.conditions, blinded: true },
+      }),
+    ).toBeNull();
+    expect(reactionFor({ ...stone, tempHp: 4 }, stone, "Short rest complete")).toBeNull();
     expect(stanceFor(withChange({ hp: bloodiedAt }), bloodiedAt)).toBe("bloodied");
     expect(stanceFor(withChange({ hp: bloodiedAt }), bloodiedAt - 1)).toBe("ready");
     expect(
@@ -69,6 +76,14 @@ describe("Gary's poses", () => {
     expect(reactionFor(attack, miss)).toBe("miss");
     expect(reactionFor(attack, crit)).toBe("punch");
     expect(reactionFor(crit, ready)).toBeNull();
+  });
+
+  it("follows a call on an earlier strike after another move", () => {
+    const later: Swing = { ...swing, id: "later", part: "bonus", choiceId: "one-two" };
+    const both = withChange({ swings: [swing, later] });
+    const missed = withChange({ swings: [{ ...swing, call: "miss" }, later] });
+    expect(reactionFor(both, missed)).toBe("miss");
+    expect(reactionFor(missed, withChange({ swings: [missed.swings[0]!] }))).toBeNull();
   });
 
   const moves: Reaction[] = [

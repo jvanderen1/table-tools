@@ -25,7 +25,7 @@
   border-color: var(--color-gold-soft);
 }
 .gary-stage {
-  height: clamp(13rem, calc(100dvh - 19rem), 31rem);
+  width: calc(clamp(13rem, 100dvh - 19rem, 31rem) * 896 / 1200);
   max-width: 100%;
   aspect-ratio: 896/1200;
   overflow: hidden;

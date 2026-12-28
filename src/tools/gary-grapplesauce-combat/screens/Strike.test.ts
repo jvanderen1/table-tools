@@ -253,6 +253,24 @@ describe("a guided strike", () => {
   });
 });
 
+it("previews a resisted hit against temp HP and applies the same result on Enter", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, hp: 65, tempHp: 3, digDeepActive: true }),
+  );
+  await mountTool(base + "/hp");
+  const amount = await screen.findByRole("textbox", { name: "Damage amount" });
+  const preview = screen.getByRole("status", { name: "Resulting hit points" });
+  tap("Increase amount by 10");
+  tap("Increase amount by 5");
+  expect(preview.textContent).toContain("HP 65 → 61");
+  expect(saved()).toMatchObject({ hp: 65, tempHp: 3 });
+  fireEvent.keyDown(amount, { key: "Enter" });
+  expect(saved()).toMatchObject({ hp: 61, tempHp: 0 });
+  tap("Undo");
+  expect(saved()).toMatchObject({ hp: 65, tempHp: 3 });
+});
+
 it("ends both holds when Gary is stunned and restores them together on Undo", async () => {
   localStorage.setItem(prefix + "tab", JSON.stringify("conds"));
   localStorage.setItem(

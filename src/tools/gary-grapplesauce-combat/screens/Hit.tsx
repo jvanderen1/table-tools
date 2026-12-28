@@ -1,9 +1,8 @@
-import { useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import {
   Calculator,
   Circle,
   CircleCheck,
-  Flame,
   Hash,
   Heart,
   HeartCrack,
@@ -317,6 +316,7 @@ export function DamageAdjuster({
   const [zeroCrit, setZeroCrit] = useState(false);
   if (sheet.hp > 0 && zeroCrit) setZeroCrit(false);
 
+  const previewId = useId();
   const raw = Math.max(0, Number.parseInt(ui.amount || "0", 10) || 0);
   const physical = isWeaponPhysical(ui.type);
   const magical = physical && ui.magical === true;
@@ -411,6 +411,7 @@ export function DamageAdjuster({
       });
       return;
     }
+    if (sheet.hp >= gary.hpMax) return;
     if (raw <= 0) {
       setOutcome({
         tone: "warning",
@@ -425,7 +426,7 @@ export function DamageAdjuster({
     setOutcome({
       tone: "success",
       title: "Healed",
-      detail: `+${raw} HP (${sheet.hp} → ${next})${wasDown ? ". Death saves cleared." : "."}`,
+      detail: `+${next - sheet.hp} HP (${sheet.hp} → ${next})${wasDown ? ". Death saves cleared." : "."}`,
     });
   }
 
@@ -459,6 +460,17 @@ export function DamageAdjuster({
         : "Normal"
       : ui.effectiveness;
   const healedHp = clamp(sheet.hp + raw, 0, gary.hpMax);
+  const nextHp = intent === "hit" ? landing.hp : diedOf(sheet) ? sheet.hp : healedHp;
+  const warning =
+    intent === "hit"
+      ? landing.massive
+        ? "Lethal"
+        : landing.failuresAdded
+          ? `+${landing.failuresAdded} failed`
+          : null
+      : sheet.hp === gary.hpMax
+        ? "Full"
+        : null;
 
   function setIntent(next: HpIntent) {
     if (next === intent) return;
@@ -489,17 +501,46 @@ export function DamageAdjuster({
         ]}
       />
 
-      <div
-        key={intent}
-        className={cx(
-          "grid animate-fade-in gap-2",
-          intent === "hit" ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-1",
-        )}
-      >
-        <label className="flex flex-col gap-1.5">
+      <div key={intent} className="flex animate-fade-in flex-col gap-1.5">
+        <div className="flex h-6 items-center justify-between gap-1">
           <FieldLabel icon={Hash}>Amount</FieldLabel>
+          <output
+            id={previewId}
+            aria-label="Resulting hit points"
+            className="flex items-baseline gap-1.5 text-sm font-medium tabular-nums text-muted"
+          >
+            {warning && (
+              <span className={cx("text-xs", intent === "hit" && "text-crimson-soft")}>
+                {warning}
+              </span>
+            )}
+            HP {sheet.hp} →{" "}
+            <strong
+              className={cx(
+                "text-base",
+                nextHp < sheet.hp
+                  ? "text-crimson-soft"
+                  : nextHp > sheet.hp
+                    ? "text-verdant"
+                    : "text-ink",
+              )}
+            >
+              {nextHp}
+            </strong>
+          </output>
+        </div>
+        <div
+          className={cx(
+            "grid gap-2",
+            intent === "hit" ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-1",
+          )}
+        >
           <input
-            className={cx(fieldClass, "h-12 text-lg! font-semibold tabular-nums")}
+            className={cx(
+              fieldClass,
+              "h-12 scroll-mt-12 text-lg! font-semibold tabular-nums",
+            )}
+            aria-describedby={previewId}
             inputMode="numeric"
             pattern="[0-9]*"
             value={ui.amount}
@@ -508,10 +549,7 @@ export function DamageAdjuster({
             aria-label={intent === "hit" ? "Damage amount" : "Healing amount"}
             onFocus={(event) => event.target.select()}
           />
-        </label>
-        {intent === "hit" ? (
-          <label className="flex flex-col gap-1.5">
-            <FieldLabel icon={Flame}>Type</FieldLabel>
+          {intent === "hit" && (
             <Picker
               label="Damage type"
               className="h-12 pl-2! capitalize"
@@ -522,8 +560,23 @@ export function DamageAdjuster({
                 label: id[0]!.toUpperCase() + id.slice(1),
               }))}
             />
-          </label>
-        ) : null}
+          )}
+        </div>
+        <div role="group" aria-label="Adjust amount" className="grid grid-cols-5 gap-1.5">
+          {[-5, -1, 1, 5, 10].map((delta) => (
+            <Button
+              key={delta}
+              size="sm"
+              className="px-1! tabular-nums"
+              disabled={raw === 0 && delta < 0}
+              aria-label={`${delta > 0 ? "Increase" : "Decrease"} amount by ${Math.abs(delta)}`}
+              onClick={() => bump(delta)}
+            >
+              {delta > 0 ? "+" : "−"}
+              {Math.abs(delta)}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {intent === "hit" ? (
@@ -612,94 +665,28 @@ export function DamageAdjuster({
               </span>
             </button>
           ) : null}
-        </>
-      ) : (
-        <>
-          <div className="flex flex-col gap-2 border-b border-line pb-3">
-            <div className="flex h-7 items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-sm text-muted">
-                <Shield className="size-4 text-gold/80" aria-hidden />
-                Temp HP
-              </span>
-              <span className="text-lg leading-none font-semibold tabular-nums text-ink">
-                {sheet.tempHp}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                icon={ShieldPlus}
-                disabled={raw <= 0}
-                onClick={() => {
-                  const next = sheet.tempHp + raw;
-                  setSheet((s) => ({ ...s, tempHp: s.tempHp + raw }));
-                  setOutcome({
-                    tone: "success",
-                    title: "Temporary hit points",
-                    detail: `Temp ${sheet.tempHp} → ${next}.`,
-                  });
-                }}
-              >
-                Add amount
-              </Button>
-              <Button
-                variant="ghost"
-                icon={ShieldOff}
-                disabled={sheet.tempHp <= 0}
-                onClick={() => {
-                  const before = sheet.tempHp;
-                  setSheet((s) => ({ ...s, tempHp: 0 }));
-                  setOutcome({
-                    tone: "info",
-                    title: "Temporary hit points cleared",
-                    detail: `Temp ${before} → 0.`,
-                  });
-                }}
-              >
-                Clear
-              </Button>
-            </div>
-          </div>
-        </>
-      )}
-
-      <div
-        className="flex h-[4.5rem] items-center-safe gap-3 overflow-y-auto px-1 text-sm text-muted tabular-nums"
-        aria-live="polite"
-      >
-        <Calculator className="size-5 shrink-0 text-faint" aria-hidden />
-        {intent === "hit" ? (
-          <div>
-            <div>
-              {raw} {typeLabel}{" "}
+          <div
+            className="flex h-7 items-center gap-2 text-sm tabular-nums text-muted"
+            aria-live="polite"
+          >
+            <Calculator className="size-4 shrink-0 text-faint" aria-hidden />
+            <span className="min-w-0 truncate">
+              {raw}{" "}
               {resolved === "resistant"
                 ? "÷ 2"
                 : resolved === "vulnerable"
                   ? "× 2"
                   : resolved === "immune"
                     ? "× 0"
-                    : ""}{" "}
+                    : typeLabel}{" "}
               = <strong className="text-ink">{preview}</strong>
-            </div>
-            <div>
+            </span>
+            <span className="ml-auto shrink-0">
               Temp HP {sheet.tempHp} → {landing.tempHp}
-            </div>
-            <div className="text-base font-semibold text-ink">
-              HP {sheet.hp} → {landing.hp}
-              {landing.massive
-                ? " · lethal"
-                : landing.failuresAdded
-                  ? ` · +${landing.failuresAdded} failed`
-                  : ""}
-            </div>
+            </span>
           </div>
-        ) : (
-          <span className="text-base">
-            HP {sheet.hp} → <strong className="text-ink">{healedHp}</strong>
-            {healedHp === sheet.hp && raw > 0 ? " · already full" : ""}
-          </span>
-        )}
-      </div>
+        </>
+      ) : null}
       {intent === "hit" ? (
         <Button
           variant="danger"
@@ -769,6 +756,53 @@ export function DamageAdjuster({
         >
           <CircleCheck className="size-5 shrink-0" aria-hidden />
           What happened to Gary’s HP shows here.
+        </div>
+      )}
+      {intent === "heal" && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <div className="flex h-7 items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-sm text-muted">
+              <Shield className="size-4 text-gold/80" aria-hidden />
+              Temp HP
+            </span>
+            <span className="text-lg leading-none font-semibold tabular-nums text-ink">
+              {sheet.tempHp}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="secondary"
+              icon={ShieldPlus}
+              disabled={raw <= 0}
+              onClick={() => {
+                const next = sheet.tempHp + raw;
+                setSheet((s) => ({ ...s, tempHp: s.tempHp + raw }));
+                setOutcome({
+                  tone: "success",
+                  title: "Temporary hit points",
+                  detail: `Temp ${sheet.tempHp} → ${next}.`,
+                });
+              }}
+            >
+              Add amount
+            </Button>
+            <Button
+              variant="ghost"
+              icon={ShieldOff}
+              disabled={sheet.tempHp <= 0}
+              onClick={() => {
+                const before = sheet.tempHp;
+                setSheet((s) => ({ ...s, tempHp: 0 }));
+                setOutcome({
+                  tone: "info",
+                  title: "Temporary hit points cleared",
+                  detail: `Temp ${before} → 0.`,
+                });
+              }}
+            >
+              Clear
+            </Button>
+          </div>
         </div>
       )}
     </Stack>

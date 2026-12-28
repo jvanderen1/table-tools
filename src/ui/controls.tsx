@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { type LucideIcon } from "lucide-react";
 import { cx } from "../lib/cx";
 import { onIntent } from "../lib/pages";
@@ -77,10 +77,44 @@ export function Segmented<T extends string>({
   columns: 2 | 3 | 4 | 5 | 7;
   icons?: boolean;
 }) {
+  // Manual activation lets users explore lazy screens (including More) without
+  // changing the route or opening a dialog until they press Enter or Space.
+  const [focused, setFocused] = useState<T | null>(null);
+  const tabStop = options.some((option) => option.id === focused) ? focused : value;
   return (
     <div
       role="tablist"
       aria-label={label}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const tabs = Array.from(
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:enabled'),
+        );
+        const index = tabs.findIndex((tab) => tab === event.target);
+        if (index < 0) return;
+        let next: number;
+        switch (event.key) {
+          case "ArrowLeft":
+            next = (index + tabs.length - 1) % tabs.length;
+            break;
+          case "ArrowRight":
+            next = (index + 1) % tabs.length;
+            break;
+          case "Home":
+            next = 0;
+            break;
+          case "End":
+            next = tabs.length - 1;
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+        tabs[next]?.focus();
+      }}
       className={cx(
         "relative isolate grid gap-1",
         icons ? "border-b border-line" : "rounded-xl bg-well p-1",
@@ -111,9 +145,11 @@ export function Segmented<T extends string>({
             type="button"
             role="tab"
             aria-selected={selected}
+            tabIndex={tabStop === option.id ? 0 : -1}
             {...onIntent(onPrepare && !selected ? () => onPrepare(option.id) : undefined)}
+            onFocusCapture={() => setFocused(option.id)}
             className={cx(
-              "cursor-pointer font-semibold transition-colors",
+              "cursor-pointer font-semibold transition-colors focus-visible:-outline-offset-2",
               icons
                 ? "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 text-[0.8125rem] leading-none sm:flex-row sm:gap-1.5 sm:text-sm"
                 : "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm",

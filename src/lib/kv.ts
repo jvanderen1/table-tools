@@ -247,7 +247,10 @@ function kick() {
         await runJob(job);
       } catch {
         markFailed();
-        if (!job.retried) queue.push({ ...job, retried: true });
+        // A newer write or deletion for this key supersedes the failed value.
+        if (!job.retried && !queue.some((pending) => pending.key === job.key)) {
+          queue.unshift({ ...job, retried: true });
+        }
       }
     }
     draining = false;

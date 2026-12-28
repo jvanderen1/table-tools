@@ -415,7 +415,7 @@ function CombatSheet() {
       sheet={sheet}
       onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
       onHp={() => navigate("hp")}
-      onStatus={() => navigate("status")}
+      onSummary={navigate}
     />
   );
   const statusControls = (
@@ -646,10 +646,7 @@ function CombatSheet() {
 
               {tab === "status" ? (
                 <Stack gap={12} className="animate-fade-in">
-                  <div className="flex flex-col gap-2 lg:hidden">
-                    {statusControls}
-                    {initiative}
-                  </div>
+                  <div className="lg:hidden">{statusControls}</div>
                   <Card>
                     <CardHeader icon={ShieldAlert}>Conditions</CardHeader>
                     <CardBody>

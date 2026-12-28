@@ -1,9 +1,10 @@
 // Cloudflare Workers static-assets mirror of the GitHub Pages site.
-// `wrangler deploy` rebuilds with BASE_PATH=/ so asset URLs resolve from the
-// domain root, regardless of the dashboard's build command.
+// Leave the Workers Builds build command empty. Wrangler runs this build once
+// for each deployment, with assets at the domain root.
 {
   "name": "table-tools",
   "compatibility_date": "2026-11-01",
+  "previews": {},
   "build": {
     "command": "BASE_PATH=/ bun run build",
   },

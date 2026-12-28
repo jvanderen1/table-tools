@@ -21,7 +21,6 @@ import { BackupDrawer } from "./BackupDrawer";
 import { SettingsDrawer } from "./SettingsDrawer";
 import { SyncButton, SyncSettings } from "./SyncSettings";
 import { resumeSync } from "./lib/sync";
-import { UpdatePrompt } from "./UpdatePrompt";
 import {
   hasRetryableSaves,
   loadStore,
@@ -327,7 +326,6 @@ export default function App() {
         <SyncSettings />
       </Drawer>
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      <UpdatePrompt />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route

@@ -231,7 +231,7 @@ test("all trained checks fit above the toolbar on a short phone", async ({ page 
   expect(await last.boundingBox()).toEqual(start);
 });
 
-const animatedGary = (page: Page) =>
+const garyAvatar = (page: Page) =>
   page.getByRole("button", { name: /^View Gary’s full body/ });
 
 // Read a strip through the face and torso. Sparks, labels and drawer motion
@@ -300,8 +300,9 @@ test("Gary is opt-in, stays still with reduced motion and previews never edit th
       requests.push(request.url());
   });
   await openSheet(page);
-  const actor = animatedGary(page);
-  await expect(actor).toHaveCount(0);
+  const actor = garyAvatar(page);
+  await expect(actor.locator("img")).toBeVisible();
+  await expect(actor.locator("canvas")).toHaveCount(0);
   expect(requests).toEqual([]);
   await reactions(page, "Portrait");
   await expect(actor).toBeVisible();
@@ -339,7 +340,7 @@ test("Gary is opt-in, stays still with reduced motion and previews never edit th
   await expect(pose).toHaveAttribute("data-reaction", "idle");
   await page.setViewportSize({ width: 320, height: 667 });
   const name = page.getByRole("heading", { name: "Gary Grapplesauce", exact: true });
-  for (const mode of ["Portrait", "Full body"] as const) {
+  for (const mode of ["Portrait", "Full body", "Off"] as const) {
     await reactions(page, mode);
     await expect(actor).toBeInViewport();
     const heading = await name.evaluate((el) => ({
@@ -351,17 +352,81 @@ test("Gary is opt-in, stays still with reduced motion and previews never edit th
     expect(size!.width).toBeGreaterThanOrEqual(44);
     expect(size!.height > size!.width).toBe(mode === "Full body");
   }
-  await reactions(page, "Off");
-  await expect(actor).toHaveCount(0);
+  await expect(actor.locator("img")).toBeVisible();
+  await expect(actor.locator("canvas")).toHaveCount(0);
+  await actor.click();
+  await expect(studio.locator("svg[data-stance]")).toHaveAttribute(
+    "data-stance",
+    "dazed",
+  );
+  await expectFigureMotion(studio, "still");
+});
+
+test("Gary opens an animated viewer from the static avatar with reactions off", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", { value: undefined });
+  });
+  await openSheet(page);
+  const actor = garyAvatar(page);
+  const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
+  await expect(actor.locator("img")).toBeVisible();
+  await actor.focus();
+  await page.keyboard.press("Enter");
+  await expectFigureMotion(viewer, "moving");
+  await viewer.getByRole("button", { name: "Punch" }).click();
+  await expectFigureMotion(viewer, "moving", "punch");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
+  await expect(actor).toBeFocused();
+  await expect(actor.locator("canvas")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(actor.locator("img")).toBeVisible();
+  await expect(actor.locator("canvas")).toHaveCount(0);
+});
+
+test("the Table display follows motion preferences and pauses behind the viewer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.goto(gary + "display");
+  const actor = garyAvatar(page);
+  await page.getByRole("button", { name: "Live pose" }).click();
+  await expectFigureMotion(actor, "still");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // The media change replaces the still canvas. Wait for the new view
+  // before sampling pixels so we don't keep reading the detached canvas.
+  await expect(page.getByRole("button", { name: "Animate Gary" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expectFigureMotion(actor, "moving");
+  const width = await actor.locator("canvas").evaluate((c: HTMLCanvasElement) => c.width);
+  expect(width).toBeLessThanOrEqual(240);
+  await actor.click();
+  const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
+  await expect(viewer.locator("canvas[data-renderer]")).toBeVisible();
+  await expectFigureMotion(
+    page.getByRole("button", {
+      name: /^View Gary’s full body/,
+      includeHidden: true,
+    }),
+    "still",
+  );
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expectFigureMotion(actor, "moving");
 });
 
 test("a hit plays once and leaves Gary in the right stance", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(gary + "hp");
   await reactions(page, "Full body");
-  const figure = animatedGary(page).locator("svg[data-stance]");
+  const figure = garyAvatar(page).locator("svg[data-stance]");
   await expect(figure).toHaveAttribute("data-stance", "ready");
-  await expect(animatedGary(page).locator('canvas[data-renderer="cpu"]')).toBeVisible();
+  await expect(garyAvatar(page).locator('canvas[data-renderer="cpu"]')).toBeVisible();
   const hit = figure.evaluate(
     (el) =>
       new Promise<void>((resolve) => {
@@ -383,7 +448,7 @@ test("a hit plays once and leaves Gary in the right stance", async ({ page }) =>
   const hp = page.getByRole("meter", { name: "Hit points" });
   await expect(hp).toHaveAttribute("aria-valuenow", "43");
   await expect(figure).toHaveAttribute("data-stance", "bloodied");
-  await expectFigureMotion(animatedGary(page), "moving");
+  await expectFigureMotion(garyAvatar(page), "moving");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(hp).toHaveAttribute("aria-valuenow", "103");
   await expect(figure).toHaveAttribute("data-stance", "ready");
@@ -400,7 +465,7 @@ test("Gary stops breathing at death and resumes when undo restores exhaustion", 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(gary + "status");
   await reactions(page, "Portrait");
-  const actor = animatedGary(page);
+  const actor = garyAvatar(page);
   const pose = actor.locator("svg[data-stance]");
   await page.getByRole("button", { name: "Exhaustion 2", exact: true }).click();
   await expect(pose).toHaveAttribute("data-stance", "exhausted");
@@ -424,7 +489,7 @@ test("the full-body viewer renders changing frames even when the GPU declines", 
   });
   await openSheet(page);
   await reactions(page, "Portrait");
-  const actor = animatedGary(page);
+  const actor = garyAvatar(page);
   await expectFigureMotion(actor, "moving");
   await actor.click();
   const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
@@ -458,14 +523,14 @@ test("Gary can stay still between reactions on this device", async ({ page }) =>
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await settings.getByRole("button", { name: "Close" }).click();
   await page.reload();
-  await expectFigureMotion(animatedGary(page), "still");
+  await expectFigureMotion(garyAvatar(page), "still");
   await page.getByRole("tab", { name: "Status", exact: true }).click();
   await page.getByRole("button", { name: "Poisoned", exact: true }).click();
-  await expect(animatedGary(page).locator("svg[data-stance]")).toHaveAttribute(
+  await expect(garyAvatar(page).locator("svg[data-stance]")).toHaveAttribute(
     "data-reaction",
     "stagger",
   );
-  await expectFigureMotion(animatedGary(page), "still");
+  await expectFigureMotion(garyAvatar(page), "still");
 });
 
 test("the production sheet matches the reviewed layouts", async ({ page, isMobile }) => {
@@ -521,7 +586,7 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
 
   await openSheet(page);
   await reactions(page, "Full body");
-  const actor = animatedGary(page);
+  const actor = garyAvatar(page);
   await expect(actor).toBeVisible();
   await expect(actor.locator('canvas[data-renderer="cpu"]')).toBeVisible();
   await compare("gary");

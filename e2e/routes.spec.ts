@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 const gary = "./#/tools/gary-grapplesauce-combat";
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const avatar = (page: Page) =>
+  page.getByRole("button", { name: /^View Gary’s full body/ });
+const animate = (page: Page) => page.getByRole("button", { name: "Animate Gary" });
 
 test("tab lists have one stop and arrows explore without changing the page", async ({
   page,
@@ -270,9 +273,40 @@ test.describe("production routes", () => {
       }
       await expect(page.getByRole("main", { name: "Table display" })).toBeVisible();
       expect(names.has("TableDisplay")).toBe(true);
-      for (const name of ["Tool", "Play", "Dice", "DiceBox", "Gear", "Tip"])
+      for (const name of [
+        "Tool",
+        "Play",
+        "Dice",
+        "DiceBox",
+        "Gear",
+        "Tip",
+        "GaryCompanion",
+      ])
         expect(names.has(name)).toBe(false);
       await expect(page.locator("[data-combat-toolbar]")).toHaveCount(0);
+      const portrait = avatar(page);
+      const image = portrait.locator("img");
+      await expect(image).toBeVisible();
+      expect(
+        await image.evaluate(async (img: HTMLImageElement) => {
+          await img.decode();
+          return img.naturalHeight > img.naturalWidth;
+        }),
+      ).toBe(true);
+      await portrait.click();
+      const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
+      await expect(viewer.locator("canvas[data-renderer]")).toBeVisible();
+      expect(names.has("GaryCompanion")).toBe(true);
+      expect(names.has("Tool")).toBe(false);
+      await viewer.getByRole("button", { name: "Punch" }).click();
+      await viewer.getByRole("button", { name: "Close" }).click();
+      await expect(image).toBeVisible();
+      await expect(portrait.locator("canvas")).toHaveCount(0);
+      await page.getByRole("link", { name: "Exit display" }).click();
+      await expect(
+        page.getByRole("button", { name: "Undo", exact: true }),
+      ).toBeDisabled();
+      await expect(portrait.locator("img")).toBeVisible();
     });
     test("prepares dice on intent without creating a renderer for an instant pool", async ({
       page,
@@ -592,6 +626,44 @@ test("a session survives reload and a long rest can be reversed by section", asy
   ).toBeVisible();
 });
 
+test("Table display shows the full figure in Portrait mode and switches locally at 320px", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.goto(gary + "/play");
+  await page.getByRole("button", { name: "Settings and backup" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await tab(page, "Portrait").click();
+  await page
+    .getByRole("dialog", { name: "Settings" })
+    .getByRole("button", { name: "Close" })
+    .click();
+  const portrait = avatar(page);
+  await expect(portrait.locator("canvas[data-renderer]")).toBeVisible();
+  await tab(page, "More").click();
+  await page.getByRole("link", { name: "Table display" }).click();
+  await expect(animate(page)).toHaveAttribute("aria-pressed", "true");
+  const figure = portrait.locator("svg[data-stance]");
+  await expect(figure).toHaveAttribute("viewBox", "0 0 896 1200");
+  await page.evaluate(() => document.fonts.ready);
+  const box = await portrait.boundingBox();
+  expect(box!.height).toBeGreaterThan(box!.width);
+  await animate(page).click();
+  await expect(animate(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(portrait.locator("img")).toBeVisible();
+  await expect(portrait.locator("canvas")).toHaveCount(0);
+  expect(await portrait.boundingBox()).toEqual(box);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.reload();
+  await expect(animate(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(figure).toHaveAttribute("viewBox", "0 0 896 1200");
+  await page.getByRole("link", { name: "Exit display" }).click();
+  await expect(figure).toHaveAttribute("viewBox", "288 -7 328 328");
+});
+
 test("two open sheets and a read-only display share saved changes without a reload", async ({
   page,
   context,
@@ -599,6 +671,7 @@ test("two open sheets and a read-only display share saved changes without a relo
   const hp = (tab: Page) => tab.getByRole("meter", { name: "Hit points" });
   const other = await context.newPage();
   const display = await context.newPage();
+  await display.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(gary + "/hp");
   await expect(hp(page)).toHaveAttribute("aria-valuenow", "103");
   await other.goto(gary + "/hp");
@@ -606,18 +679,23 @@ test("two open sheets and a read-only display share saved changes without a relo
   await display.goto(gary + "/display");
   const vitals = display.getByRole("region", { name: "Vitals" });
   await expect(vitals.getByText("103", { exact: true })).toBeVisible();
-  await page.getByLabel("Damage amount").fill("10");
-  await page.getByRole("button", { name: "Take 10 damage" }).click();
-  await expect(hp(other)).toHaveAttribute("aria-valuenow", "93");
-  await expect(vitals.getByText("93", { exact: true })).toBeVisible();
+  await animate(display).click();
+  const pose = avatar(display).locator("svg[data-stance]");
+  await expect(pose).toHaveAttribute("data-stance", "ready");
+  await page.getByLabel("Damage amount").fill("53");
+  await page.getByRole("button", { name: "Take 53 damage" }).click();
+  await expect(hp(other)).toHaveAttribute("aria-valuenow", "50");
+  await expect(vitals.getByText("50", { exact: true })).toBeVisible();
+  await expect(pose).toHaveAttribute("data-stance", "bloodied");
+  expect(await pose.getAttribute("data-reaction")).toBe("idle");
   await expect(other.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
   await other.getByRole("button", { name: "Set Moxie, 5 of 5" }).click();
   await other.getByRole("button", { name: "Set Moxie to 4", exact: true }).click();
   await expect(page.getByRole("button", { name: "Set Moxie, 4 of 5" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Repeat 10 damage" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Repeat 53 damage" })).toHaveCount(0);
   await expect(vitals.getByText("4", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(hp(page)).toHaveAttribute("aria-valuenow", "93");
+  await expect(hp(page)).toHaveAttribute("aria-valuenow", "50");
   await expect(page.getByRole("button", { name: "Set Moxie, 4 of 5" })).toBeVisible();
 });
 

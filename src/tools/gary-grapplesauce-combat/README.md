@@ -4,13 +4,15 @@ Phone-friendly play aid for **Gary Grapplesauce** at the table. Live at [jvander
 
 ## Gary’s reactions
 
-In Settings, choose **Portrait** or **Full body**. Tap Gary to try a move without editing the sheet. With reduced motion on, tap a move to see its pose and tap again to return to his current stance. Each device starts with reactions off.
+Tap Gary’s avatar to open the full-body viewer and try a move without editing the sheet. This works even with **Gary’s reactions** set to **Off**, the default on each device. Choose **Portrait** or **Full body** in Settings to see reactions on the sheet.
 
-Gary breathes and glances around between moves. Turn off **Breathing between moves** to keep just the reactions. The idle animation pauses when Gary is offscreen, behind a drawer or in a hidden tab. Reduced motion stops both idle motion and automatic reactions.
+Gary breathes and glances around between moves. Turn off **Breathing between moves** to keep just the reactions. The idle animation pauses when Gary is offscreen, behind a drawer or in a hidden tab. With reduced motion on, Gary holds still. Tap a move to see its pose and tap again to return to his current stance.
+
+**Table display** shows Gary from head to toe. It starts with a still portrait if reactions or breathing are off. Otherwise, Gary follows the saved sheet’s stance without replaying moves. Use **Animate Gary** to switch views until you leave or reload the display. With reduced motion on, **Live pose** follows his condition without animation.
 
 Conditions change his stance. A bruised eye and split lip show when he’s bloodied. Each level of exhaustion weighs him down unless Dig Deep is active. An unconscious Gary still breathes. Death, paralysis and petrification leave him motionless.
 
-The first use downloads the viewer and front painting. The service worker saves both for offline play. The other three views in `art/` are references. The large viewer uses WebGPU when available. Small views, still poses and the fallback renderer draw the same mesh on the CPU.
+The app saves both still portraits for offline play. The first time you open the viewer or turn on animation, it downloads and saves the viewer and front painting too. The other three views in `art/` are references. The viewer and wide Table displays use WebGPU when available. Small views, still poses and the fallback renderer draw the same mesh on the CPU.
 
 Edit `rules/poses.ts` for timing and poses, `figure/mesh.ts` for the rig and `rules/reactions.ts` for sheet events. The hand mesh includes a fist and an open grip. To rebuild it from the repository root with Blender 4.5 LTS, run `blender -b -t 2 -P scripts/gary-hands.py`. The script also runs with Python 3.11 and `bpy==4.5.18`. Commit the updated `art/Gary-hand.json` with the script. The app build reads the export directly.
 

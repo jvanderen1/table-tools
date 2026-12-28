@@ -60,7 +60,7 @@ function GarySettings() {
         {still
           ? "Reduced motion is on. Gary holds a still pose."
           : "Short, silent reactions to moves, hits and conditions."}{" "}
-        Tap Gary in either mode for a closer look.
+        Tap Gary to try a move, even when reactions are off.
       </p>
       <div className="flex items-center gap-3">
         <span id="gary-idle" className="grow text-sm font-medium text-ink">
@@ -69,11 +69,11 @@ function GarySettings() {
         <ToggleButton
           aria-labelledby="gary-idle"
           className="h-11 w-16 shrink-0 text-sm"
-          disabled={still || mode === "off"}
-          pressed={idle && !still && mode !== "off"}
+          disabled={still}
+          pressed={idle && !still}
           onClick={() => setIdleMotion(!idle)}
         >
-          {idle && !still && mode !== "off" ? "On" : "Off"}
+          {idle && !still ? "On" : "Off"}
         </ToggleButton>
       </div>
     </section>

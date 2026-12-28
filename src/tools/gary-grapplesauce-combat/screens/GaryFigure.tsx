@@ -2,7 +2,6 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { canBreathe, poseAt, timing, type Pose } from "../rules/poses";
 import type { GaryCondition, Reaction } from "../rules/reactions";
 import type { Cue } from "../useReaction";
-import { useIdleMotion } from "../portraitMode";
 import { breathe } from "../figure/idle";
 import { stage } from "../figure/stage";
 
@@ -96,6 +95,7 @@ export function GaryFigure({
   progress,
   portrait,
   large,
+  idle,
   still,
 }: {
   source: string;
@@ -106,12 +106,12 @@ export function GaryFigure({
   progress: number;
   portrait: boolean;
   large: boolean;
+  idle: boolean;
   still: boolean;
 }) {
   const id = useId().replace(/[^a-z0-9]/gi, "");
   const host = useRef<HTMLDivElement>(null);
   const painter = useRef<ReturnType<typeof stage>>(undefined);
-  const idle = useIdleMotion();
   const { stance, bloodied, exhaustion } = health;
   const otherHand = cue?.otherHand;
   const motion = useRef<{ cue: Cue | null; pose?: Pose; from?: Pose }>({ cue: null });

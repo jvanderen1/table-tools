@@ -79,18 +79,15 @@ function Figure({
   const [frame, setFrame] = useState<{ cue: Cue; progress: number } | null>(null);
   useEffect(() => {
     if (!cue || still) return;
-    // Start the preview on its first painted frame. Shader setup or a slow
-    // tap handler shouldn't consume the wind-up. Bound the extra time on
-    // slow hardware so interrupted or hidden previews never play a backlog.
+    // A sheet edit or shader setup can delay the first paint. Give the
+    // wind-up a chance to play, but never trail the action by over 180 ms.
     const duration = timing[cue.action].ms;
     let request: number;
     let elapsed = 0;
     let previous = performance.now();
     const draw = (now: number) => {
       const age = Math.max(0, Date.now() - cue.at);
-      elapsed = preview
-        ? Math.max(age - 180, elapsed + Math.min(40, Math.max(0, now - previous)))
-        : age;
+      elapsed = Math.max(age - 180, elapsed + Math.min(40, Math.max(0, now - previous)));
       previous = now;
       const progress = document.hidden ? 1 : Math.min(1, elapsed / duration);
       setFrame({ cue, progress });
@@ -98,7 +95,7 @@ function Figure({
     };
     request = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(request);
-  }, [cue, still, preview]);
+  }, [cue, still]);
   const progress =
     still && preview && cue
       ? timing[cue.action].peak

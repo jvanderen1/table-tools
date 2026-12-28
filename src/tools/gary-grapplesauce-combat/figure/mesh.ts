@@ -93,9 +93,10 @@ function arm(p: Pose, side: number, shoulder: V) {
   const elbow = upperAt(0, 185, 0);
   const forearmAt = limb(elbow, cross, bend);
   const fist = forearmAt(0, 219, 0);
-  // The back of a raised hand turns outwards. Straighten the wrist and
-  // roll the knuckles over during the last part of the extension.
-  const twist = side * rad * (149 * smooth(bend / 160) - 96 * reach);
+  // Turn the lowered thumb toward the thigh. Release that roll as the
+  // fingers open or the knuckles rise into guard.
+  const tuck = (1 - smooth((bend - 28) / 62)) * (1 - p.open);
+  const twist = side * rad * (149 * smooth(bend / 160) - 96 * reach - 30 * tuck);
   const co = Math.cos(twist),
     si = Math.sin(twist);
   const wrist = limb([0, 0, 0], cross, bend);

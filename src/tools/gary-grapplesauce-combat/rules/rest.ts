@@ -18,6 +18,7 @@ export function afterRest(
   if (sheet.hp <= 0) return null;
   return {
     ...normalizeSheet(sheet),
+    initiative: undefined,
     moxie: MOXIE_MAX,
     grappleCount: 0,
     turn: DEFAULT_SHEET.turn,

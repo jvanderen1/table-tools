@@ -22,6 +22,7 @@ declare module "@3d-dice/dice-box-threejs/src/DiceBox.js" {
       forceContextLoss: () => void;
       domElement: HTMLCanvasElement;
     };
+    resizeWorld(): void;
     initialize(): Promise<void>;
     roll(notation: string): Promise<unknown>;
     clearDice(): void;

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { redoNext } from "./history";
+import { redoNext, toggleFavorites } from "./history";
 
 const gary = "./#/tools/gary-grapplesauce-combat/";
 const dice = (page: Page) => page.getByRole("button", { name: /^Dice\b/ });
@@ -10,21 +10,23 @@ test.use({ reducedMotion: "reduce", serviceWorkers: "block" });
 async function openSheet(page: Page) {
   await page.goto(gary + "play");
   await expect(
-    page.getByRole("button", { name: "Choose a move", exact: true }),
+    page.getByRole("button", { name: "Guided plans", exact: true }),
   ).toBeVisible();
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
 }
 
-test("the latest total and Dice are one stable toggle", async ({ page }) => {
+test("the latest total and Dice are one stable toggle", async ({ page, browserName }) => {
   await openSheet(page);
   const button = dice(page);
   const initial = await button.boundingBox();
   await button.click();
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await button.focus();
-  await page.keyboard.press("Tab");
+  // macOS WebKit uses Option-Tab to include buttons in keyboard traversal.
+  const macWebKit = browserName === "webkit" && process.platform === "darwin";
+  await page.keyboard.press(macWebKit ? "Alt+Tab" : "Tab");
   await expect(tray(page).getByRole("button", { name: "Reset pool" })).toBeFocused();
   await tray(page).getByRole("button", { name: "Roll 1d20" }).click();
   const total = button.locator("[data-roll-total]");
@@ -41,8 +43,8 @@ test("the latest total and Dice are one stable toggle", async ({ page }) => {
   await expect(button).toBeFocused();
   expect(await button.boundingBox()).toEqual(initial);
   await button.click();
-  await page.getByRole("button", { name: "Favorites", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Favorites" })).toBeVisible();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "History", exact: true })).toBeVisible();
   await expect(tray(page)).toBeHidden();
 });
 
@@ -92,6 +94,16 @@ for (const [desktop, phone] of [
     await openSheet(page);
     const toolbar = page.getByRole("group", { name: "History and dice" });
     const actions = toolbar.getByRole("button");
+    await expect(actions).toHaveCount(4);
+    await expect(actions.nth(1)).toHaveAccessibleName("Redo");
+    await expect(dice(page)).toHaveText("Dice tray");
+    for (const control of await actions.all()) {
+      const rect = await control.boundingBox();
+      expect(rect!.width).toBeGreaterThanOrEqual(44);
+      expect(rect!.height).toBeGreaterThanOrEqual(44);
+      expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
+    }
+    await toggleFavorites(page);
     const slots = toolbar
       .getByRole("group", { name: "Pinned favorites" })
       .getByRole("button");
@@ -111,16 +123,18 @@ for (const [desktop, phone] of [
     );
     expect(clipped).toEqual([]);
     const stats = page.getByRole("region", { name: "Gary’s stats" });
-    const values = await stats.locator(":scope > div > button").evaluateAll((buttons) =>
-      buttons.map((button) =>
-        Array.from(button.children)
-          .slice(0, 2)
-          .map((child) => {
-            const rect = child.getBoundingClientRect();
-            return rect.y + rect.height / 2;
-          }),
-      ),
-    );
+    const values = await stats
+      .locator(":scope > div:first-child > button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) =>
+          Array.from(button.children)
+            .slice(0, 2)
+            .map((child) => {
+              const rect = child.getBoundingClientRect();
+              return rect.y + rect.height / 2;
+            }),
+        ),
+      );
     expect(values).toHaveLength(3);
     for (const [label, value] of values) {
       expect(label).toBeCloseTo(values[0][0], 0);
@@ -667,6 +681,7 @@ test("the combat bar explains blocked moves and keeps them in place across a gra
 }) => {
   await page.setViewportSize({ width: 1152, height: 820 });
   await openSheet(page);
+  await toggleFavorites(page);
   const pin = (name: string) =>
     page.getByRole("button", { name: "Favorite · " + name, exact: true });
   const lock = pin("Compression Lock");
@@ -697,6 +712,7 @@ test("a device can keep a different first pin, then return to the shared order",
   page,
 }) => {
   await openSheet(page);
+  await toggleFavorites(page);
   const favorites = page.getByRole("button", { name: "Favorites", exact: true });
   const first = page
     .getByRole("group", { name: "Pinned favorites" })
@@ -727,6 +743,13 @@ test("a device can keep a different first pin, then return to the shared order",
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await close();
   await expect(first).toHaveAccessibleName("Favorite · Haymaker");
+  await toggleFavorites(page);
+  await expect(favorites).toHaveCount(0);
+  await page.reload();
+  await expect(dice(page)).toBeVisible();
+  await expect(favorites).toHaveCount(0);
+  await toggleFavorites(page);
+  await expect(first).toHaveAccessibleName("Favorite · Haymaker");
 });
 
 test("a phone shows a move’s live damage in Favorites and makes room for a long pin", async ({
@@ -734,6 +757,7 @@ test("a phone shows a move’s live damage in Favorites and makes room for a lon
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openSheet(page);
+  await toggleFavorites(page);
   const pins = page.getByRole("group", { name: "Pinned favorites" }).getByRole("button");
   await expect(pins).toHaveCount(2);
   await page.getByRole("tab", { name: "Status", exact: true }).click();
@@ -756,4 +780,103 @@ test("a phone shows a move’s live damage in Favorites and makes room for a lon
       labels.every((label) => label.scrollWidth <= label.clientWidth + 1),
     );
   expect(fits).toBe(true);
+});
+
+test("Play remembers initiative and continues the pending strike after reload", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 667 });
+  await openSheet(page);
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  const order = page.getByRole("status", { name: "Current initiative" });
+  const traySpot = await dice(page).boundingBox();
+  await button(/^Roll initiative/).click();
+  await expect(order).toHaveText(/^\d+$/);
+  const value = await order.innerText();
+  await expect(
+    page.getByText("Init " + value, { exact: true }).filter({ visible: true }),
+  ).toHaveCount(0);
+  await expect(dice(page)).toContainText("Initiative");
+  await button(/^Attack \+9/).click();
+  await button("Use my dice").click();
+  await button("Hit").click();
+  await button("Play menu").click();
+  await expect(button(/^Damage due.*Attack/)).toBeVisible();
+  await page.reload();
+  await button(/^Damage due.*Attack/).click();
+  await button("Roll damage").click();
+  await expect(dice(page)).toContainText("Unarmed damage");
+  expect(await dice(page).boundingBox()).toEqual(traySpot);
+  if (isMobile)
+    await expect(
+      page
+        .getByRole("region", { name: "Gary’s stats" })
+        .getByText("Init " + value, { exact: true }),
+    ).toBeVisible();
+  await button("Play menu").click();
+  await expect(order).toHaveText(value);
+  await button(/^Next strike.*Attack/).click();
+  await expect(page.getByText("Strike 2 of 2")).toBeVisible();
+  await button("Reset turn").click();
+  await button("Play menu").click();
+  await expect(order).toHaveText(value);
+  await button("Clear initiative").click();
+  await expect(button(/^Roll initiative/)).toBeVisible();
+});
+
+test("turn guidance and toolbar stay put when a hold carries into a fresh turn", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 667 });
+  await openSheet(page);
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  const start = await button(/^Attack \+9/).boundingBox();
+  if (isMobile) await page.getByRole("tab", { name: "Status" }).click();
+  await button("Add a grapple").click();
+  if (isMobile) await page.getByRole("tab", { name: "Play", exact: true }).click();
+  await expect(button(/^While grappling/)).toBeVisible();
+  await button(/^Attack \+9/).click();
+  await button("Use my dice").click();
+  await button("Miss").click();
+  await button("Play menu").click();
+  await button("Reset turn").click();
+  await expect(button(/^Compression Lock/)).toBeVisible();
+  expect(await button(/^Attack \+9/).boundingBox()).toEqual(start);
+  await button(/^Compression Lock/).click();
+  await button("Roll 1d10+5").click();
+  await expect(button("Rolled this turn")).toBeDisabled();
+  await button("Play menu").click();
+  await expect(button(/^While grappling/)).toBeVisible();
+  await expect(button(/^Edit turn usage. Action ready/)).toBeVisible();
+});
+
+test("the condition summary gives the consequence in place", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 667 });
+  await openSheet(page);
+  const tab = page.getByRole("tab", { name: "Status", exact: true });
+  await tab.click();
+  const poison = page.getByRole("button", { name: "Poisoned", exact: true });
+  await poison.evaluate((control) =>
+    control.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  const position = await tab.boundingBox();
+  const target = await poison.boundingBox();
+  await poison.click();
+  expect(await poison.boundingBox()).toEqual(target);
+  if (isMobile) {
+    const info = page.getByRole("button", { name: /^Status, Poisoned/ });
+    await expect(info).toContainText("Attacks & checks");
+    expect(await tab.boundingBox()).toEqual(position);
+  } else {
+    const effects = page.getByRole("region", { name: "Active effects" });
+    await expect(effects).toContainText("Poisoned");
+    await expect(effects).toContainText("Disadvantage on attacks and checks");
+  }
 });

@@ -21,7 +21,7 @@ test("a first visit to Home caches unopened pages for offline play", async ({
     page.getByRole("button", { name: "Short rest", exact: true }),
   ).toBeVisible();
   await page.getByRole("tab", { name: "Play", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
   await page.getByRole("tab", { name: "Gear", exact: true }).click();
   await page.getByRole("button", { name: "Add item" }).click();
   await page.getByRole("searchbox", { name: "Search items" }).fill("rope");
@@ -123,7 +123,7 @@ test("Gary waits for connectivity on first use and stays available offline", asy
   await enablePortrait(page);
   await expect(actor(page).locator("img")).toBeVisible();
   await expect(actor(page).locator("canvas")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
   await context.setOffline(false);
   await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();
   await verifyOfflineViewer(page);

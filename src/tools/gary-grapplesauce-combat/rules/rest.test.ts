@@ -7,6 +7,7 @@ import { DEFAULT_SHEET, HIT_DICE_MAX, MOXIE_MAX } from "./sheet";
 const spent = {
   ...DEFAULT_SHEET,
   hp: 65,
+  initiative: { id: "roll", total: 17 },
   tempHp: 7,
   hitDice: 3,
   moxie: 0,
@@ -27,6 +28,7 @@ const spent = {
 it("a short rest restores short-rest uses without spending hit dice or clearing conditions", () => {
   expect(afterRest(spent, "short", 112)).toEqual({
     ...spent,
+    initiative: undefined,
     tempHp: 0,
     moxie: MOXIE_MAX,
     grappleCount: 0,

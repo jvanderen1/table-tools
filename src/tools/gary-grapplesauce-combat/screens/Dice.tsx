@@ -117,9 +117,11 @@ function PoolStepper({
 }
 
 export function DiceRoller({
+  compact = false,
   showing,
   onDismiss,
 }: {
+  compact?: boolean;
   showing: boolean;
   onDismiss: () => void;
 }) {
@@ -210,13 +212,21 @@ export function DiceRoller({
     "text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-faint";
 
   return (
-    <div className="relative w-[3.25rem] shrink-0 sm:w-[4.75rem] lg:w-24">
+    <div
+      className={cx(
+        "relative",
+        compact
+          ? "w-[3.25rem] shrink-0 sm:w-[4.75rem] lg:w-24"
+          : "ml-auto min-w-0 max-w-[23rem] flex-1 pl-2",
+      )}
+    >
       <button
         type="button"
         ref={trigger}
         {...diceIntent}
         className={cx(
           "flex h-12 w-full items-center justify-center gap-1 rounded-lg bg-gold/10 px-1 text-sm font-semibold text-gold-soft tabular-nums transition-colors hover:bg-gold/20 sm:gap-2 sm:px-2 sm:text-base",
+          !compact && "gap-2! px-3! sm:gap-3! sm:px-4!",
           open && "bg-gold/20",
         )}
         title={
@@ -237,13 +247,34 @@ export function DiceRoller({
         onClick={() => setOpen((value) => !value)}
       >
         <TriggerIcon
-          className={cx("size-[1.125rem] shrink-0", wideResult && "max-lg:hidden")}
+          className={cx(
+            "size-[1.125rem] shrink-0",
+            compact && wideResult && "max-lg:hidden",
+          )}
           aria-hidden
         />
+        {latest && !compact && (
+          <>
+            <span className="mr-auto truncate text-left text-[0.8125rem] font-medium text-ink sm:text-sm">
+              {latest.label}
+            </span>
+            {!rolling &&
+              !latest.result &&
+              latest.breakdown &&
+              latest.breakdown.length <= 18 && (
+                <span className="hidden shrink-0 text-xs font-normal text-muted md:inline">
+                  {latest.breakdown} =
+                </span>
+              )}
+          </>
+        )}
         {latest ? (
           <span
             data-roll-total
-            className="min-w-0 truncate text-center font-bold max-sm:text-[0.8125rem]"
+            className={cx(
+              "text-center font-bold",
+              compact ? "min-w-0 truncate max-sm:text-[0.8125rem]" : "shrink-0 text-lg",
+            )}
           >
             {rolling ? (
               <LoaderCircle aria-hidden className="size-4 animate-spin" />
@@ -252,7 +283,9 @@ export function DiceRoller({
             )}
           </span>
         ) : (
-          <span className="max-sm:sr-only">Dice</span>
+          <span className={compact ? "max-sm:sr-only" : ""}>
+            {compact ? "Dice" : "Dice tray"}
+          </span>
         )}
       </button>
       {present ? (

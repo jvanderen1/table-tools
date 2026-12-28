@@ -87,7 +87,11 @@ export function DiceShow({
   onSettled?: (id: string) => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
-  const boxRef = useRef<{ box: DiceBox; ready: Promise<void> } | null>(null);
+  const boxRef = useRef<{
+    box: DiceBox;
+    ready: Promise<void>;
+    resize: ResizeObserver;
+  } | null>(null);
   const onSettledRef = useRef(onSettled);
   useEffect(() => {
     onSettledRef.current = onSettled;
@@ -129,8 +133,10 @@ export function DiceShow({
 
   useEffect(() => {
     return () => {
-      const box = boxRef.current?.box;
+      const scene = boxRef.current;
       boxRef.current = null;
+      scene?.resize.disconnect();
+      const box = scene?.box;
       if (!box?.renderer) return;
       const renderer = box.renderer;
       // DiceBox can still render from a pending initialization or animation frame.
@@ -187,7 +193,18 @@ export function DiceShow({
           theme_material: "plastic",
           theme_surface: "green-felt",
         });
-        boxRef.current = { box, ready: box.initialize() };
+        // DiceBox's resizeWorld installs an anonymous window listener that
+        // retains the scene forever. Observe just this stage for its lifetime.
+        const resize = new ResizeObserver(() => {
+          const canvas = box.renderer?.domElement;
+          const x = host.clientWidth;
+          const y = host.clientHeight;
+          if (canvas && x && y && (canvas.width !== x || canvas.height !== y)) {
+            box.setDimensions({ x, y });
+          }
+        });
+        box.resizeWorld = () => resize.observe(host);
+        boxRef.current = { box, resize, ready: box.initialize() };
       }
       const { box, ready } = boxRef.current;
       await ready;
@@ -210,6 +227,13 @@ export function DiceShow({
   return createPortal(
     <div
       data-dice-show={showing ? "" : undefined}
+      style={
+        settled && linger !== null
+          ? {
+              animation: `dice-fade 160ms ease-in ${Math.max(0, linger - 160)}ms forwards`,
+            }
+          : undefined
+      }
       className={cx(
         "pointer-events-none fixed inset-0 z-[45]",
         showing ? "" : "invisible",

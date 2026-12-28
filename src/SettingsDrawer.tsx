@@ -17,6 +17,10 @@ import {
   usePortraitMode,
   useStillPoses,
 } from "./tools/gary-grapplesauce-combat/portraitMode";
+import {
+  setShowFavorites,
+  useShowFavorites,
+} from "./tools/gary-grapplesauce-combat/rules/useFavoritePins";
 import { SyncSettings } from "./SyncSettings";
 
 export function SettingsDrawer({
@@ -40,6 +44,7 @@ export function SettingsDrawer({
 
 function GarySettings() {
   const mode = usePortraitMode();
+  const favorites = useShowFavorites();
   const still = useStillPoses();
   const idle = useIdleMotion();
   return (
@@ -74,6 +79,24 @@ function GarySettings() {
           onClick={() => setIdleMotion(!idle)}
         >
           {idle && !still ? "On" : "Off"}
+        </ToggleButton>
+      </div>
+      <div className="flex items-center gap-3 border-t border-line pt-3">
+        <div className="grow">
+          <span id="gary-favorites" className="text-sm font-medium text-ink">
+            Show Favorites
+          </span>
+          <p className="text-xs leading-5 text-muted">
+            Show pinned actions and skills on this device.
+          </p>
+        </div>
+        <ToggleButton
+          aria-labelledby="gary-favorites"
+          className="h-11 w-16 shrink-0 text-sm"
+          pressed={favorites}
+          onClick={() => setShowFavorites(!favorites)}
+        >
+          {favorites ? "On" : "Off"}
         </ToggleButton>
       </div>
     </section>

@@ -1,5 +1,21 @@
+import { useSyncExternalStore } from "react";
+import { storeGet, storeSet, subscribeWrites } from "../../../lib/kv";
 import { usePersistentState } from "../../../lib/usePersistentState";
 import { defaultPins, validPins } from "../../../lib/sync/sections";
+
+// Visibility is local. Never erase a shared order or switch a private layout.
+const visibilityKey = "table-tools:gary-grapplesauce-combat:show-favorites";
+function subscribe(listener: () => void) {
+  return subscribeWrites((key) => {
+    if (key === visibilityKey) listener();
+  });
+}
+export function useShowFavorites() {
+  return useSyncExternalStore(subscribe, () => storeGet(visibilityKey) === "on");
+}
+export function setShowFavorites(show: boolean) {
+  storeSet(visibilityKey, show ? "on" : "off");
+}
 
 type Layout = { active: boolean; pins: string[] };
 

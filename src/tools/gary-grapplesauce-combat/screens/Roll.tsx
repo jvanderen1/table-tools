@@ -261,12 +261,12 @@ export function RollPanel({
   group: RollGroup;
   onGroupChange: (group: RollGroup) => void;
   shortcut?: Shortcut;
-  pins: string[];
+  pins?: string[];
   ignoreCover: boolean;
   setIgnoreCover: (value: boolean) => void;
 }) {
   const gary = useGary();
-  const [filter, setFilter] = usePersistentState<SkillFilter>(
+  const [savedFilter, setFilter] = usePersistentState<SkillFilter>(
     "gary-grapplesauce-combat:skill-filter",
     "trained",
   );
@@ -311,7 +311,8 @@ export function RollPanel({
   }));
 
   const trained = skills.filter((skill) => skill.proficiency > 0);
-  const pinned = pins.flatMap((pin) =>
+  const filter = !pins && savedFilter === "pinned" ? "trained" : savedFilter;
+  const pinned = (pins ?? []).flatMap((pin) =>
     skills.filter((skill) => pin === "roll:" + skill.id),
   );
   const visibleSkills =
@@ -433,7 +434,10 @@ export function RollPanel({
           <div
             role="group"
             aria-label="Filter skills"
-            className="grid min-w-0 flex-1 grid-cols-3 border-b border-line"
+            className={cx(
+              "grid min-w-0 flex-1 border-b border-line",
+              pins ? "grid-cols-3" : "grid-cols-2",
+            )}
           >
             {(
               [
@@ -441,17 +445,19 @@ export function RollPanel({
                 ["trained", "Trained", trained.length],
                 ["pinned", "Pinned", pinned.length],
               ] as const
-            ).map(([key, label, count]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={key === filter}
-                onClick={() => setFilter(key)}
-                className="inline-flex min-h-11 items-center justify-center gap-1 border-b-2 max-sm:flex-col max-sm:gap-0 border-transparent text-[0.8125rem] font-medium tabular-nums text-muted hover:bg-raised/50 aria-pressed:border-gold aria-pressed:text-gold-soft"
-              >
-                {label} <span className="text-xs">{count}</span>
-              </button>
-            ))}
+            )
+              .filter(([key]) => pins || key !== "pinned")
+              .map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={key === filter}
+                  onClick={() => setFilter(key)}
+                  className="inline-flex min-h-11 items-center justify-center gap-1 border-b-2 max-sm:flex-col max-sm:gap-0 border-transparent text-[0.8125rem] font-medium tabular-nums text-muted hover:bg-raised/50 aria-pressed:border-gold aria-pressed:text-gold-soft"
+                >
+                  {label} <span className="text-xs">{count}</span>
+                </button>
+              ))}
           </div>
         )}
       </div>

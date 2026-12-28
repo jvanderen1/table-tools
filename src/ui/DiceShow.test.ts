@@ -10,7 +10,13 @@ const roll = vi.fn<(notation: string) => Promise<void>>().mockResolvedValue(unde
 
 vi.mock("@3d-dice/dice-box-threejs/src/DiceBox.js", () => ({
   DiceBox: class {
-    initialize = initialize;
+    resizeWorld() {
+      window.addEventListener("resize", () => {});
+    }
+    initialize() {
+      this.resizeWorld();
+      return initialize();
+    }
     roll = roll;
   },
 }));
@@ -18,15 +24,21 @@ vi.mock("@3d-dice/dice-box-threejs/src/DiceBox.js", () => ({
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
-function show(id: string, onSettled: (id: string) => void) {
+function show(
+  id: string,
+  onSettled: (id: string) => void,
+  holdMs: number | null = null,
+  onDismiss = () => {},
+) {
   return createElement(DiceShow, {
     roll: { id, label: "Attack", total: 16, faces: [{ sides: 20, value: 16 }] },
     onSettled,
-    onDismiss: () => {},
-    holdMs: null,
+    onDismiss,
+    holdMs,
   });
 }
 
@@ -70,6 +82,39 @@ it("reveals the result after one second of setup and skips a late animation", as
   expect(settled).toHaveBeenCalledExactlyOnceWith("slow");
   await act(async () => ready());
   expect(roll).not.toHaveBeenCalled();
+});
+
+it("starts the timer on landing and cancels it if the player switches to Stay", async () => {
+  vi.useFakeTimers();
+  const settled = vi.fn();
+  const dismiss = vi.fn();
+  const view = render(show("first", settled, 1000, dismiss));
+  await vi.dynamicImportSettled();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(settled).toHaveBeenCalledOnce();
+  await act(() => vi.advanceTimersByTimeAsync(999));
+  expect(dismiss).not.toHaveBeenCalled();
+  view.rerender(show("first", settled, null, dismiss));
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(dismiss).not.toHaveBeenCalled();
+  view.rerender(show("first", settled, 1000, dismiss));
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(dismiss).toHaveBeenCalledOnce();
+});
+
+it("releases the stage observer after each visit without retaining window listeners", async () => {
+  const add = vi.spyOn(window, "addEventListener");
+  const observe = vi.spyOn(ResizeObserver.prototype, "observe");
+  const disconnect = vi.spyOn(ResizeObserver.prototype, "disconnect");
+  for (let i = 0; i < 5; i++) {
+    const settled = vi.fn();
+    const view = render(show(String(i), settled));
+    await waitFor(() => expect(settled).toHaveBeenCalledOnce());
+    expect(observe).toHaveBeenCalledTimes(i + 1);
+    view.unmount();
+    expect(disconnect).toHaveBeenCalledTimes(i + 1);
+  }
+  expect(add.mock.calls.filter(([event]) => event === "resize")).toHaveLength(0);
 });
 
 it("prepares the engine without initializing a canvas", async () => {

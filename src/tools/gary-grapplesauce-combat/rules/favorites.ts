@@ -80,6 +80,7 @@ export function favoriteChoices(
       if (pending) hint = "Resolve";
       let reason = blocked && !paid && !pending ? blocked : undefined;
       if (reason && context.cantAct) reason = "Can’t act";
+      if (a.id === "compression-lock" && sheet.turn.lockRoll) reason = "Rolled this turn";
       if (needsHold) reason = "Needs a grapple";
       return {
         key: "move:" + a.id,

@@ -25,8 +25,7 @@ import {
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { lazyPage, onIntent, warmWhenIdle } from "../../lib/pages";
-import { useFavoritePins } from "./rules/useFavoritePins";
-import { Favorites } from "./screens/Favorites";
+import { useFavoritePins, useShowFavorites } from "./rules/useFavoritePins";
 import type { Shortcut } from "./rules/shortcut";
 import { storeGet, storeRemove, storeSet } from "../../lib/kv";
 import { usePersistentState } from "../../lib/usePersistentState";
@@ -155,6 +154,7 @@ function loadSheet(raw: Sheet) {
   });
 }
 
+const Favorites = lazyPage(() => import("./screens/Favorites").then((m) => m.Favorites));
 const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
 const Sessions = lazyPage(() => import("./screens/Journal").then((m) => m.Sessions));
 export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
@@ -324,6 +324,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
 
   const [more, setMore] = useState(false);
   const favorites = useFavoritePins();
+  const showFavorites = useShowFavorites();
   const [ignoreCover, setIgnoreCover] = useState(false);
   if (ignoreCover && (tab !== "roll" || !meatShieldCover(sheet))) setIgnoreCover(false);
   const [request, send] = useState<{ page: Page; shortcut: Shortcut }>();
@@ -354,10 +355,31 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     }
     setMore(false);
   }
+  const initiativeRolling = sheet.initiative?.id === pendingId;
   const initiative = effects.dead ? (
     <div className="flex min-h-12 items-center justify-center gap-2 text-sm font-semibold text-crimson-soft">
       <Skull className="size-4" aria-hidden />
       {diedOf(sheet) === "saves" ? "Dead · three failed saves" : "Dead · Exhaustion 6"}
+    </div>
+  ) : sheet.initiative ? (
+    <div className="flex h-12 items-center gap-2 rounded-lg border-2 border-line bg-well/70 pl-2 pr-1 sm:h-13 lg:h-12 xl:h-13">
+      <Dices className="size-4 text-gold" aria-hidden />
+      <span className="text-sm font-semibold">Initiative</span>
+      <output
+        aria-label="Current initiative"
+        className="text-xl font-bold text-gold-soft tabular-nums"
+      >
+        {initiativeRolling ? "…" : sheet.initiative.total}
+      </output>
+      <button
+        type="button"
+        className="ml-auto min-h-11 rounded-md px-3 text-sm font-medium text-muted hover:bg-raised hover:text-ink"
+        disabled={initiativeRolling}
+        aria-label="Clear initiative"
+        onClick={() => setSheet((current) => ({ ...current, initiative: undefined }))}
+      >
+        Clear
+      </button>
     </div>
   ) : (
     <div
@@ -382,15 +404,14 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
             buffs: sheet.buffs,
             roll: rollDie,
           });
-          rollApi.record(built.entry);
+          const id = rollApi.record(built.entry);
+          setSheet((current) => ({
+            ...current,
+            initiative: { id, total: built.entry.total },
+            buffs: built.nextBuffs,
+          }));
           if (edgeFor("initiative") !== "normal") {
             setEdge("initiative", "normal");
-          }
-          if (built.nextBuffs !== sheet.buffs) {
-            setSheet((current) => ({
-              ...current,
-              buffs: built.nextBuffs,
-            }));
           }
         }}
       >
@@ -406,6 +427,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   const stats = (
     <CompactStatus
       sheet={sheet}
+      initiativeRolling={initiativeRolling}
       onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
       onHp={() => navigate("hp")}
       onSummary={navigate}
@@ -601,7 +623,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                   </div>
                   <CardBody>
                     <RollPanel
-                      pins={favorites.pins}
+                      pins={showFavorites ? favorites.pins : undefined}
                       ignoreCover={ignoreCover}
                       setIgnoreCover={setIgnoreCover}
                       shortcut={request?.page === page ? request.shortcut : undefined}
@@ -701,21 +723,25 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
 
             <UndoBar
               shortcuts={
-                <Favorites
-                  {...favorites}
-                  ignoreCover={ignoreCover}
-                  sheet={sheet}
-                  inventory={inventory.value}
-                  run={favorite}
-                  onUse={(item) =>
-                    updateBag((bag) => ({
-                      ...bag,
-                      items: bag.items.map((i) =>
-                        i.id === item.id ? { ...i, qty: Math.max(0, i.qty - 1) } : i,
-                      ),
-                    }))
-                  }
-                />
+                showFavorites && (
+                  <Suspense fallback={<div className="flex-1" />}>
+                    <Favorites
+                      {...favorites}
+                      ignoreCover={ignoreCover}
+                      sheet={sheet}
+                      inventory={inventory.value}
+                      run={favorite}
+                      onUse={(item) =>
+                        updateBag((bag) => ({
+                          ...bag,
+                          items: bag.items.map((i) =>
+                            i.id === item.id ? { ...i, qty: Math.max(0, i.qty - 1) } : i,
+                          ),
+                        }))
+                      }
+                    />
+                  </Suspense>
+                )
               }
               recording={!!sheet.session}
               saves={
@@ -739,7 +765,11 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
               ]}
               onTravel={() => playApi.current.onUndo()}
             >
-              <DiceRoller showing={!!premiere} onDismiss={dismissDice} />
+              <DiceRoller
+                compact={showFavorites}
+                showing={!!premiere}
+                onDismiss={dismissDice}
+              />
             </UndoBar>
           </div>
         </TurnContext.Provider>

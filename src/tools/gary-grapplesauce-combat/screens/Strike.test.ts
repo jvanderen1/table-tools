@@ -97,9 +97,83 @@ describe("a guided strike", () => {
     },
   );
 
+  it("does not offer to review an attack when the Action was spent elsewhere", async () => {
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({
+        ...DEFAULT_SHEET,
+        turn: { ...DEFAULT_SHEET.turn, action: true },
+      }),
+    );
+    await mountTool();
+    expect(button(/^Attack .*Action used/).hasAttribute("disabled")).toBe(true);
+    expect(button("Guided plans").hasAttribute("disabled")).toBe(false);
+  });
+
+  it("continues a table strike from Play without spending or rolling again", async () => {
+    await mountTool();
+    tap(/^Attack \+9/);
+    tap("Use my dice");
+    tap("Play menu");
+    tap(/^Call hit or miss.*Attack/);
+    tap("Hit");
+    tap("Play menu");
+    tap(/^Damage due.*Attack/);
+    tap(/^Damage at table/);
+    tap("Play menu");
+    tap(/^Next strike.*Attack/);
+    expect(screen.getByText("Strike 2 of 2")).toBeTruthy();
+    expect(saved().swings).toHaveLength(1);
+    expect(rollDie).not.toHaveBeenCalled();
+    tap("Use my dice");
+    tap("Miss");
+    tap("Play menu");
+    expect(button(/^Review attack/)).toBeTruthy();
+    expect(saved().swings.map((s) => s.spends)).toEqual([true, false]);
+  });
+
+  it("finishes a pending bonus strike before returning to a paid Attack", async () => {
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({
+        ...DEFAULT_SHEET,
+        turn: { ...DEFAULT_SHEET.turn, action: true, bonus: true },
+        moxie: 4,
+        swings: [
+          {
+            id: "a",
+            part: "action",
+            choiceId: "attack",
+            spends: true,
+            roll: "table",
+            call: "miss",
+          },
+          {
+            id: "b",
+            part: "bonus",
+            choiceId: "one-two",
+            spends: true,
+            roll: "table",
+            call: "hit",
+          },
+        ],
+      }),
+    );
+    await mountTool();
+    tap(/^Damage due.*One-Two Punch/);
+    tap(/^Damage at table/);
+    tap("Play menu");
+    tap(/^Next strike.*One-Two Punch/);
+    tap("Use my dice");
+    tap("Miss");
+    tap("Play menu");
+    expect(button(/^Next strike.*Attack/)).toBeTruthy();
+    expect(saved().moxie).toBe(4);
+  });
+
   it("calls each hit, rolls damage once, and resumes after the roll log is cleared", async () => {
     const tool = await mountTool();
-    tap("Choose a move");
+    tap("Guided plans");
     tap("Deal damage");
     tap("Roll to hit");
     expect(
@@ -114,9 +188,9 @@ describe("a guided strike", () => {
     tool.unmount();
     localStorage.removeItem(prefix + "roll-log");
     await mountTool();
-    tap(/^Attack \+9/);
-    expect(screen.getByText("12")).toBeTruthy();
-    tap("Next strike");
+    expect(saved().swings[0]?.damage).toMatchObject({ total: 12 });
+    tap(/^Next strike.*Attack/);
+    expect(screen.getByText("Strike 2 of 2")).toBeTruthy();
     tap("Use my dice");
     tap("Miss");
     expect(saved().swings.map((s) => s.spends)).toEqual([true, false]);
@@ -160,7 +234,7 @@ describe("a guided strike", () => {
       JSON.stringify({ ...DEFAULT_SHEET, moxie: 1 }),
     );
     await mountTool();
-    tap("Choose a move");
+    tap("Guided plans");
     tap("Deal damage");
     tap("Other strikes");
     tap(/^One-Two Punch Bonus/);
@@ -218,7 +292,7 @@ describe("a guided strike", () => {
     expect(button("Add a grapple").hasAttribute("disabled")).toBe(true);
     tap("Release one grapple");
     expect(saved().grappleCount).toBe(1);
-    tap(/^Attack \+9/);
+    tap(/^Damage due.*Attack/);
     tap(/On-hit options/);
     expect(button("Grappled").hasAttribute("disabled")).toBe(true);
     tap("Done");
@@ -242,7 +316,7 @@ describe("a guided strike", () => {
     expect(saved().grappleCount).toBe(2);
     expect(saved().swings).toEqual([]);
     tap("Back");
-    tap(/^While grappling/);
+    tap(/^Compression Lock/);
     vi.mocked(rollDie).mockReturnValueOnce(1);
     tap("Roll 1d10+5 for both");
     const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
@@ -254,9 +328,16 @@ describe("a guided strike", () => {
     expect(saved().turn.action).toBe(false);
     expect(saved().moxie).toBe(5);
     tap("Release one grapple");
-    expect(button("Roll 1d10+5")).toBeTruthy();
+    expect(button("Rolled this turn").hasAttribute("disabled")).toBe(true);
     tap("Release one grapple");
-    expect(button("Grapple first").hasAttribute("disabled")).toBe(true);
+    expect(button("Rolled this turn").hasAttribute("disabled")).toBe(true);
+    expect(saved().turn.extraDamage).toBe(12);
+    tap("Undo");
+    tap("Undo");
+    tap("Undo");
+    tap("Play menu");
+    expect(button(/^Compression Lock/)).toBeTruthy();
+    expect(saved().turn.extraDamage).toBeUndefined();
   });
 
   it("refunds a table Haymaker on a hit only once, including after Undo and Redo", async () => {
@@ -371,6 +452,7 @@ it("shows both grapple AC values with Shield of Faith and applies cover only aga
 });
 
 it("remembers the skill filter without inventing pins when Favorites is empty", async () => {
+  localStorage.setItem(prefix + "show-favorites", "on");
   localStorage.setItem(prefix + "pins", "[]");
   const view = await mountTool(base + "/roll/skills");
   await screen.findByRole("region", { name: "Skill checks" });
@@ -477,4 +559,30 @@ it("clears HP input, repeats deliberately, and keeps confirmations in step with 
   expect(screen.queryByRole("button", { name: "Repeat 5 healing" })).toBeNull();
   tap("Undo");
   expect(screen.queryByText("Healed")).toBeNull();
+});
+
+it("stores initiative and consumed buffs as one step, independent of turn and roll history", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, buffs: [makeBuff("guidance")] }),
+  );
+  const view = await mountTool();
+  vi.mocked(rollDie).mockReturnValueOnce(14).mockReturnValueOnce(3);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Roll initiative/ })[0]!);
+  expect(saved().initiative?.total).toBe(20);
+  expect(saved().buffs).toHaveLength(0);
+  tap("Undo");
+  expect(saved().initiative).toBeUndefined();
+  expect(saved().buffs).toHaveLength(1);
+  tap(/^Redo/);
+  tap(/^Attack \+9/);
+  tap("Use my dice");
+  tap("Miss");
+  tap("Reset turn");
+  view.unmount();
+  localStorage.removeItem(prefix + "roll-log");
+  await mountTool();
+  expect(saved().initiative?.total).toBe(20);
+  fireEvent.click(screen.getAllByRole("button", { name: "Clear initiative" })[0]!);
+  expect(saved().initiative).toBeUndefined();
 });

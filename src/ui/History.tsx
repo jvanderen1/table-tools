@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { History, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 
+import { cx } from "../lib/cx";
 import { clockTime, timeAgo, useNow } from "../lib/time";
 import { Button, Drawer, Stack, Text, Segmented } from "./index";
 import { usePresence } from "./usePresence";
@@ -213,7 +214,14 @@ export function UndoBar({
             aria-label="History and dice"
             className="relative mx-auto flex h-12 max-w-[44rem] items-center gap-0.5 sm:gap-2 lg:max-w-[62rem] lg:gap-3"
           >
-            <div className="flex shrink-0 items-center sm:gap-1 sm:border-r sm:border-line sm:pr-2 lg:pr-3">
+            <div
+              className={cx(
+                "flex shrink-0 items-center sm:gap-1",
+                shortcuts
+                  ? "sm:border-r sm:border-line sm:pr-2 lg:pr-3"
+                  : "sm:[&>button]:w-auto sm:[&>button]:gap-2 sm:[&>button]:px-3 sm:text-sm sm:font-medium",
+              )}
+            >
               <button
                 type="button"
                 className="toolbar-action"
@@ -223,16 +231,18 @@ export function UndoBar({
                 onClick={undoLatest}
               >
                 <Undo2 className="size-[1.125rem] shrink-0" aria-hidden />
+                {!shortcuts && <span className="hidden sm:inline">Undo</span>}
               </button>
               <button
                 type="button"
-                className="toolbar-action max-[480px]:hidden"
+                className={cx("toolbar-action", !!shortcuts && "max-[480px]:hidden")}
                 disabled={future.length === 0}
                 aria-label={future[0] ? `Redo: ${future[0].label}` : "Redo"}
                 title={future[0] ? `Redo: ${future[0].label}` : "Nothing to redo"}
                 onClick={redoNext}
               >
                 <Redo2 className="size-[1.125rem] shrink-0" aria-hidden />
+                {!shortcuts && <span className="hidden sm:inline">Redo</span>}
               </button>
               <button
                 type="button"
@@ -253,6 +263,7 @@ export function UndoBar({
                   }
                   aria-hidden
                 />
+                {!shortcuts && <span className="hidden sm:inline">History</span>}
                 {recording && (
                   <span
                     aria-hidden

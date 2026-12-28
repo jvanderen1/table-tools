@@ -115,6 +115,7 @@ function restNote(sheet: Sheet) {
   const cleared = [
     sheet.tempHp && `${sheet.tempHp} temp HP`,
     sheet.grappleCount && "grapples",
+    sheet.initiative && "initiative",
     sheet.buffs.length && "buffs",
     sheet.digDeepActive && "active Dig Deep",
     hasTurnActivity(sheet) && "turn",

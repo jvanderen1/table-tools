@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { storeGet, storeSet } from "./kv";
 
 /** Shortest time the dice linger after they land. Stay waits for dismissal or the next throw. */
-export const DICE_HOLD_MIN = 3;
+export const DICE_HOLD_MIN = 1;
 /** Long enough to read a result; Stay covers anything past this. */
 export const DICE_HOLD_MAX = 600;
 
@@ -23,7 +23,7 @@ const HOLD_KEY = "table-tools:gary-grapplesauce-combat:dice-hold";
 
 const listeners = new Set<() => void>();
 
-const DEFAULT_HOLD: DiceHold = { seconds: 5, stay: false };
+const DEFAULT_HOLD: DiceHold = { seconds: DICE_HOLD_MIN, stay: false };
 function motionPreference() {
   return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 }

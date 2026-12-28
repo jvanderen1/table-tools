@@ -316,6 +316,12 @@ label:has(input:disabled, select:disabled) {
   }
 }
 
+@keyframes dice-fade {
+  to {
+    opacity: 0;
+  }
+}
+
 /* The dice have their own motion preference. Keep interface feedback immediate. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -355,6 +361,12 @@ body:has(dialog[open]) #root {
   body:has([data-combat-toolbar]) #root {
     scrollbar-gutter: stable both-edges;
   }
+}
+
+/* Play already has a full initiative readout. Keep its small counterpart
+   in the phone status line during strikes and on the other pages. */
+#root:has([data-play-initiative]) .initiative-summary {
+  display: none;
 }
 
 /* Keep the three core stats above the mode tabs. The status line scrolls away. */

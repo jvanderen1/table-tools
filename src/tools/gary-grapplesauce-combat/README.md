@@ -60,7 +60,7 @@ On phones, the four main tabs are **Play**, **HP**, **Roll** and **Status**. Ope
 
 | Tab        | Job                                                                                                                                                        |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Play**   | Start with a situation, go straight to Attack or browse All moves.                                                                                         |
+| **Play**   | Continue a strike, start an attack, follow a guided plan or find a move.                                                                                   |
 | **HP**     | Preview damage, heal, manage temporary HP and roll death saves.                                                                                            |
 | **Roll**   | Choose Saves, Checks or Skills. Tap the name to roll or the mode to adjust advantage.                                                                      |
 | **Status** | Track up to two grapples, manage buffs and conditions, and check their effects.                                                                            |
@@ -90,8 +90,7 @@ On phones, the four main tabs are **Play**, **HP**, **Roll** and **Status**. Ope
 Tap **HP** to edit hit points, **AC** to see how gear, buffs and cover affect Armor Class, or **Moxie** to set a value from 0 to 5. On phones, tap the status line to see details. Conditions take priority over ready abilities. The full panel lives under **Status** on phones and beside the tabs on desktop.
 
 - **Limited uses** shows Unbowed, Swagger and Dig Deep. A check means ready, a strike through the name means used, and a shield means Dig Deep is active. Tap a name for the rules.
-- **Now** shows Bloodied, Exhaustion and conditions. If more than four apply, the fourth slot opens the full list.
-- **Effects** shows up to four changes to Gary’s numbers. On a phone, expand **Active conditions & effects** to see both grids or open **Full breakdown** for the details.
+- On desktop, active conditions and their effects appear together under **Limited uses**. Tap a condition for its rules or the effect summary for a full breakdown. On phones, tap the status line and open **Full breakdown**.
 
 Open **Auto** on the Damage screen to override resistance or mark a magical hit. **Heal** includes temporary HP and Full HP.
 
@@ -103,9 +102,10 @@ Everything important is in IndexedDB under `table-tools:gary-grapplesauce-combat
 
 The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts`), so every change (damage, rests, plan “Spend” buttons, Moxie taps, conditions, gear edits) lands on a timeline saved next to the value (`sheet-history`, `inventory-history`, last 40 steps each).
 
-- The bottom bar shows up to three favorites on desktop and one or two on a phone. Tap a skill to roll it, a move to open its plan or an item to review it before use. The star opens all favorites. Use the up arrow to move a favorite to the first slot.
+- The bottom bar shows Undo, Redo, History and the latest roll. Tap the roll to open or close the dice tray.
+- Turn on **Settings → Show Favorites** for up to three shortcuts on desktop and one or two on a phone. Turning it off keeps both pin lists. Tap a skill to roll it, a move to open its plan or an item to review it before use. The star opens all favorites. Use the up arrow to move a favorite to the first slot.
 - In **Edit favorites**, turn on **Customize on this device** to keep a separate list here. Shared favorites sync with your sheet when you sign in.
-- On narrow screens, open **History → Undo log** for **Redo**. A short message names the change you reversed. Open **Table display** above the tabs or from **More** on a phone.
+- With Favorites on, narrow phones keep **Redo** in **History → Undo log**. A short message names the change you reversed. Open **Table display** above the tabs or from **More** on a phone.
 - **History → Undo log** merges both timelines by time, labelled in plain words (“HP 103 → 88”, “Added Torch”). **Go back** undoes that change and everything after it; undone steps stay listed with **Redo** until a new change replaces them. **Clear history** drops the whole stack (undo and redo) and leaves the current sheet and gear alone.
 - **Saves** keeps a checkpoint before long rests, sheet resets, gear changes that alter max HP and selective restores. Resolving a sync conflict saves both versions. **Sessions** tracks combat from start to finish across reloads. Damage dealt includes in-app strike and follow-up damage. A physical damage roll counts as a roll with no assumed damage total.
 - Each sheet edit gets its own step. Gear edits to the same field within four seconds share one step.
@@ -115,16 +115,16 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 
 ### Decision tree behavior
 
-- **Abilities** (`rules/ability.ts`) are one record per move: cost, trigger, effects, chips, and the glossary line. `rules/actions.ts` re-exports that catalog. A trigger of `choose` or `as-you-attack` is “Before you swing.” `on-hit` is “When you hit.” Anything else is “When it comes up.” Haymaker is called as you attack, before you know the result. Hard Knocks, the push, and Stop and Drop wait for a hit. Dig Deep can be taken with nothing having happened. The glossary copies those records, and keeps separate entries only for things that are not buttons (Moxie, Iron Chin, Bloodied, Squared Circle). Every move is in at least one plan. To add custom moves, open **Choose a move → Manage moves**.
-- Tap **Play** again to scroll to the top of your current plan. **Back** takes you up one step. **Play menu** returns to Quick actions without resetting your turn. On a phone, **More** opens Rest, Gear, Bio and the table display.
-- **Choose a move** lists the turn plans from `rules/playbooks.ts` alongside custom plans. **Reaction options** and **Failed check** use the same catalog.
-- **All moves** lets you search by name or browse by action type. Tap ⓘ to read a rule, even if the move is unavailable.
+- **Abilities** (`rules/ability.ts`) are one record per move: cost, trigger, effects, chips, and the glossary line. `rules/actions.ts` re-exports that catalog. A trigger of `choose` or `as-you-attack` is “Before you swing.” `on-hit` is “When you hit.” Anything else is “When it comes up.” Haymaker is called as you attack, before you know the result. Hard Knocks, the push, and Stop and Drop wait for a hit. Dig Deep can be taken with nothing having happened. The glossary copies those records, and keeps separate entries only for things that are not buttons (Moxie, Iron Chin, Bloodied, Squared Circle). Every move is in at least one plan. To add custom moves, open **Guided plans → Manage moves**.
+- Tap **Play** again to scroll to the top of your current plan. **Back** takes you up one step. **Play menu** returns to the start of Play without resetting your turn. The main button takes you back to a pending hit or miss, damage roll or remaining strike. Opening it never rolls or spends a resource. On a phone, **More** opens Rest, Gear, Bio and the table display.
+- **Guided plans** lists the turn plans from `rules/playbooks.ts` alongside custom plans. **Reaction options** and **Failed check** use the same catalog.
+- **Find a move** lets you search by name or browse by action type. Tap ⓘ to read a rule, even if the move is unavailable.
 - **Attack** and **Deal damage** show one strike at a time. Call **Haymaker** before rolling. It costs 1 Moxie. A hit refunds the point and deals maximum damage. A miss spends it.
 - **Roll to hit** and **Use my dice** both spend the move on the first strike. If you roll at the table, call **Hit** or **Miss** and mark **Damage at table** after a hit. Attack and One-Two Punch each allow two strikes for one payment. Open **Other strikes** for bonus or reaction choices in the plan.
 - Gary can [grapple one enemy per free hand](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary#Grappling). His [Heavy Hitter feature](https://www.dndbeyond.com/posts/2130-the-pugilist-class-comes-brawling-onto-d-d-beyond) lets him try on each hit. After the enemy fails its Strength or Dexterity save, tap **On-hit options → Grapple**. On a separate hit against another enemy, tap **Grapple second**. Choose **Add advantage** when attacking an enemy Gary holds.
 - Under **Status → Grapples**, tap **−** when one enemy escapes, moves out of reach or Gary lets go. Tap **+** to record a grapple you resolved at the table. **Reset turn** keeps both holds. Incapacitation or a rest clears them. The **Grappled** condition tracks someone else grabbing Gary.
 - With one or two enemies held, Meat Shield gives Gary +2 AC and +2 to Dexterity saves against everyone else. For a save against either enemy, select **Held target** or **Held targets**. If someone else misses Gary, he can spend his Reaction and 1 Moxie to redirect the attack to one held enemy.
-- At the start of Gary’s turn, open **While grappling** to roll Compression Lock once. Each enemy he holds takes the displayed damage.
+- If Gary carries a hold into a new turn, Play highlights **Compression Lock**. Roll once, even when holding two enemies. Each enemy he holds takes the displayed damage.
 - For physical dice, use **Mark … used** to spend the action without rolling. Brace Up and Swagger roll and apply their costs immediately.
 - An unavailable move stays in place with the reason it’s blocked.
 
@@ -163,15 +163,15 @@ Buttons use the same condition math as the effects card (Exhaustion −2 per lev
 | Ability checks | Str +5, Dex +3, Con +3, Int +0, Wis +2, Cha +1                   |
 | Skills         | All 18 skills in D&D Beyond order                                |
 
-**Roll → Skills** starts on **Trained**. **All** lists all 18 skills in D&D Beyond order. **Pinned** follows the order in **Favorites**. Each device remembers the last filter you used.
+**Roll → Skills** starts on **Trained**. **All** lists all 18 skills in D&D Beyond order. With **Show Favorites** on, **Pinned** follows your favorite order. Each device remembers the last filter you used.
 
 Tap a skill to roll it. Each row shows the ability and current bonus. Gary has expertise in Athletics (+13) and proficiency in Animal Handling (+6), Insight (+6), Nature (+4) and Perception (+6). The other skills use the corresponding ability check bonus.
 
-Tap **Roll initiative** on Play or Status on a phone, or under the stats on desktop. The mode selector shows the effect of conditions, buffs and your manual choice. A manual choice lasts one roll.
+Tap **Roll initiative** on Play or under the stats on desktop. The result stays on the sheet and Table display across turns and reloads. Tap **Clear** beside Initiative for a new encounter. Resting or ending a recorded session also clears it. The mode selector shows the effect of conditions, buffs and your manual choice. A manual choice lasts one roll.
 
-Tap **Dice** or the latest roll in the toolbar to open or close the tray. Use − and + to remove or add dice, up to 20 of each size from d4 through d100. Set a modifier and roll. **Reset pool** clears the dice selection and modifier. **Clear log** removes past rolls and leaves HP alone.
+Tap **Dice tray** or the latest roll in the toolbar to open or close the tray. Use − and + to remove or add dice, up to 20 of each size from d4 through d100. Set a modifier and roll. **Reset pool** clears the dice selection and modifier. **Clear log** removes past rolls and leaves HP alone.
 
-On phones, open the top menu for Settings and Backup. **Settings** remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`) and the timer (`dice-hold`, at least 3 seconds, default 5). Reduced motion turns dice animation off by default. An explicit **Show dice** setting takes priority. Taps pass through the dice to the sheet. Tap **Clear dice** to dismiss a throw. Escape closes the tray first, then dismisses the dice. **Stay** keeps the dice visible until you dismiss them or roll again.
+On phones, open the top menu for Settings and Backup. **Settings** remembers **Show dice** (`dice-motion`), **Sound** (`dice-sound`) and the timer (`dice-hold`, 1 to 600 seconds). The timer starts at one second unless you already set a duration or chose **Stay**. Reduced motion turns dice animation off by default. An explicit **Show dice** setting takes priority. Taps pass through the dice to the sheet. Tap **Clear dice** to dismiss a throw. Escape closes the tray first, then dismisses the dice. **Stay** keeps the dice visible until you dismiss them or roll again.
 
 `src/ui/DiceShow.tsx` uses `@3d-dice/dice-box-threejs` to land on the faces from the same `crypto.getRandomValues` roll saved in the log (`faces`). The other build, `@3d-dice/dice-box`, lets physics pick the result. `src/ui/diceSound.ts` synthesizes the clatter. While the dice move, the sheet holds the total until they settle. Advantage shows both d20s. A d100 uses a tens die (00–90) and a ones die (0–9). Together, 00 and 0 mean 100. The roll log works offline even with animation and sound off.
 
@@ -189,7 +189,7 @@ Open **Status** for the effects on Gary’s rolls and movement. Athletics is und
 
 **This turn** shows whether Gary’s Action, Bonus and Reaction are ready, used or blocked. Tap the pencil to record table actions. Use **Undo** to restore a move you rolled here. **Reset turn** becomes available once there’s something to clear. It resets all three, the strikes, Hard Knocks, the tavern push and the turn totals.
 
-On desktop, look below Quick actions for damage dealt and Moxie spent this turn, plus the last three rolls. Damage includes Hard Knocks and every enemy hit by Compression Lock. The recap counts physical damage rolls separately because Gary doesn’t know their totals. It works even when you aren’t recording a session.
+On desktop, look below the Play controls for damage dealt and Moxie spent this turn, plus the last three rolls. Damage includes Hard Knocks and every enemy hit by Compression Lock. The recap counts physical damage rolls separately because Gary doesn’t know their totals. It works even when you aren’t recording a session.
 
 On an attack roll the app calls a natural 20 a hit and a natural 1 a miss. For any other result, compare the total with the target’s AC and tap **Hit** or **Miss**. Open **On-hit options** for Hard Knocks, Push 5 ft, Grapple and Shove.
 

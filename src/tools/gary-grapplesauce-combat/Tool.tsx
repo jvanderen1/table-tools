@@ -373,7 +373,7 @@ function CombatSheet() {
         type="button"
         title={initNote || undefined}
         aria-label={`Roll initiative ${signed(gary.initiative - penalty)}`}
-        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 text-left text-inherit"
+        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-inherit hover:text-gold-soft focus-visible:text-gold-soft"
         onClick={() => {
           const built = resolveD20({
             label: "Initiative",

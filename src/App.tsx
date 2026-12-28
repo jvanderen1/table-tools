@@ -10,7 +10,7 @@ import {
 import { Link, Navigate, Route, Routes, useParams, useMatch } from "react-router-dom";
 import { BackupDrawer } from "./BackupDrawer";
 import { SettingsDrawer } from "./SettingsDrawer";
-import { SyncIndicator } from "./SyncSettings";
+import { SyncButton } from "./SyncSettings";
 import { resumeSync } from "./lib/sync";
 import { UpdatePrompt } from "./UpdatePrompt";
 import { loadStore, saveFailed, subscribeSaves } from "./lib/kv";
@@ -118,7 +118,7 @@ export default function App() {
   return (
     <div className="mx-auto max-w-5xl px-3 pb-6 sm:px-4 lg:pt-5">
       <SaveBanner onBackup={() => setBackupOpen(true)} />
-      <header className="mb-2 grid h-12 grid-cols-[44px_1fr_44px] items-center lg:hidden">
+      <header className="mb-2 grid h-12 grid-cols-[44px_minmax(0,1fr)_auto] items-center lg:hidden">
         <Link
           to="/"
           aria-label="All tools"
@@ -131,22 +131,22 @@ export default function App() {
           )}
         </Link>
         {meta ? (
-          <div className="flex min-w-0 animate-fade-in items-center justify-center gap-2.5">
+          <div className="@container flex min-w-0 animate-fade-in items-center justify-center gap-2">
             {meta.portrait && (
               <img
                 src={meta.portrait}
                 alt=""
                 width={40}
                 height={40}
-                className="size-9 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/30 ring-offset-2 ring-offset-void min-[360px]:size-10"
+                className="hidden size-9 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/30 ring-offset-2 ring-offset-void @min-[216px]:block @min-[252px]:size-10"
               />
             )}
             <div className="min-w-0">
-              <h1 className="text-[clamp(0.875rem,4.4vw,1.25rem)] leading-tight font-semibold tracking-tight text-gold-soft">
+              <h1 className="truncate text-[clamp(0.875rem,7cqw,1.25rem)] leading-tight font-semibold tracking-tight text-gold-soft">
                 {meta.shortTitle ?? meta.title}
               </h1>
               {meta.subtitle && (
-                <div className="mt-0.5 text-xs leading-tight text-muted">
+                <div className="mt-0.5 truncate text-xs leading-tight text-muted">
                   {meta.subtitle}
                 </div>
               )}
@@ -155,16 +155,18 @@ export default function App() {
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-label="Settings and backup"
-          className="relative grid size-11 place-items-center rounded-lg text-ink hover:bg-raised"
-          onClick={() => setMenuOpen(true)}
-        >
-          <SlidersHorizontal className="size-5" aria-hidden />
-          <SyncIndicator compact />
-        </button>
+        <div className="flex items-center">
+          <SyncButton compact onOpen={() => setSettingsOpen(true)} />
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="Settings and backup"
+            className="grid size-11 place-items-center rounded-lg text-ink hover:bg-raised"
+            onClick={() => setMenuOpen(true)}
+          >
+            <SlidersHorizontal className="size-5" aria-hidden />
+          </button>
+        </div>
       </header>
       <Drawer open={menuOpen} title="Table Tools" onClose={() => setMenuOpen(false)}>
         <Stack>
@@ -175,7 +177,7 @@ export default function App() {
               setSettingsOpen(true);
             }}
           >
-            Settings <SyncIndicator />
+            Settings
           </Button>
           <Button
             icon={DatabaseBackup}
@@ -199,7 +201,7 @@ export default function App() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <SyncIndicator />
+          <SyncButton onOpen={() => setSettingsOpen(true)} />
           <Button
             size="sm"
             variant="secondary"

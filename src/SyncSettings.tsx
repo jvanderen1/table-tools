@@ -27,25 +27,30 @@ const names = {
   error: "Sync paused",
 };
 
-export function SyncIndicator({ compact = false }: { compact?: boolean }) {
-  const { status, email } = useSyncStatus();
-  if (!email && status !== "error" && status !== "offline") return null;
+function SyncIndicator({
+  status,
+  compact = false,
+}: {
+  status: keyof typeof names;
+  compact?: boolean;
+}) {
+  const signedOut = status === "local" || status === "ready";
   const attention = status === "error" || status === "conflict";
-  const Icon = attention
-    ? CloudAlert
-    : status === "offline"
-      ? CloudOff
-      : status === "synced"
-        ? CloudCheck
-        : RefreshCw;
+  const Icon = signedOut
+    ? Cloud
+    : attention
+      ? CloudAlert
+      : status === "offline"
+        ? CloudOff
+        : status === "synced"
+          ? CloudCheck
+          : RefreshCw;
   return (
     <span
-      title={names[status]}
+      title={signedOut ? "Sign in" : names[status]}
       className={cx(
-        "inline-flex items-center gap-1.5 text-xs font-medium",
-        compact
-          ? "absolute right-0 bottom-0.5 rounded-full bg-void p-0.5"
-          : "min-w-24 justify-end",
+        "inline-flex items-center font-medium",
+        compact ? "flex-col gap-0.5 text-[0.6875rem]" : "justify-center gap-1.5 text-sm",
         attention
           ? "text-crimson-soft"
           : status === "synced"
@@ -57,8 +62,38 @@ export function SyncIndicator({ compact = false }: { compact?: boolean }) {
         className={cx("size-4", status === "syncing" && "animate-spin")}
         aria-hidden
       />
-      <span className={compact ? "sr-only" : undefined}>{names[status]}</span>
+      <span>{signedOut ? "Sign in" : compact ? "Sync" : names[status]}</span>
     </span>
+  );
+}
+
+/** Open Settings first so Google sign-in still starts from a direct user gesture. */
+export function SyncButton({
+  compact = false,
+  onOpen,
+}: {
+  compact?: boolean;
+  onOpen: () => void;
+}) {
+  const { status } = useSyncStatus();
+  if (!syncAvailable) return null;
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={
+        status === "ready" || status === "local"
+          ? "Sign in"
+          : "Device sync, " + names[status]
+      }
+      onClick={onOpen}
+      className={cx(
+        "inline-flex h-11 shrink-0 items-center justify-center rounded-lg hover:bg-raised",
+        compact ? "w-11" : "w-32",
+      )}
+    >
+      <SyncIndicator status={status} compact={compact} />
+    </button>
   );
 }
 
@@ -130,7 +165,19 @@ export function SyncSettings() {
   useEffect(() => {
     void prepareSync();
   }, []);
-  if (!syncAvailable) return null;
+  if (!syncAvailable)
+    return (
+      <section
+        aria-label="Device sync"
+        className="flex flex-col gap-2 border-b border-line pb-4"
+      >
+        <Eyebrow icon={CloudOff}>Device only</Eyebrow>
+        <Text tone="secondary">
+          Google sign-in isn't configured for this version. Your data stays on this
+          device. Use Backup to move a save.
+        </Text>
+      </section>
+    );
   return (
     <section
       aria-label="Device sync"
@@ -139,7 +186,9 @@ export function SyncSettings() {
       <div className="flex min-h-6 items-center justify-between">
         <Eyebrow icon={Cloud}>Device sync</Eyebrow>
         <span role="status">
-          <SyncIndicator />
+          {state.status !== "local" && state.status !== "ready" && (
+            <SyncIndicator status={state.status} />
+          )}
         </span>
       </div>
       {state.email || state.status === "offline" ? (

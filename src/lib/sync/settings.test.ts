@@ -57,8 +57,13 @@ it("waits for opt-in, lets the player resolve conflicts, and protects the local 
   render(createElement(SyncSettings));
   const google = await screen.findByRole("button", { name: "Sign in with Google" });
   expect(watch).not.toHaveBeenCalled();
-  login.mockRejectedValueOnce({ code: "auth/popup-closed-by-user" });
+  login.mockRejectedValueOnce({ code: "auth/unauthorized-domain" });
   fireEvent.click(google);
+  await screen.findByText(/sign-in isn’t enabled for this address/);
+  expect(storeGet(prefix + "sheet")).toBe(sheet);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  login.mockRejectedValueOnce({ code: "auth/popup-closed-by-user" });
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
   fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
   await screen.findByText("Conflict");
   expect(screen.getByText("62")).toBeTruthy();
@@ -83,4 +88,15 @@ it("waits for opt-in, lets the player resolve conflicts, and protects the local 
   expect(commit).toHaveBeenCalledOnce();
   const { disconnect } = await import("./index");
   await act(async () => disconnect());
+});
+
+it("explains device-only builds without offering a sign-in that cannot work", async () => {
+  vi.resetModules();
+  vi.stubEnv("VITE_FIREBASE_CONFIG", "");
+  const { SyncSettings, SyncButton } = await import("../../SyncSettings");
+  render(createElement(SyncButton, { onOpen: vi.fn() }));
+  render(createElement(SyncSettings));
+  expect(screen.getByText("Device only")).toBeTruthy();
+  expect(screen.getByText(/Google sign-in isn't configured/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
 });

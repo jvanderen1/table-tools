@@ -159,6 +159,10 @@ export async function signIn() {
     const code = (cause as { code?: string })?.code;
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request")
       publish({ status: "ready" });
+    else if (code === "auth/unauthorized-domain")
+      error(
+        "Google sign-in isn’t enabled for this address. Your save is still on this device.",
+      );
     else
       error(
         code === "auth/popup-blocked"

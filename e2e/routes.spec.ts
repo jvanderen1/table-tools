@@ -3,6 +3,42 @@ import { expect, test, type Page } from "@playwright/test";
 const gary = "./#/tools/gary-grapplesauce-combat";
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
+test("initiative, toolbar and form controls show the appropriate cursor", async ({
+  page,
+}) => {
+  await page.goto(gary + "/play");
+  const initiative = page.getByRole("button", { name: /^Roll initiative/ });
+  await expect(initiative).toHaveCSS("cursor", "pointer");
+  await expect(initiative.locator("svg").first()).toHaveCSS("cursor", "pointer");
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCSS(
+    "cursor",
+    "not-allowed",
+  );
+  await expect(page.getByRole("button", { name: "Favorites", exact: true })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+  await expect(tab(page, "HP")).toHaveCSS("cursor", "pointer");
+  await tab(page, "HP").click();
+  await expect(page.getByRole("textbox", { name: "Damage amount" })).not.toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+  await expect(page.getByRole("button", { name: /^Damage type,/ })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+  await expect(page.locator("summary").filter({ hasText: "Auto" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+  await page.goto(gary + "/rest");
+  await expect(page.getByRole("checkbox", { name: /Bloodied But Unbowed/i })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+});
+
 test("the old link opens Play and browser history keeps a strike in progress", async ({
   page,
 }) => {
@@ -111,7 +147,6 @@ test.describe("production routes", () => {
     test.use({ serviceWorkers: "block" });
     test("loads Google sync on demand and keeps local play signed out", async ({
       page,
-      isMobile,
     }) => {
       test.skip(!process.env.VITE_FIREBASE_CONFIG, "Requires a Firebase-enabled build");
       const requested = new Set<string>();
@@ -121,17 +156,39 @@ test.describe("production routes", () => {
         );
         if (match) requested.add(match[1]!);
       });
+      const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+      await page.goto("./");
+      await expect(signIn).toBeVisible();
       await page.goto(gary + "/play");
       await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
       expect([...requested]).toEqual([]);
-      if (isMobile)
-        await page.getByRole("button", { name: "Settings and backup" }).click();
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await expect(signIn).toBeVisible();
+      await signIn.click();
       await expect(
         page.getByRole("button", { name: "Sign in with Google" }),
       ).toBeEnabled();
       expect([...requested].sort()).toEqual(["auth", "firestore"]);
       await expect(page.getByRole("button", { name: /Sign out/ })).toHaveCount(0);
+    });
+
+    test("a narrow installed layout keeps Gary's name and sign-in accessible", async ({
+      page,
+    }) => {
+      test.skip(!process.env.VITE_FIREBASE_CONFIG, "Requires a Firebase-enabled build");
+      await page.setViewportSize({ width: 320, height: 667 });
+      await page.goto(gary + "/play");
+      const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+      await expect(signIn).toBeInViewport();
+      await expect(
+        page.getByRole("button", { name: "Settings and backup" }),
+      ).toBeInViewport();
+      const name = page.getByRole("heading", { name: "Gary Grapplesauce", exact: true });
+      await expect(name).toBeVisible();
+      expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await signIn.click();
+      await expect(
+        page.getByRole("button", { name: "Sign in with Google" }),
+      ).toBeEnabled();
     });
 
     test("keeps the current strike visible until a cold page is ready", async ({
@@ -227,6 +284,10 @@ test("the searchable picker accepts keyboard input and adds to the bag", async (
   const dialog = page.getByRole("dialog", { name: "New item name" });
   const search = dialog.getByRole("combobox");
   await search.fill("amulet of health");
+  await expect(dialog.getByRole("option", { name: /Amulet of Health/ })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
   await search.press("Enter");
   await expect(page.getByRole("textbox", { name: "New item name" })).toHaveValue(
     "Amulet of Health",

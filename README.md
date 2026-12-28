@@ -18,7 +18,9 @@ Each tab has a hash route that works on GitHub Pages. Append `/play`, `/hp`, `/h
 
 ### Sync Gary between devices
 
-You can play without an account. To sync, open **Settings → Sign in with Google** on the device with your latest save. Wait for **Synced**, then sign in with the same Google account on your other device. On a phone, tap the sliders in the top right to find **Settings**.
+You can play without an account. On the device with your latest save, tap **Sign in** at the top of the screen, then **Sign in with Google**. Wait for **Synced** in Settings, then sign in with the same Google account on your other device. On a phone, the sliders in the top right also open the menu for Settings and Backup.
+
+If the installed app still shows the old header, reopen it while online and tap **Reload** when the update appears. Keep the app installed and save a backup before switching sites. Each site has its own local copy.
 
 Gary’s combat sheet, gear, coins, biography, custom moves, playbooks, rolls, checkpoints and session recaps follow you. Each browser keeps its own favorites, tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
 
@@ -89,19 +91,21 @@ The Pages build sets `BASE_PATH` from the repository name (`/table-tools/`). A f
 
 ## Configure optional sync
 
-Builds without `VITE_FIREBASE_CONFIG` run locally with sync hidden. To enable sync for your deployment, create a Firebase web app, enable Google sign-in, authorize your site’s hostname and create a Cloud Firestore database. Deploy the owner-only rules with `firebase deploy --only firestore:rules --project <project-id>`. Repeat that command when changing [firestore.rules](./firestore.rules). The Pages workflow only deploys the web app.
+When a build lacks `VITE_FIREBASE_CONFIG`, Settings shows **Device only** and explains where to find Backup. To enable sync for your deployment, create a Firebase web app, enable Google sign-in, authorize your site’s hostname and create a Cloud Firestore database. Deploy the owner-only rules with `firebase deploy --only firestore:rules --project <project-id>`. Repeat that command when changing [firestore.rules](./firestore.rules). The Pages workflow only deploys the web app.
 
 Set `VITE_FIREBASE_CONFIG` to the Firebase web app’s public JSON configuration in your build environment. GitHub Actions reads it from the repository variable of the same name. This value ships to browsers. Keep admin credentials and service account keys out of it.
 
-## Mirror on Cloudflare Pages (backup URL)
+## Mirror on Cloudflare Workers (backup URL)
 
-Optional second host, deployed from the same `main` pushes as a Worker with static assets (`wrangler.jsonc`). One-time setup in the Cloudflare dashboard:
+The same pushes to `main` can deploy a second copy as a Worker with static assets (`wrangler.jsonc`). Start in the Cloudflare dashboard.
 
 1. **Workers & Pages → Create → Import a repository**, pick this repo.
 2. Project name `table-tools` (must match `name` in `wrangler.jsonc`).
 3. Build command `BASE_PATH=/ bun run build` (the site lives at the domain root there), deploy command `bun --bun wrangler deploy`, preview command left as the default. The lockfile is `bun.lock`, so the build image should use Bun 1.4.5.
+4. Set `VITE_FIREBASE_CONFIG` on the production build trigger in Cloudflare using the same public configuration as GitHub Pages. Vite reads this value at build time. Rebuild the Worker after changing it.
+5. Add the mirror’s hostname to the authorized domains in Firebase Authentication. Check that **Sign in** opens Settings and that **Sign in with Google** is available on both sites.
 
-The mirror has its own browser storage. Configure the same Firebase project and authorize the mirror’s hostname to share Gary’s save. You can also use **Backup → Save backup file** on one site and **Restore from file** on the other.
+To move a save manually, use **Backup → Save backup file** on one site and **Restore from file** on the other.
 
 ## Stack
 

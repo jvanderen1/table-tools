@@ -116,6 +116,8 @@ function Studio({
   still: boolean;
 }) {
   const [sample, setSample] = useState<Cue | null>(null);
+  const selected =
+    still && sample ? examples.find(([action]) => action === sample.action) : undefined;
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="gary-stage">
@@ -126,12 +128,22 @@ function Studio({
           still={still}
         />
       </div>
-      <p className="text-center text-sm font-medium text-gold-soft">{label}</p>
+      <p className="grid text-center text-sm font-medium text-gold-soft">
+        <span
+          className="col-start-1 row-start-1"
+          style={{ visibility: selected ? "hidden" : "visible" }}
+        >
+          {label}
+        </span>
+        {selected && (
+          <span className="col-start-1 row-start-1">Preview · {selected[1]}</span>
+        )}
+      </p>
       <div className="w-full border-t border-line pt-3">
         <h3 className="font-sans text-sm font-semibold text-ink">Try a reaction</h3>
         <p className="mt-1 text-xs text-muted">
           {still
-            ? "Reduced motion is on. Tap a pose to show or hide it."
+            ? "Reduced motion is on. Tap again to reset."
             : "Previews leave your sheet unchanged."}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -141,7 +153,8 @@ function Studio({
               size="sm"
               icon={Icon}
               className="gap-1! px-1! text-[0.8125rem]!"
-              aria-pressed={still ? sample?.action === action : undefined}
+              variant={selected?.[0] === action ? "primary" : "secondary"}
+              aria-pressed={still ? selected?.[0] === action : undefined}
               onClick={() =>
                 setSample(
                   still && sample?.action === action ? null : { at: Date.now(), action },

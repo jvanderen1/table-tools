@@ -49,7 +49,8 @@
   }
   @container (width < 225px) {
     .gary-full {
-      width: 3.5rem;
+      /* Keep room for Grapplesauce and the gap, even with a classic scrollbar. */
+      width: clamp(2.75rem, 100cqw - 6.5rem, 3.5rem);
     }
     header:has(.gary-face, .gary-full) h1 {
       white-space: normal;

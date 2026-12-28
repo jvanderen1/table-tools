@@ -276,11 +276,15 @@ test("Gary is opt-in, stays still with reduced motion and previews never edit th
   const studio = page.getByRole("dialog", { name: "Gary Grapplesauce" });
   const punch = studio.getByRole("button", { name: "Punch" });
   await punch.click();
+  await expect(punch).toHaveAttribute("aria-pressed", "true");
+  await expect(studio.getByText("Preview · Punch")).toBeVisible();
   await expect(studio.locator("svg[data-stance]")).toHaveAttribute(
     "data-reaction",
     "punch",
   );
   await punch.click();
+  await expect(punch).toHaveAttribute("aria-pressed", "false");
+  await expect(studio.getByText("Preview · Punch")).toHaveCount(0);
   await expect(studio.locator("svg[data-stance]")).toHaveAttribute(
     "data-stance",
     "dazed",
@@ -295,7 +299,11 @@ test("Gary is opt-in, stays still with reduced motion and previews never edit th
   for (const mode of ["Portrait", "Full body"] as const) {
     await reactions(page, mode);
     await expect(actor).toBeInViewport();
-    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const heading = await name.evaluate((el) => ({
+      needed: el.scrollWidth,
+      available: el.clientWidth,
+    }));
+    expect(heading.needed, mode).toBeLessThanOrEqual(heading.available);
     const size = await actor.boundingBox();
     expect(size!.width).toBeGreaterThanOrEqual(44);
     expect(size!.height > size!.width).toBe(mode === "Full body");

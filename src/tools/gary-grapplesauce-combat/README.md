@@ -60,10 +60,10 @@ On phones, the four main tabs are **Play**, **HP**, **Roll** and **Status**. Ope
 
 ### Gear tab behavior
 
-- **Gary’s numbers** card: all six scores, then AC, to hit, damage, Str save, Athletics, initiative, speed, max HP. Each tile shows how much gear adds (“+13 gear” / “base”). Hover or long-press a tile to see which items are responsible. Values pop when they change.
+- Expand **Gary’s numbers** below the bag to see all six scores, then AC, to hit, damage, Str save, Athletics, initiative, speed, max HP. Each tile shows how much gear adds (“+13 gear” / “base”). Hover or long-press a tile to see which items are responsible. Values pop when they change.
 - Items can carry **effects**: AC, all saves, all ability checks (also skills and initiative), unarmed attack, unarmed damage, speed, initiative, “Str becomes N” (no effect if already higher), or “Str ±N”. Effects count only while the item is **equipped**, has quantity > 0, and is **attuned** if it requires attunement.
 - **Browse official items** searches the [SRD 5.2.1](https://www.dndbeyond.com/srd) offline. Tap a name for details and a link to the rules. Tap **+** to put a copy in Gary’s bag. If he already carries the item, even under a nickname, the quantity goes up. Adding gear costs no coins.
-- **Boosts** shows items with automatic stat changes. The catalog leaves new items unequipped. Typing a boost directly into the add box still equips it. The switch appears on items with effects or attunement. Equipping an item that requires attunement takes a free slot if available.
+- **Boosts** shows items with automatic stat changes. New items go into the bag unequipped. Use **Preview equip** or tap an item’s switch to see what would change. When all three slots are full, choose an item to take off. Undo reverses both sides of a swap.
 - The catalog in `rules/srdItems.json` draws on the equipment tables (pp. 91–102) and Magic Items A–Z (pp. 209–253). It lists variants separately and shortens descriptions. Gear loads this file separately from combat. Keep automatic effects in `MAGIC_ITEMS` in `rules/inventoryData.ts`. The catalog shows the source and license under **SRD 5.2.1**.
 - Everything downstream follows: header stats, Roll tab bonuses, plan text (Brace Up, Compression Lock, Mage Slayer), dice buttons, bloodied threshold, and max HP (Con items). If max HP drops below current HP, current HP is capped.
 - Seeded from the attuned items above; saved inventories from before effects existed get them filled in by item id / real-item name (`normalizeInventory`). Persisted under `inventory` (with undo history).
@@ -86,8 +86,9 @@ Everything important is in IndexedDB under `table-tools:gary-grapplesauce-combat
 
 The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts`), so every change (damage, rests, plan “Spend” buttons, Moxie taps, conditions, gear edits) lands on a timeline saved next to the value (`sheet-history`, `inventory-history`, last 40 steps each).
 
-- The bottom toolbar keeps **Undo**, **Redo**, **History**, the latest total and **Dice** in reach. A short message names the change you reversed.
-- **History** drawer merges both timelines by time, labelled in plain words (“HP 103 → 88”, “Added Torch”). **Go back** undoes that change and everything after it; undone steps stay listed with **Redo** until a new change replaces them. **Clear history** drops the whole stack (undo and redo) and leaves the current sheet and gear alone.
+- Tap the star in the bottom toolbar to pin moves, rolls and items on this device. The first two pins also appear beside the dice on desktop. A short message names the change you reversed.
+- **History → Undo log** merges both timelines by time, labelled in plain words (“HP 103 → 88”, “Added Torch”). **Go back** undoes that change and everything after it; undone steps stay listed with **Redo** until a new change replaces them. **Clear history** drops the whole stack (undo and redo) and leaves the current sheet and gear alone.
+- **Saves** keeps a checkpoint before long rests, sheet resets, gear changes that alter max HP and selective restores. Resolving a sync conflict saves both versions. **Sessions** tracks combat from start to finish across reloads. Damage dealt includes in-app strike and follow-up damage. A physical damage roll counts as a roll with no assumed damage total.
 - Each sheet edit gets its own step. Gear edits to the same field within four seconds share one step.
 - ⌘Z / Ctrl+Z undo, ⇧⌘Z / Ctrl+Y redo (ignored while typing in a field).
 - A move’s cost, turn usage, consumed buffs and first attack roll travel together. Undo and Redo leave the roll log, selected tab and biography alone.

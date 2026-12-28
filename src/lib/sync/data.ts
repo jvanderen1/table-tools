@@ -1,4 +1,5 @@
 import { DEFAULT_BIO } from "../../tools/gary-grapplesauce-combat/rules/bio";
+import { validStats } from "../../tools/gary-grapplesauce-combat/rules/sessionStats";
 import {
   DEFAULT_INVENTORY,
   normalizeInventory,
@@ -37,6 +38,7 @@ function validSection(key: Section, text: string) {
       return (
         Number.isFinite(value.hp) &&
         Number.isFinite(value.moxie) &&
+        (value.session === undefined || validStats(value.session)) &&
         Array.isArray(value.buffs) &&
         Array.isArray(value.swings) &&
         !!value.conditions &&

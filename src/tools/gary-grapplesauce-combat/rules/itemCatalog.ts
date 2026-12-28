@@ -1,5 +1,4 @@
 import {
-  ATTUNE_MAX,
   effectLabel,
   magicItem,
   QTY_MAX,
@@ -79,7 +78,6 @@ export function addFromCatalog(
   inventory: Inventory,
   entry: CatalogEntry,
   id: string,
-  equipBoost = false,
 ): Inventory {
   const existing = inventory.items.find(
     (item) => carriedEntry(item)?.name === entry.name,
@@ -94,20 +92,15 @@ export function addFromCatalog(
     };
   }
 
-  // Keep the original quick-add behavior for a typed boost. Browsing adds to the bag.
   const effects = magicItem(entry.name)?.effects ?? [];
-  const equipped = equipBoost && effects.length > 0;
   const item: InventoryItem = {
     id,
     name: entry.name,
     aka: entry.name,
     qty: 1,
     note: "",
-    attuned:
-      equipped &&
-      !!entry.attunement &&
-      inventory.items.filter((item) => item.attuned).length < ATTUNE_MAX,
-    equipped,
+    attuned: false,
+    equipped: false,
     needsAttunement: !!entry.attunement,
     effects,
   };

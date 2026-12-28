@@ -274,3 +274,32 @@ body:has(dialog[open]) #root {
     scroll-padding-top: 8.75rem;
   }
 }
+
+.picker::backdrop {
+  background: rgb(0 0 0 / 0.42);
+}
+.picker-body {
+  transition:
+    opacity 140ms ease,
+    transform 160ms var(--ease-arrive);
+}
+.picker[data-closing] .picker-body {
+  opacity: 0;
+  transform: translateY(0.4rem);
+}
+@starting-style {
+  .picker[open] .picker-body {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@media (min-width: 40rem) {
+  .picker::backdrop {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker-body {
+    transition: none;
+  }
+}

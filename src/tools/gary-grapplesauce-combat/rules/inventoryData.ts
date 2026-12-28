@@ -379,3 +379,31 @@ export function describeInventory(prev: Inventory, next: Inventory): Change {
   }
   return null;
 }
+
+/** A replacement is one inventory change, including the freed attunement slot. */
+export function equipItem(
+  inventory: Inventory,
+  id: string,
+  outgoing?: string,
+): Inventory {
+  const target = inventory.items.find((item) => item.id === id);
+  if (!target || !target.qty) return inventory;
+  const needs = target.needsAttunement && !target.attuned;
+  const slots = inventory.items.filter((item) => item.attuned);
+  if (
+    needs &&
+    slots.length >= ATTUNE_MAX &&
+    (!outgoing || !slots.some((item) => item.id === outgoing))
+  )
+    return inventory;
+  return {
+    ...inventory,
+    items: inventory.items.map((item) => {
+      if (item.id === id)
+        return { ...item, equipped: true, attuned: item.attuned || needs };
+      if (needs && item.id === outgoing)
+        return { ...item, equipped: false, attuned: false };
+      return item;
+    }),
+  };
+}

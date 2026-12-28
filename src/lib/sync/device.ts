@@ -2,6 +2,7 @@ import { saveFailed, storeGet, storeSet, subscribeWrites } from "../kv";
 import { applyLocal, prefix, readLocal, readRevision, sections } from "./data";
 import type { Device } from "./session";
 import { BASE_KEY } from "./sections";
+import { checkpoint } from "./journal";
 
 export const OWNER_KEY = "table-tools-sync:owner";
 
@@ -12,6 +13,10 @@ export function localDevice(uid: string): Device {
       return readLocal();
     },
     apply: applyLocal,
+    protect({ local, remote }) {
+      checkpoint("Conflict · cloud", remote.data);
+      checkpoint("Conflict · this device", local);
+    },
     base() {
       const raw = storeGet(BASE_KEY);
       if (!raw) return null;

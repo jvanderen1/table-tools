@@ -10,6 +10,7 @@ import { effectsFor, grappleOnHit, MAX_GRAPPLES, type Sheet } from "../rules/she
 import { callStrike, startStrike } from "../rules/spend";
 import { diceText, useGary } from "../rules/stats";
 import { unarmedDamage } from "../rules/strike";
+import { noteMove } from "../rules/sessionStats";
 import { economyKey, swingMax, type Swing } from "../rules/turn";
 import { EdgeSwitch } from "./advantage";
 import { RollHold } from "./Dice";
@@ -99,7 +100,9 @@ export function Strike({
       critical: built?.kept === 20,
       call: built?.kept === 20 ? "hit" : built?.kept === 1 ? "miss" : undefined,
     };
-    setSheet((s) => startStrike(s, choice, swing, built?.nextBuffs ?? s.buffs));
+    setSheet((s) =>
+      noteMove(startStrike(s, choice, swing, built?.nextBuffs ?? s.buffs), choice.label),
+    );
   }
 
   function updateSwing(changes: Partial<Swing>, nextCritical = sheet.crit) {
@@ -404,7 +407,13 @@ export function Strike({
                 faces: dieFaces(12, [face]),
               });
               setKnocks({ id, face, strike: current.id });
-              setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "damage" } }));
+              setSheet((s) =>
+                noteMove(
+                  { ...s, turn: { ...s.turn, hardKnocks: "damage" } },
+                  "School of Hard Knocks",
+                  face,
+                ),
+              );
             }}
             onEndanger={() =>
               setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "endanger" } }))

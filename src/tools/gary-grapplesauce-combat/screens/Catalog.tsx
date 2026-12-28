@@ -14,7 +14,7 @@ import { CostChips } from "./CostChips";
 import { actionChips, type UsageSheet } from "../rules/cost";
 import { Button, Drawer, Eyebrow, Stack, Text, fieldClass } from "../../../ui";
 import { Explain } from "./Tip";
-import { Select } from "./fields";
+import { Picker } from "../../../ui/Picker";
 
 function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -190,17 +190,12 @@ export function ActionCatalog({
             onChange={(e) => setName(e.target.value)}
           />
           <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-1.5">
-            <Select
-              aria-label="When it is used"
+            <Picker
+              label="When it is used"
               value={part}
-              onChange={(e) => setPart(e.target.value as ActionPart)}
-            >
-              {ACTION_PARTS.map((id) => (
-                <option key={id} value={id}>
-                  {PART_LABEL[id]}
-                </option>
-              ))}
-            </Select>
+              onChange={(value) => setPart(value as ActionPart)}
+              options={ACTION_PARTS.map((id) => ({ id, label: PART_LABEL[id] }))}
+            />
             <input
               className={`${fieldClass} text-center tabular-nums`}
               inputMode="numeric"
@@ -282,17 +277,12 @@ export function ActionCatalog({
             value={bookBlurb}
             onChange={(e) => setBookBlurb(e.target.value)}
           />
-          <Select
-            aria-label="Playbook shows up when"
+          <Picker
+            label="Playbook shows up when"
             value={bookWhen}
-            onChange={(e) => setBookWhen(e.target.value as PlaybookWhen)}
-          >
-            {WHEN.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
+            onChange={(value) => setBookWhen(value as PlaybookWhen)}
+            options={WHEN}
+          />
           <div className="flex h-36 flex-col gap-1 overflow-y-auto rounded-lg border border-line p-1.5">
             {all.map((action) => {
               const on = bookIds.includes(action.id);

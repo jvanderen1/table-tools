@@ -105,6 +105,16 @@ export default function App() {
     else preloadTool(tool, path);
   }, [tool, path, ready]);
   if (!ready) return null;
+  if (tool && path === "display") {
+    const Component = tool.Component;
+    return (
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/tools/:toolId/*" element={<Component />} />
+        </Routes>
+      </Suspense>
+    );
+  }
   return (
     <div className="mx-auto max-w-5xl px-3 pb-6 sm:px-4 lg:pt-5">
       <SaveBanner onBackup={() => setBackupOpen(true)} />

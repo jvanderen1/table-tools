@@ -11,6 +11,8 @@ import {
   type User,
 } from "firebase/auth";
 import {
+  collection,
+  writeBatch,
   doc,
   getFirestore,
   onSnapshot,
@@ -19,6 +21,8 @@ import {
 } from "firebase/firestore";
 import { readRevision } from "./data";
 import type { Cloud } from "./session";
+import { syncJournal, type JournalStatus } from "./journalSync";
+import { checkedEntry } from "./journal";
 
 export function firebaseClient(config: FirebaseOptions) {
   const app = initializeApp(config, "table-tools");
@@ -67,6 +71,37 @@ export function firebaseClient(config: FirebaseOptions) {
   }
 
   return {
+    journal(user: User, report: (status: JournalStatus) => void) {
+      const db = getFirestore(app);
+      const ref = collection(db, "players", user.uid, "journal");
+      return syncJournal(
+        {
+          listen(receive, fail) {
+            return onSnapshot(
+              ref,
+              { includeMetadataChanges: true },
+              (snapshot) => {
+                if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
+                  return;
+                try {
+                  receive(snapshot.docs.map((row) => checkedEntry(row.data())));
+                } catch {
+                  fail();
+                }
+              },
+              fail,
+            );
+          },
+          async write(add, remove) {
+            const batch = writeBatch(db);
+            for (const entry of add) batch.set(doc(ref, entry.id), entry);
+            for (const id of remove) batch.delete(doc(ref, id));
+            await batch.commit();
+          },
+        },
+        report,
+      );
+    },
     async login() {
       const google = new GoogleAuthProvider();
       google.setCustomParameters({ prompt: "select_account" });

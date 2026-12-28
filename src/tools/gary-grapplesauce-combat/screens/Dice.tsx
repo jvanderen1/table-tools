@@ -125,13 +125,13 @@ export function DiceRoller({
     "text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-faint";
 
   return (
-    <div className="flex items-stretch justify-center pl-1">
+    <div className="flex min-w-[5.5rem] flex-1 items-stretch justify-center lg:w-44 lg:flex-none lg:gap-1 lg:border-l lg:border-line lg:pl-2">
       {present ? (
         <div
           ref={tray}
           inert={!open}
           data-closing={!open || undefined}
-          className="dice-tray fixed right-2 bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),41rem)] w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
+          className="dice-tray fixed right-2 lg:right-[max(1rem,calc(50vw-31rem))] bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),41rem)] w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
           role="dialog"
           aria-label="Dice"
         >
@@ -369,13 +369,14 @@ export function DiceRoller({
         type="button"
         aria-label={showing ? "Clear dice" : "Latest roll"}
         title={showing ? "Clear dice" : "Latest roll"}
-        className="flex min-w-11 flex-col items-center justify-center rounded-lg text-sm font-semibold text-gold-soft tabular-nums hover:bg-raised"
+        className="flex w-11 shrink-0 flex-col items-center justify-center rounded-lg text-sm font-semibold text-gold-soft tabular-nums hover:bg-raised lg:w-16"
         onClick={() => (showing ? onDismiss() : setOpen(true))}
       >
         {latest?.id === pendingId ? (
           <LoaderCircle aria-hidden className="size-4 animate-spin" />
         ) : (
-          (latest?.result ?? latest?.total ?? "—")
+          (latest?.result ??
+          latest?.total ?? <span className="text-xs font-medium text-muted">Log</span>)
         )}
         {showing && <span className="text-xs text-muted">Clear</span>}
       </button>

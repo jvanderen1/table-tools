@@ -28,6 +28,8 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { usePersistentState } from "../../../lib/usePersistentState";
+import { noteMove } from "../rules/sessionStats";
+import { useShortcut, type Shortcut } from "../rules/shortcut";
 import { cx } from "../../../lib/cx";
 import {
   Button,
@@ -302,6 +304,7 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
 };
 
 export function Play({
+  shortcut,
   sheet,
   setSheet,
   hidden,
@@ -313,6 +316,7 @@ export function Play({
   hidden: boolean;
   initiative: ReactNode;
   onBind: (api: { reset: () => void; onUndo: () => void }) => void;
+  shortcut?: Shortcut;
 }) {
   const gary = useGary();
   const rollApi = useRollLog();
@@ -480,6 +484,11 @@ export function Play({
     setPhase("result");
   }
 
+  useShortcut(shortcut, (id) => {
+    const entry = [...customActions, ...ACTIONS].find((a) => a.id === id);
+    if (entry && !effects.dead) pickMove(entry);
+  });
+
   function availability(choice: PlanChoice) {
     const part = economyKey(choice.part);
     const target = {
@@ -523,7 +532,7 @@ export function Play({
       braceTemp: choice.auto === "brace" ? auto.nextTemp : undefined,
       swaggerRoll: auto.held?.id,
     });
-    setSheet(nextSheet);
+    setSheet(noteMove(nextSheet, choice.label));
     setReceiptFor(choice.id);
 
     const moxieAfter = nextSheet.moxie;
@@ -1086,6 +1095,11 @@ export function Play({
                               />
                               {choice.id === "compression-lock" && (
                                 <CompressionLockRoll
+                                  onDamage={(amount) =>
+                                    setSheet((current) =>
+                                      noteMove(current, "Compression Lock", amount),
+                                    )
+                                  }
                                   key={`${historyVersion}-${sheet.grappleCount}`}
                                   count={sheet.grappleCount}
                                 />
@@ -1279,7 +1293,13 @@ export function Play({
 }
 
 /** Roll once for all held creatures. This is not an attack or a critical hit. */
-function CompressionLockRoll({ count }: { count: number }) {
+function CompressionLockRoll({
+  count,
+  onDamage,
+}: {
+  count: number;
+  onDamage: (n: number) => void;
+}) {
   const gary = useGary();
   const { record } = useRollLog();
   const [result, setResult] = useState<{ id: string; total: number } | null>(null);
@@ -1296,6 +1316,7 @@ function CompressionLockRoll({ count }: { count: number }) {
       total,
       faces: dieFaces(die, [face]),
     });
+    onDamage(total * count);
     setResult({ id, total });
   }
   return (

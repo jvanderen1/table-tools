@@ -3,6 +3,7 @@ import { storeGet, storeRemove, storeSet } from "../kv";
 import type { Progress, Conflict, Choices, startSession } from "./session";
 import type { firebaseClient } from "./firebase";
 import { BASE_KEY } from "./sections";
+import type { JournalStatus } from "./journalSync";
 
 const config = import.meta.env["VITE_FIREBASE_CONFIG"] as string | undefined;
 const ENABLED = "table-tools-sync:enabled";
@@ -32,6 +33,16 @@ let modules: ReturnType<typeof loadModules> | undefined;
 let client: Client | undefined;
 let unobserve: (() => void) | undefined;
 let session: ReturnType<typeof startSession> | undefined;
+let stopJournal: (() => void) | undefined;
+let journalStatus: JournalStatus | undefined;
+export function useJournalStatus() {
+  return useSyncExternalStore(subscribe, () => journalStatus);
+}
+function endJournal() {
+  stopJournal?.();
+  stopJournal = undefined;
+  journalStatus = undefined;
+}
 let generation = 0;
 const loadModules = async () => {
   const [sdk, local, engine] = await Promise.all([
@@ -48,6 +59,7 @@ function stop() {
   generation++;
   window.removeEventListener("online", resumeSync);
   unobserve?.();
+  endJournal();
   session?.stop();
   unobserve = undefined;
   session = undefined;
@@ -75,6 +87,7 @@ export async function prepareSync() {
     }
     unobserve = client.observe((user) => {
       if (attempt !== generation) return;
+      endJournal();
       session?.stop();
       session = undefined;
       if (!user || !client) {
@@ -101,6 +114,11 @@ export async function prepareSync() {
           client.cloud(user),
           (progress) => publish({ ...progress, email }),
         );
+        stopJournal = client.journal?.(user, (status) => {
+          if (attempt !== generation) return;
+          journalStatus = status;
+          for (const notify of subscribers) notify();
+        });
       } catch (cause) {
         publish({ ...loaded.syncProblem(cause), email });
       }

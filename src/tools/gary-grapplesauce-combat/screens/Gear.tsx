@@ -1,7 +1,13 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
   Backpack,
+  ArrowRight,
+  Gem,
+  Shield,
+  Sword,
+  FlaskConical,
   BookOpen,
+  ChevronDown,
   Check,
   Coins,
   Dumbbell,
@@ -17,7 +23,7 @@ import {
   ATTUNE_MAX,
   COINS,
   EFFECT_TARGETS,
-  MAGIC_ITEMS,
+  equipItem,
   QTY_MAX,
   effectLabel,
   itemActive,
@@ -27,7 +33,7 @@ import {
   type InventoryItem,
   type ItemEffect,
 } from "../rules/inventoryData";
-import { ABILITIES } from "../rules/conditions";
+import { ABILITIES, ABILITY_NAME } from "../rules/conditions";
 import {
   addFromCatalog,
   carriedEntry,
@@ -39,6 +45,7 @@ import {
 import { ItemCatalog, ItemReference } from "./ItemCatalog";
 import {
   BARE_GARY,
+  computeGary,
   diceText,
   useGary,
   type GaryStats,
@@ -55,7 +62,7 @@ import {
   Text,
   fieldClass,
 } from "../../../ui";
-import { Select } from "./fields";
+import { Picker } from "../../../ui/Picker";
 
 const FIELD = fieldClass;
 const STEP =
@@ -168,27 +175,177 @@ function StatTile({ tile, gary }: { tile: Tile; gary: GaryStats }) {
 function GearStats() {
   const gary = useGary();
   return (
-    <Card>
-      <CardHeader icon={Dumbbell}>Gary’s numbers</CardHeader>
-      <CardBody>
-        <Stack gap={10}>
-          <div className="grid grid-cols-3 gap-1.5">
-            {SCORE_TILES.map((tile) => (
-              <StatTile key={tile.label} tile={tile} gary={gary} />
-            ))}
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 border-t border-line pt-2 min-[440px]:grid-cols-4">
-            {COMBAT_TILES.map((tile) => (
-              <StatTile key={tile.label} tile={tile} gary={gary} />
-            ))}
-          </div>
-          <Text tone="tertiary">
-            Switch an item on to equip it. The values under each stat show what gear adds
-            to Gary’s base (Str 8, Con 17, proficiency +4).
-          </Text>
-        </Stack>
-      </CardBody>
-    </Card>
+    <details className="group rounded-xl bg-surface px-3">
+      <summary className="flex min-h-14 cursor-pointer items-center gap-2 py-2 text-sm font-semibold">
+        <Dumbbell className="hidden size-4 text-gold min-[380px]:block" aria-hidden />
+        Gary’s numbers
+        <span className="ml-auto text-xs text-muted">
+          AC {gary.ac} · {signed(gary.attack)} to hit
+        </span>
+        <span className="text-gold-soft">
+          {diceText(gary.fisticuffsDie, gary.fisticuffsBonus)}
+        </span>
+        <ChevronDown
+          aria-hidden
+          className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="grid grid-cols-3 gap-1.5">
+        {SCORE_TILES.map((tile) => (
+          <StatTile key={tile.label} tile={tile} gary={gary} />
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1.5 border-t border-line py-2 min-[440px]:grid-cols-4">
+        {COMBAT_TILES.map((tile) => (
+          <StatTile key={tile.label} tile={tile} gary={gary} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function glyph(kind: string) {
+  if (/potion/i.test(kind)) return FlaskConical;
+  if (/armor|shield/i.test(kind)) return Shield;
+  if (/weapon/i.test(kind)) return Sword;
+  return Gem;
+}
+const catalogOptions = searchCatalog("", "all").map((entry) => ({
+  id: entry.name,
+  label: entry.name,
+  icon: glyph(entry.kind),
+  detail: [
+    entry.rarity ?? entry.kind,
+    magicItem(entry.name)?.effects.map(effectLabel).join(" · "),
+    entry.attunement ? "Attunement" : "",
+  ]
+    .filter(Boolean)
+    .join(" · "),
+  keywords: [
+    entry.kind,
+    entry.detail,
+    entry.name === "Stone of Good Luck" ? "luckstone" : "",
+  ].join(" "),
+}));
+
+type Preview = { id: string; entry?: CatalogEntry };
+function EquipmentPreview({
+  inventory,
+  preview,
+  apply,
+  cancel,
+}: {
+  inventory: Inventory;
+  preview: Preview;
+  apply: (next: Inventory) => void;
+  cancel: () => void;
+}) {
+  const [swap, setSwap] = useState("");
+  const { entry, id } = preview;
+  const carried = inventory.items.find((item) =>
+    entry ? carriedEntry(item)?.name === entry.name : item.id === id,
+  );
+  const adding = !!entry && !carried;
+  const bag = adding ? addFromCatalog(inventory, entry, id) : inventory;
+  const item = carried ?? bag.items.find((i) => i.id === id);
+  if (!item) return <Text>That item is no longer in the bag.</Text>;
+  const slots = bag.items.filter((i) => i.attuned);
+  const full = item.needsAttunement && !item.attuned && slots.length >= ATTUNE_MAX;
+  const outgoing = full ? slots.find((i) => i.id === swap) : undefined;
+  const next = equipItem(bag, item.id, outgoing?.id);
+  const before = computeGary(inventory.items),
+    after = computeGary(next.items);
+  const otherSaves: Tile[] = ABILITIES.filter(({ id }) => id !== "str").map(({ id }) => ({
+    from: ["saves", id],
+    label: ABILITY_NAME[id] + " save",
+    value: (g) => signed(g.saves[id]),
+    delta: (g) => g.saves[id],
+  }));
+  const changed = [...SCORE_TILES, ...COMBAT_TILES, ...otherSaves].filter(
+    (t) => t.value(before) !== t.value(after),
+  );
+  const valid = !full || !!outgoing;
+  return (
+    <Stack gap={12}>
+      <div className="flex items-center gap-3">
+        <Gem aria-hidden className="size-6 shrink-0 text-gold-soft" />
+        <div className="min-w-0">
+          <h3 className="font-display text-lg font-semibold [overflow-wrap:anywhere]">
+            {item.name}
+          </h3>
+          <p className="text-sm text-muted">
+            {item.effects.map(effectLabel).join(" · ") || "Manual effects"}
+          </p>
+        </div>
+      </div>
+      {full && (
+        <>
+          <Text>All {ATTUNE_MAX} attunement slots are full. Which item comes off?</Text>
+          <Picker
+            label="Replace attuned item"
+            value={outgoing?.id ?? ""}
+            onChange={setSwap}
+            options={[
+              { id: "", label: "Choose an item" },
+              ...slots.map((i) => ({
+                id: i.id,
+                label: i.name,
+                icon: Sparkles,
+                detail: [i.aka, i.effects.map(effectLabel).join(" · ")]
+                  .filter(Boolean)
+                  .join(" · "),
+              })),
+            ]}
+          />
+        </>
+      )}
+      <div
+        aria-live="polite"
+        className="h-44 overflow-y-auto rounded-lg bg-well px-3 py-2 text-sm"
+      >
+        {!valid ? (
+          <p className="text-muted">
+            Choose a slot to preview the change to Gary’s stats.
+          </p>
+        ) : changed.length ? (
+          changed.map((t) => (
+            <div
+              className="grid min-h-9 grid-cols-[1fr_auto_2rem_auto] items-center border-b border-line last:border-0"
+              key={t.label}
+            >
+              <span>{t.label}</span>
+              <span className="tabular-nums text-muted">{t.value(before)}</span>
+              <ArrowRight className="mx-auto size-4 text-faint" aria-hidden />
+              <strong
+                className={
+                  t.delta(after) > t.delta(before) ? "text-verdant" : "text-crimson-soft"
+                }
+              >
+                {t.value(after)}
+              </strong>
+            </div>
+          ))
+        ) : (
+          <p>No change to Gary’s tracked stats.</p>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={() => (adding ? apply(bag) : cancel())}>
+          {adding ? "Add to bag" : "Cancel"}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={!valid || !item.qty}
+          onClick={() => apply(next)}
+        >
+          {full
+            ? "Swap & equip"
+            : item.needsAttunement && !item.attuned
+              ? "Attune & equip"
+              : "Equip"}
+        </Button>
+      </div>
+    </Stack>
   );
 }
 
@@ -199,7 +356,8 @@ function itemStatus(item: InventoryItem, canAttune: boolean) {
     return { active: false, text: "Attuned · Manual effects" };
   if (itemActive(item)) return { active: true, text: effects };
   if (item.qty === 0) return { active: false, text: `None left · ${effects}` };
-  if (!item.equipped) return { active: false, text: `Off · ${effects}` };
+  if (!item.equipped && (canAttune || !item.needsAttunement))
+    return { active: false, text: `Off · ${effects}` };
   return {
     active: false,
     text: canAttune
@@ -215,6 +373,7 @@ export function InventoryPanel({
   inventory: Inventory;
   setInventory: (next: Inventory | ((prev: Inventory) => Inventory)) => void;
 }) {
+  const [preview, setPreview] = useState<Preview>();
   const [draft, setDraft] = useState("");
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -238,28 +397,15 @@ export function InventoryPanel({
     }));
   }
 
-  /** Equipping an attunement item also attunes it when a slot is free. */
-  function toggleEquip(id: string) {
-    setInventory((inv) => {
-      const used = inv.items.filter((i) => i.attuned).length;
-      return {
-        ...inv,
-        items: inv.items.map((i) => {
-          if (i.id !== id) return i;
-          const equipped = !i.equipped;
-          const attuned =
-            equipped && i.needsAttunement && !i.attuned && used < ATTUNE_MAX
-              ? true
-              : i.attuned;
-          return { ...i, equipped, attuned };
-        }),
-      };
-    });
+  function toggleEquip(item: InventoryItem) {
+    if (item.equipped && (!item.needsAttunement || item.attuned))
+      patchItem(item.id, { equipped: false });
+    else setPreview({ id: item.id });
   }
 
-  function addOfficial(entry: CatalogEntry, equipBoost = false) {
+  function addOfficial(entry: CatalogEntry) {
     const id = itemId();
-    setInventory((inv) => addFromCatalog(inv, entry, id, equipBoost));
+    setInventory((inv) => addFromCatalog(inv, entry, id));
     setEditing(null);
     if (listRef.current) listRef.current.scrollTop = 0;
   }
@@ -270,7 +416,7 @@ export function InventoryPanel({
     if (!name) return;
     const entry = catalogItem(name);
     if (entry) {
-      addOfficial(entry, true);
+      addOfficial(entry);
       setDraft("");
       return;
     }
@@ -286,7 +432,7 @@ export function InventoryPanel({
             qty: 1,
             note: "",
             attuned: false,
-            equipped: true,
+            equipped: false,
             needsAttunement: false,
             effects: [],
           },
@@ -308,7 +454,28 @@ export function InventoryPanel({
 
   return (
     <Stack gap={14} className="animate-fade-in">
-      <GearStats />
+      <Drawer
+        open={!!preview}
+        title="Equipment preview"
+        icon={Sparkles}
+        onClose={() => setPreview(undefined)}
+      >
+        {preview && (
+          <EquipmentPreview
+            inventory={inventory}
+            preview={preview}
+            apply={(next) => {
+              setInventory(next);
+              setPreview(undefined);
+              setBrowsing(false);
+              setDraft("");
+              setEditing(null);
+              if (listRef.current) listRef.current.scrollTop = 0;
+            }}
+            cancel={() => setPreview(undefined)}
+          />
+        )}
+      </Drawer>
       <Card>
         <CardHeader
           icon={Backpack}
@@ -323,42 +490,6 @@ export function InventoryPanel({
         </CardHeader>
         <CardBody>
           <Stack gap={14}>
-            <div className="flex flex-col gap-1.5">
-              <span className={cx(LABEL, "inline-flex items-center gap-1")}>
-                <Coins className="size-3 text-gold/70" aria-hidden />
-                Coins
-              </span>
-              <div className="grid grid-cols-5 gap-1.5">
-                {COINS.map((coin) => (
-                  <label
-                    key={coin}
-                    className="flex flex-col items-center gap-0.5 rounded-lg border border-line bg-well px-1 pt-1 pb-1.5 focus-within:border-gold"
-                  >
-                    <span className="text-[0.68rem] font-semibold uppercase text-faint">
-                      {coin}
-                    </span>
-                    <input
-                      className="w-full bg-transparent text-center text-base font-semibold tabular-nums text-ink outline-none"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      aria-label={`${coin} coins`}
-                      value={coins[coin]}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) =>
-                        setInventory((inv) => ({
-                          ...inv,
-                          coins: {
-                            ...inv.coins,
-                            [coin]: clampInt(e.target.value, 999_999),
-                          },
-                        }))
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-
             <Button
               variant="primary"
               icon={BookOpen}
@@ -376,17 +507,17 @@ export function InventoryPanel({
               <ItemCatalog
                 items={items}
                 onAdd={addOfficial}
+                onPreview={(entry) => setPreview({ entry, id: itemId() })}
                 onClose={() => setBrowsing(false)}
               />
             </Drawer>
             <form className="flex gap-2" onSubmit={addItem}>
-              <input
-                className={FIELD}
-                placeholder="Or type an item name…"
-                aria-label="New item name"
-                list="gary-magic-items"
+              <Picker
+                label="New item name"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                options={catalogOptions}
+                onChange={setDraft}
+                placeholder="Search or type a custom item…"
               />
               <Button
                 type="submit"
@@ -395,18 +526,22 @@ export function InventoryPanel({
                 className="shrink-0"
                 disabled={draft.trim() === ""}
               >
-                Add
+                Add to bag
               </Button>
             </form>
-            <datalist id="gary-magic-items">
-              {(draft.trim()
-                ? searchCatalog(draft, "all").slice(0, 12)
-                : MAGIC_ITEMS
-              ).map((m) => (
-                <option key={m.name} value={m.name} />
-              ))}
-            </datalist>
-
+            <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+              <span className="text-xs text-muted">
+                {items.length} items · New gear goes in the bag
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!catalogItem(draft)?.attunement && !magicItem(draft)}
+                onClick={() => setPreview({ id: itemId(), entry: catalogItem(draft) })}
+              >
+                Preview equip
+              </Button>
+            </div>
             <ul
               ref={listRef}
               className="m-0 flex h-[26rem] list-none flex-col divide-y divide-line overflow-y-auto overscroll-contain p-0"
@@ -512,7 +647,8 @@ export function InventoryPanel({
                         aria-label={`Equip ${item.name}`}
                         title={item.equipped ? "Equipped" : "Not equipped"}
                         className="flex size-11 shrink-0 cursor-pointer items-center justify-center"
-                        onClick={() => toggleEquip(item.id)}
+                        disabled={item.qty === 0 && !item.equipped}
+                        onClick={() => toggleEquip(item)}
                       >
                         <span
                           className={cx(
@@ -540,15 +676,50 @@ export function InventoryPanel({
               })}
             </ul>
 
+            <div className="flex flex-col gap-1.5">
+              <span className={cx(LABEL, "inline-flex items-center gap-1")}>
+                <Coins className="size-3 text-gold/70" aria-hidden />
+                Coins
+              </span>
+              <div className="grid grid-cols-5 gap-1.5">
+                {COINS.map((coin) => (
+                  <label
+                    key={coin}
+                    className="flex flex-col items-center gap-0.5 rounded-lg border border-line bg-well px-1 pt-1 pb-1.5 focus-within:border-gold"
+                  >
+                    <span className="text-[0.68rem] font-semibold uppercase text-faint">
+                      {coin}
+                    </span>
+                    <input
+                      className="w-full bg-transparent text-center text-base font-semibold tabular-nums text-ink outline-none"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      aria-label={`${coin} coins`}
+                      value={coins[coin]}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) =>
+                        setInventory((inv) => ({
+                          ...inv,
+                          coins: {
+                            ...inv.coins,
+                            [coin]: clampInt(e.target.value, 999_999),
+                          },
+                        }))
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
             <Text tone="tertiary">
-              Flip the switch to equip or take off an item; equipped items with effects
-              change Gary’s numbers everywhere (attunement items also need to be attuned).
-              Tap an item to edit its effects, notes, or attunement. Mistake? Undo (bottom
-              left).
+              Tap a name to edit it. Use the switch to preview equipment or take it off.
+              Undo reverses a swap in one step.
             </Text>
           </Stack>
         </CardBody>
       </Card>
+      <GearStats />
     </Stack>
   );
 }
@@ -611,23 +782,16 @@ function ItemEditor({
           onChange={(e) => onChange({ name: e.target.value })}
         />
       </label>
-      <label className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <span className={LABEL}>Real item (optional)</span>
-        <input
-          className={FIELD}
+        <Picker
+          label="Real item (optional)"
           placeholder="e.g. Ring of Protection"
-          list="gary-real-items"
           value={item.aka}
-          onChange={(e) => setAka(e.target.value)}
+          onChange={setAka}
+          options={catalogOptions}
         />
-      </label>
-      <datalist id="gary-real-items">
-        {searchCatalog(item.aka, "all")
-          .slice(0, 20)
-          .map((option) => (
-            <option key={option.name} value={option.name} />
-          ))}
-      </datalist>
+      </div>
       {entry && (
         <div className="rounded-lg bg-well px-2.5 pt-2 text-sm text-muted">
           <p>{itemSummary(entry)}</p>
@@ -664,17 +828,20 @@ function ItemEditor({
                   <X className="size-4" aria-hidden />
                 </button>
               </div>
-              <Select
-                aria-label="Effect"
+              <Picker
+                label="Effect"
+                options={EFFECT_TARGETS.map((t) => ({
+                  id: t.id,
+                  label: t.label,
+                  detail: t.id.startsWith("set:")
+                    ? "Set a minimum score"
+                    : t.id.startsWith("add:")
+                      ? "Modify the existing score"
+                      : undefined,
+                }))}
                 value={effect.target}
-                onChange={(e) => changeTarget(index, e.target.value as EffectTarget)}
-              >
-                {EFFECT_TARGETS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => changeTarget(index, id as EffectTarget)}
+              />
               <label className="flex items-center gap-2">
                 <span className={cx(LABEL, "w-14 shrink-0")}>Amount</span>
                 <input

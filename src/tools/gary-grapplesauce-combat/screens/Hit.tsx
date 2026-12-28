@@ -39,7 +39,8 @@ import { clamp, diedOf, isBloodied, wake, type Sheet } from "../rules/sheet";
 import { useGary } from "../rules/stats";
 import { edgeFrame } from "../rules/advantage";
 import { EdgeSwitch } from "./advantage";
-import { FieldLabel, Select } from "./fields";
+import { FieldLabel } from "./fields";
+import { Picker } from "../../../ui/Picker";
 import { RollHold } from "./Dice";
 
 type HpIntent = "hit" | "heal";
@@ -366,7 +367,12 @@ export function DamageAdjuster({
     const before = { hp: sheet.hp, tempHp: sheet.tempHp };
     const after = landing;
     const { massive, failuresAdded } = after;
-    setSheet((s) => commitHit(s, after));
+    setSheet((s) => {
+      const next = commitHit(s, after);
+      return s.session
+        ? { ...next, session: { ...s.session, taken: s.session.taken + finalDamage } }
+        : next;
+    });
 
     let title = "Damage applied";
     let tone: "info" | "warning" = "info";
@@ -506,20 +512,16 @@ export function DamageAdjuster({
         {intent === "hit" ? (
           <label className="flex flex-col gap-1.5">
             <FieldLabel icon={Flame}>Type</FieldLabel>
-            <Select
-              aria-label="Damage type"
-              className="h-12 pl-2! pr-6! capitalize"
+            <Picker
+              label="Damage type"
+              className="h-12 pl-2! capitalize"
               value={ui.type}
-              onChange={(e) =>
-                setUi((u) => ({ ...u, type: e.target.value as DamageType }))
-              }
-            >
-              {DAMAGE_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </Select>
+              onChange={(value) => setUi((u) => ({ ...u, type: value as DamageType }))}
+              options={DAMAGE_TYPES.map((id) => ({
+                id,
+                label: id[0]!.toUpperCase() + id.slice(1),
+              }))}
+            />
           </label>
         ) : null}
       </div>

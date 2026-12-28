@@ -107,6 +107,15 @@ export function conditionHref(label: string) {
 }
 
 export type Ability = "str" | "dex" | "con" | "int" | "wis" | "cha";
+export const ABILITY_NAME: Record<Ability, string> = {
+  str: "Strength",
+  dex: "Dexterity",
+  con: "Constitution",
+  int: "Intelligence",
+  wis: "Wisdom",
+  cha: "Charisma",
+};
+
 export const ABILITIES: { id: Ability; label: string }[] = [
   { id: "str", label: "Str" },
   { id: "dex", label: "Dex" },

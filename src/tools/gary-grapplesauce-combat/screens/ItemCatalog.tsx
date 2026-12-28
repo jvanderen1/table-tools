@@ -84,9 +84,11 @@ function Attribution() {
 export function ItemCatalog({
   items,
   onAdd,
+  onPreview,
   onClose,
 }: {
   items: InventoryItem[];
+  onPreview: (entry: CatalogEntry) => void;
   onAdd: (entry: CatalogEntry) => void;
   onClose: () => void;
 }) {
@@ -194,6 +196,11 @@ export function ItemCatalog({
                   {!effects && <p>Track manually. No automatic stat changes.</p>}
                   {owned && owned.name !== entry.name && <p>Carried as {owned.name}</p>}
                   <ItemReference entry={entry} />
+                  {(effects || entry.attunement) && !owned?.equipped && (
+                    <Button size="sm" onClick={() => onPreview(entry)}>
+                      Preview equip
+                    </Button>
+                  )}
                 </div>
               </details>
               <button

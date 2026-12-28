@@ -1,4 +1,5 @@
 import {
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -14,6 +15,7 @@ import {
   Ellipsis,
   ExternalLink,
   HeartCrack,
+  Monitor,
   ScrollText,
   ShieldAlert,
   Skull,
@@ -23,9 +25,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
-import { onIntent, warmWhenIdle } from "../../lib/pages";
+import { lazyPage, onIntent, warmWhenIdle } from "../../lib/pages";
+import { Favorites } from "./screens/Favorites";
+import type { Shortcut } from "./rules/shortcut";
 import { storeGet, storeRemove, storeSet } from "../../lib/kv";
 import { usePersistentState } from "../../lib/usePersistentState";
+import { checkpoint } from "../../lib/sync/journal";
+import { trackAction } from "./rules/sessionStats";
 import { useUndoableState } from "../../lib/useUndoableState";
 import { DiceShow } from "../../ui/DiceShow";
 import { playDiceSound } from "../../ui/diceSound";
@@ -143,7 +149,15 @@ function loadSheet(raw: Sheet) {
   });
 }
 
+const Display = lazyPage(() =>
+  import("./screens/TableDisplay").then((m) => m.TableDisplay),
+);
+const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
+const Sessions = lazyPage(() => import("./screens/Journal").then((m) => m.Sessions));
 export function GaryCombatTool() {
+  return useParams()["*"] === "display" ? <Display /> : <CombatSheet />;
+}
+function CombatSheet() {
   const sheetHistory = useUndoableState<Sheet>(
     "gary-grapplesauce-combat:sheet",
     DEFAULT_SHEET,
@@ -160,6 +174,11 @@ export function GaryCombatTool() {
   );
   const gary = useMemo(() => computeGary(inventory.value.items), [inventory.value.items]);
   const hpMax = gary.hpMax;
+  function updateBag(change: Inventory | ((inv: Inventory) => Inventory)) {
+    const next = typeof change === "function" ? change(inventory.value) : change;
+    if (computeGary(next.items).hpMax !== hpMax) checkpoint("Before max HP change");
+    inventory.set(next);
+  }
   const sheetRaw = sheetHistory.value;
   const setSheetRaw = sheetHistory.set;
   // Taking off a Con item can drop max HP below current HP.
@@ -172,7 +191,7 @@ export function GaryCombatTool() {
       setSheetRaw((prev) => {
         const current = prev.hp > hpMax ? { ...prev, hp: hpMax } : prev;
         const value = typeof next === "function" ? next(current) : next;
-        return value.hp > hpMax ? { ...value, hp: hpMax } : value;
+        return trackAction(current, value.hp > hpMax ? { ...value, hp: hpMax } : value);
       }),
     [setSheetRaw, hpMax],
   );
@@ -306,6 +325,25 @@ export function GaryCombatTool() {
   const initNote = modeNote(initEffect, edgeFor("initiative"));
 
   const [more, setMore] = useState(false);
+  const [request, send] = useState<{ page: Page; shortcut: Shortcut }>();
+  function favorite(destination: Page, id: string) {
+    let pending = true;
+    send({
+      page: destination,
+      shortcut: {
+        take() {
+          if (!pending) return;
+          pending = false;
+          return id;
+        },
+      },
+    });
+    openPage(destination);
+    document.getElementById("root")?.scrollTo({ top: 0 });
+  }
+  function showTable() {
+    void go("/tools/" + meta.id + "/display");
+  }
 
   function openPage(next: Page, replace = false) {
     if (next !== page) void go(`/tools/${meta.id}/${next}`, { replace });
@@ -488,6 +526,13 @@ export function GaryCombatTool() {
                       {item.label}
                     </Button>
                   ))}
+                  <Button
+                    icon={Monitor}
+                    {...onIntent(Display.preload)}
+                    onClick={showTable}
+                  >
+                    Table display
+                  </Button>
                 </Stack>
               </Drawer>
               {(effects.dead && tab !== "status" && tab !== "gear" && tab !== "bio") ||
@@ -527,6 +572,11 @@ export function GaryCombatTool() {
               )}
               {played && (
                 <Play
+                  shortcut={
+                    page === "play" && request?.page === page
+                      ? request.shortcut
+                      : undefined
+                  }
                   hidden={tab !== "play"}
                   sheet={sheet}
                   setSheet={setSheet}
@@ -560,6 +610,7 @@ export function GaryCombatTool() {
                   </div>
                   <CardBody>
                     <RollPanel
+                      shortcut={request?.page === page ? request.shortcut : undefined}
                       sheet={sheet}
                       setSheet={setSheet}
                       group={
@@ -605,11 +656,14 @@ export function GaryCombatTool() {
                   <CardHeader icon={Tent}>Rests & limited uses</CardHeader>
                   <CardBody>
                     <RestPanel
+                      onLongRest={() => checkpoint("Before long rest")}
                       sheet={sheet}
                       setSheet={setSheet}
                       onResetSheet={() => {
-                        setSheet({
+                        checkpoint("Before sheet reset");
+                        setSheetRaw({
                           ...DEFAULT_SHEET,
+                          session: sheet.session,
                           hp: gary.hpMax,
                           conditions: emptyConditions(),
                         });
@@ -621,10 +675,7 @@ export function GaryCombatTool() {
               ) : null}
 
               {tab === "gear" ? (
-                <InventoryPanel
-                  inventory={inventory.value}
-                  setInventory={inventory.set}
-                />
+                <InventoryPanel inventory={inventory.value} setInventory={updateBag} />
               ) : null}
 
               {tab === "bio" ? (
@@ -658,6 +709,37 @@ export function GaryCombatTool() {
             </Stack>
 
             <UndoBar
+              shortcuts={
+                <Favorites
+                  inventory={inventory.value}
+                  display={showTable}
+                  run={favorite}
+                  onUse={(item) =>
+                    updateBag((bag) => ({
+                      ...bag,
+                      items: bag.items.map((i) =>
+                        i.id === item.id ? { ...i, qty: Math.max(0, i.qty - 1) } : i,
+                      ),
+                    }))
+                  }
+                />
+              }
+              recording={!!sheet.session}
+              saves={
+                <Suspense fallback={<span>Opening saves…</span>}>
+                  <Saves
+                    onRestore={() => {
+                      playApi.current.reset();
+                      dismissDice();
+                    }}
+                  />
+                </Suspense>
+              }
+              sessions={
+                <Suspense fallback={<span>Opening sessions…</span>}>
+                  <Sessions sheet={sheet} setSheet={setSheetRaw} />
+                </Suspense>
+              }
               tracks={[
                 { name: "Sheet", timeline: sheetHistory },
                 { name: "Gear", timeline: inventory },

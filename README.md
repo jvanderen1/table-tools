@@ -20,9 +20,13 @@ Each tab has a hash route that works on GitHub Pages. Append `/play`, `/hp`, `/h
 
 You can play without an account. To sync, open **Settings → Sign in with Google** on the device with your latest save. Wait for **Synced**, then sign in with the same Google account on your other device. On a phone, tap the sliders in the top right to find **Settings**.
 
-Gary’s combat sheet, gear, coins, biography, custom moves, playbooks and dice history follow you. Each browser keeps its own tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
+Gary’s combat sheet, gear, coins, biography, custom moves, playbooks, rolls, checkpoints and session recaps follow you. Each browser keeps its own favorites, tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
 
 Play offline as usual. When you reconnect, edits to different sections merge. If both devices changed the same section, open **Settings** to compare the changes and choose a version for each conflict. Restoring a backup pauses sync until you sign in again.
+
+For a second screen, open [Table display](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/display) on the laptop after signing in. Use your phone to play. The display shows combat stats, turn availability, conditions, buffs and the latest roll. Exit returns to the last tab on that device.
+
+Open **History → Sessions** to start tracking a game. End the session to save the totals. **History → Saves** lets you name a checkpoint, compare it with the current sheet and restore selected sections. Each account keeps up to ten checkpoints and ten finished recaps.
 
 ### Offline and data safety
 

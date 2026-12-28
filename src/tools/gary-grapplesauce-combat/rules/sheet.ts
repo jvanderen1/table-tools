@@ -4,6 +4,7 @@
  */
 
 import { type Change } from "../../../lib/useUndoableState";
+import { validStats, type SessionStats } from "./sessionStats";
 import { describeBuffs, normalizeBuffs, type ActiveBuff } from "./buffs";
 import {
   CONDITION_DEFS,
@@ -28,6 +29,7 @@ import {
 export { MOXIE_MAX };
 
 export type Sheet = {
+  session?: SessionStats;
   moxie: number;
   hp: number;
   tempHp: number;
@@ -123,6 +125,7 @@ export function normalizeSheet(
     swings: normalizeSwings(raw.swings),
   };
   if (!canHoldGrapple(sheet)) sheet.grappleCount = 0;
+  if (!validStats(sheet.session)) delete sheet.session;
   return sheet;
 }
 
@@ -272,6 +275,14 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
       keys.push(`call:${called.id}`);
     }
   }
+  if (!parts.length && JSON.stringify(prev.session) !== JSON.stringify(next.session))
+    return {
+      label: next.session
+        ? prev.session
+          ? "Session tally"
+          : "Start session"
+        : "End session",
+    };
   if (parts.length === 0) return null;
   const label =
     parts.length > 3

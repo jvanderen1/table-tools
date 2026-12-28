@@ -80,6 +80,7 @@ function ResourceRow({
 }
 
 export function RestPanel({
+  onLongRest,
   sheet,
   setSheet,
   onResetSheet,
@@ -87,6 +88,7 @@ export function RestPanel({
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
   onResetSheet: () => void;
+  onLongRest?: () => void;
 }) {
   const gary = useGary();
   const { record } = useRollLog();
@@ -277,13 +279,15 @@ export function RestPanel({
           variant="secondary"
           icon={Moon}
           disabled={diedOf(sheet) != null}
-          onClick={() =>
+          onClick={() => {
+            onLongRest?.();
             setSheet((s) => ({
               ...DEFAULT_SHEET,
+              session: s.session,
               hp: gary.hpMax,
               exhaustion: Math.max(0, (normalizeSheet(s).exhaustion || 0) - 1),
-            }))
-          }
+            }));
+          }}
         >
           Long rest
         </Button>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_INVENTORY,
   describeInventory,
+  equipItem,
   MAGIC_ITEMS,
   normalizeInventory,
   QTY_MAX,
@@ -11,10 +12,10 @@ import {
 import { addFromCatalog, catalogItem, searchCatalog } from "./itemCatalog";
 import { computeGary } from "./stats";
 
-function add(name: string, inventory: Inventory = DEFAULT_INVENTORY, quick = false) {
+function add(name: string, inventory: Inventory = DEFAULT_INVENTORY) {
   const entry = catalogItem(name);
   if (!entry) throw new Error("Missing entry " + name);
-  return addFromCatalog(inventory, entry, "new-" + name, quick);
+  return addFromCatalog(inventory, entry, "new-" + name);
 }
 
 describe("SRD item catalog", () => {
@@ -90,16 +91,21 @@ describe("SRD item catalog", () => {
     });
   });
 
-  it("preserves typed boosts and respects the three-slot limit", () => {
-    expect(add("Robe of Stars", DEFAULT_INVENTORY, true).items[0]).toMatchObject({
-      equipped: true,
+  it("adds boosts unequipped and exchanges one attunement only after a choice", () => {
+    const full = add("Robe of Stars");
+    const id = full.items[0]!.id;
+    expect(full.items[0]).toMatchObject({ equipped: false, attuned: false });
+    expect(equipItem(full, id)).toBe(full);
+    expect(equipItem(full, id, "missing")).toBe(full);
+    const swapped = equipItem(full, id, "wrist-wraps");
+    expect(swapped.items.filter((i) => i.attuned)).toHaveLength(3);
+    expect(swapped.items[0]).toMatchObject({ equipped: true, attuned: true });
+    expect(swapped.items.find((i) => i.id === "wrist-wraps")).toMatchObject({
       attuned: false,
+      equipped: false,
     });
-    const free = { ...DEFAULT_INVENTORY, items: [] };
-    expect(add("Robe of Stars", free, true).items[0]).toMatchObject({
-      equipped: true,
-      attuned: true,
-    });
+    const free = add("Robe of Stars", { ...DEFAULT_INVENTORY, items: [] });
+    expect(equipItem(free, id).items[0]).toMatchObject({ equipped: true, attuned: true });
   });
 
   it("stacks by real item without replacing nicknames, effects, notes or attunement", () => {

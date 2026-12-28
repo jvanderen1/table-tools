@@ -74,10 +74,24 @@ test("Gear browses official items, preserves nicknames and saves quantities", as
   await catalog.getByRole("button", { name: "Done" }).click();
   const equip = page.getByRole("switch", { name: "Equip Ring of Protection" });
   await expect(equip).toHaveAttribute("aria-checked", "false");
-  await equip.click();
   await expect(page.getByRole("button", { name: /^Ring of Protection/ })).toContainText(
     "Not attuned (3/3 used)",
   );
+  await equip.click();
+  const preview = page.getByRole("dialog", { name: "Equipment preview" });
+  await expect(preview.getByRole("button", { name: "Swap & equip" })).toBeDisabled();
+  await preview.getByRole("button", { name: /Replace attuned item/ }).click();
+  await page.getByRole("option", { name: /Wrist Wraps/ }).click();
+  await expect(preview.getByText("17", { exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Swap & equip" }).click();
+  await expect(equip).toHaveAttribute("aria-checked", "true");
+  const wraps = page.getByRole("switch", { name: "Equip Wrist Wraps" });
+  await expect(wraps).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(wraps).toHaveAttribute("aria-checked", "true");
+  await expect(equip).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: /^Redo/ }).click();
+  await expect(wraps).toHaveAttribute("aria-checked", "false");
   await page.reload();
   await expect(
     page
@@ -202,4 +216,96 @@ test.describe("production routes", () => {
       await expect(page.getByText("Personality & biography")).toBeVisible();
     });
   });
+});
+
+test("the searchable picker accepts keyboard input and adds to the bag", async ({
+  page,
+}) => {
+  await page.goto(gary + "/gear");
+  const trigger = page.getByRole("button", { name: "Browse New item name" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "New item name" });
+  const search = dialog.getByRole("combobox");
+  await search.fill("amulet of health");
+  await search.press("Enter");
+  await expect(page.getByRole("textbox", { name: "New item name" })).toHaveValue(
+    "Amulet of Health",
+  );
+  await page.getByRole("button", { name: "Add to bag" }).click();
+  await expect(
+    page.getByRole("switch", { name: "Equip Amulet of Health" }),
+  ).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByText("Attuned 3/3")).toBeVisible();
+});
+
+test("favorites persist, a pinned skill uses the live roll, and the table has no editing controls", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(gary + "/play");
+  const favorites = page.getByRole("button", { name: "Favorites", exact: true });
+  await favorites.click();
+  const menu = page.getByRole("dialog", { name: "Favorites" });
+  await menu.getByRole("button", { name: "Edit favorites" }).click();
+  await menu.getByRole("searchbox").fill("survival");
+  await menu.getByRole("button", { name: /^Survival/ }).click();
+  await menu.getByRole("button", { name: "Done" }).click();
+  await menu.getByRole("button", { name: "Move Survival to first" }).click();
+  await menu.getByRole("button", { name: "Close", exact: true }).click();
+  await page.reload();
+  if (isMobile) {
+    await favorites.click();
+    await menu.getByRole("button", { name: /^Survival/ }).click();
+  } else await page.getByRole("button", { name: "Favorite · Survival" }).click();
+  await expect(page).toHaveURL(/roll\/skills$/);
+  await expect(page.getByRole("button", { name: /^Dice, latest/ })).toBeVisible();
+  if (isMobile) await tab(page, "More").click();
+  await page.getByRole("button", { name: "Table display", exact: true }).click();
+  await expect(page.getByRole("main", { name: "Table display" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Latest roll" })).toContainText(
+    "Survival",
+  );
+  await expect(page.locator("[data-combat-toolbar]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Exit display" }).click();
+  await expect(page).toHaveURL(/roll\/skills$/);
+});
+
+test("a session survives reload and a long rest can be reversed by section", async ({
+  page,
+}) => {
+  await page.goto(gary + "/hp");
+  const open = page.getByRole("button", { name: "History", exact: true });
+  const panel = page.getByRole("dialog", { name: "History", exact: true });
+  const close = panel.getByRole("button", { name: "Close", exact: true });
+  await open.click();
+  await tab(page, "Sessions").click();
+  await panel.getByLabel("Session name").fill("Into the tomb");
+  await panel.getByRole("button", { name: "Start session" }).click();
+  await expect(panel.getByText("Into the tomb · Live")).toBeVisible();
+  await close.click();
+  await page.getByLabel("Damage amount").fill("12");
+  await page.getByRole("button", { name: "Take 12 damage" }).click();
+  await page.goto(gary + "/rest");
+  await page.getByRole("button", { name: "Long rest" }).click();
+  await page.reload();
+  await open.click();
+  await tab(page, "Sessions").click();
+  await expect(panel.getByText("Into the tomb · Live")).toBeVisible();
+  await expect(panel.getByText("12", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "End session & save" }).click();
+  await expect(
+    panel.locator("summary").filter({ hasText: "Into the tomb" }),
+  ).toBeVisible();
+  await tab(page, "Saves").click();
+  await panel.getByRole("button", { name: /Before long rest/ }).click();
+  await panel.getByRole("checkbox", { name: "Combat sheet" }).check();
+  await panel.getByRole("button", { name: "Restore selected" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Selected sections restored.");
+  await expect(panel.getByRole("button", { name: /Before restoring/ })).toBeVisible();
+  await close.click();
+  await page.goto(gary + "/display");
+  await expect(
+    page.getByRole("region", { name: "Vitals" }).getByText("91", { exact: true }),
+  ).toBeVisible();
 });

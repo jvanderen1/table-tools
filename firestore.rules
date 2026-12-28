@@ -6,17 +6,37 @@ service cloud.firestore {
         return request.auth != null && request.auth.uid == uid
           && request.auth.token.firebase.sign_in_provider == 'google.com';
       }
-      function validSave() {
-        let save = request.resource.data;
-        let data = save.data;
-        return save.keys().hasOnly(['schema', 'revision', 'updatedAt', 'data'])
-          && save.schema == 1 && save.revision is int
-          && save.updatedAt == request.time
-          && data is map
+      function validSections(data) {
+        return data is map
           && data.keys().hasOnly(['sheet', 'inventory', 'bio', 'custom-actions', 'custom-playbooks', 'roll-log'])
           && data.sheet is string && data.inventory is string && data.bio is string
           && data['custom-actions'] is string && data['custom-playbooks'] is string
           && data['roll-log'] is string;
+      }
+      function validSave() {
+        let save = request.resource.data;
+        return save.keys().hasOnly(['schema', 'revision', 'updatedAt', 'data'])
+          && save.schema == 1 && save.revision is int
+          && save.updatedAt == request.time && validSections(save.data);
+      }
+      match /journal/{entryId} {
+        function validEntry() {
+          let row = request.resource.data;
+          return row.keys().hasOnly(['id', 'at', 'title', 'kind', 'data'])
+            && row.id == entryId && entryId.matches('[a-zA-Z0-9-]{8,60}')
+            && row.at is int && row.title is string && row.title.size() <= 120
+            && ((row.kind == 'save' && validSections(row.data))
+              || (row.kind == 'recap' && row.data is map
+                && row.data.keys().hasOnly(['started','title','dealt','taken','critical','misses','spent','grapples','manual','moves'])
+                && row.data.started is int && row.data.title is string
+                && row.data.dealt is int && row.data.taken is int
+                && row.data.critical is int && row.data.misses is int
+                && row.data.spent is int && row.data.grapples is int
+                && row.data.manual is int && row.data.moves is list));
+        }
+        allow read, delete: if owner();
+        allow create: if owner() && validEntry();
+        allow update: if owner() && request.resource.data == resource.data;
       }
 
       allow get: if owner();

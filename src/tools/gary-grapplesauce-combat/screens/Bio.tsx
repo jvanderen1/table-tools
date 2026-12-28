@@ -45,7 +45,7 @@ import {
   Text,
   fieldClass,
 } from "../../../ui";
-import { Select } from "./fields";
+import { Picker } from "../../../ui/Picker";
 
 import { DEFAULT_BIO, type Bio } from "../rules/bio";
 
@@ -518,22 +518,22 @@ function AiSettingsForm({
 
       <label className="flex flex-col gap-1">
         <span className={LABEL}>Provider</span>
-        <Select
+        <Picker
+          label="Provider"
           value={provider}
-          onChange={(e) => {
-            const next = e.target.value as AiProvider;
+          onChange={(value) => {
+            const next = value as AiProvider;
             setProvider(next);
             setModel(DEFAULT_MODELS[next]);
             setModels([]);
             setCheck(null);
           }}
-        >
-          {PROVIDER_ORDER.map((p) => (
-            <option key={p} value={p}>
-              {PROVIDERS[p].label}
-            </option>
-          ))}
-        </Select>
+          options={PROVIDER_ORDER.map((id) => ({
+            id,
+            label: PROVIDERS[id].label,
+            detail: PROVIDERS[id].blurb,
+          }))}
+        />
         <span className="text-xs text-faint">{info.blurb}</span>
       </label>
 
@@ -598,20 +598,23 @@ function AiSettingsForm({
       <label className="flex flex-col gap-1">
         <span className={LABEL}>Model</span>
         {models.length > 0 ? (
-          <Select value={model} onChange={(e) => setModel(e.target.value)}>
-            {[...models]
+          <Picker
+            label="Model"
+            value={model}
+            onChange={setModel}
+            options={[...models]
               .sort((a, b) =>
                 a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }),
               )
-              .map((id) => (
-                <option key={id} value={id}>
-                  {id}
-                  {provider === "groq" && id === "openai/gpt-oss-120b"
-                    ? " — recommended"
-                    : ""}
-                </option>
-              ))}
-          </Select>
+              .map((id) => ({
+                id,
+                label: id,
+                detail:
+                  provider === "groq" && id === "openai/gpt-oss-120b"
+                    ? "Recommended"
+                    : undefined,
+              }))}
+          />
         ) : (
           <input
             className={cx(FIELD, "font-mono")}

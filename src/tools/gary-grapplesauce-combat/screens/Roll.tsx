@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useShortcut, type Shortcut } from "../rules/shortcut";
 import {
   Dices,
   ChevronRight,
@@ -14,6 +15,7 @@ import { Button, Drawer, Segmented, Stack, Text } from "../../../ui";
 import { type RollKind } from "../rules/buffs";
 import {
   ABILITIES,
+  ABILITY_NAME,
   type Ability,
   type Reason,
   type RollEffect,
@@ -144,20 +146,12 @@ function RollButtons({
   return <Stack gap={6}>{buttons}</Stack>;
 }
 
-const ABILITY_NAME: Record<Ability, string> = {
-  str: "Strength",
-  dex: "Dexterity",
-  con: "Constitution",
-  int: "Intelligence",
-  wis: "Wisdom",
-  cha: "Charisma",
-};
-
 const TRAINING = ["", "Proficient", "Expertise"] as const;
 
 type RollGroup = "saves" | "checks" | "skills";
 
 export function RollPanel({
+  shortcut,
   sheet,
   setSheet,
   group,
@@ -167,6 +161,7 @@ export function RollPanel({
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
   group: RollGroup;
   onGroupChange: (group: RollGroup) => void;
+  shortcut?: Shortcut;
 }) {
   const gary = useGary();
   const [result, setResult] = useState<ShownRoll | null>(null);
@@ -283,6 +278,10 @@ export function RollPanel({
     setResult({ ...result, swaggerCall: kind });
   }
 
+  useShortcut(shortcut, (id) => {
+    const spec = [...skills, ...saves, ...checks].find((row) => row.id === id);
+    if (spec && !effects.dead) rollD20(spec);
+  });
   if (effects.dead) {
     return (
       <Text tone="secondary">

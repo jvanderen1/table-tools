@@ -54,6 +54,7 @@ export function resolvePage(path: string): Page {
 }
 
 export function preloadPage(path: string) {
+  if (path === "display") return;
   screens[tabFor[resolvePage(path)]].preload();
 }
 

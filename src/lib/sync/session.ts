@@ -18,6 +18,7 @@ export type Device = {
   apply(local: Save, merged: Save): void;
   base(): Revision | null;
   remember(next: Revision): void;
+  protect?(review: Conflict): void;
   subscribe(listener: () => void): () => void;
 };
 
@@ -121,6 +122,7 @@ export function startSession(
           report({ status: "conflict", conflict: review });
           return;
         }
+        device.protect?.(decision.conflict);
         for (const key of conflicts) {
           if (decision.choices[key] === "cloud") merged[key] = remote.data[key];
         }

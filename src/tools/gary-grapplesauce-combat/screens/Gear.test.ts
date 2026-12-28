@@ -55,3 +55,32 @@ it("keeps nicknames, custom effects and notes when linking an existing item", ()
     /#page=227$/,
   );
 });
+
+it("previews an atomic attunement swap before changing Gary’s stats", () => {
+  render(createElement(Gear));
+  fireEvent.change(screen.getByLabelText("New item name"), {
+    target: { value: "Ring of Protection" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Preview equip" }));
+  const preview = within(screen.getByRole("dialog", { name: "Equipment preview" }));
+  expect(
+    preview.getByRole("button", { name: "Swap & equip" }).hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.click(preview.getByRole("button", { name: /Replace attuned item/ }));
+  fireEvent.click(screen.getByRole("option", { name: /Wrist Wraps/ }));
+  expect(preview.getByText("17")).toBeTruthy();
+  expect(preview.getByText("+11")).toBeTruthy();
+  expect(preview.getByText("Wisdom save")).toBeTruthy();
+  fireEvent.click(preview.getByRole("button", { name: "Swap & equip" }));
+  expect(
+    screen
+      .getByRole("switch", { name: "Equip Wrist Wraps" })
+      .getAttribute("aria-checked"),
+  ).toBe("false");
+  expect(
+    screen
+      .getByRole("switch", { name: "Equip Ring of Protection" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+  expect(screen.getByText("Attuned 3/3")).toBeTruthy();
+});

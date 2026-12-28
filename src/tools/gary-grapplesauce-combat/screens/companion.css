@@ -61,3 +61,8 @@
     }
   }
 }
+
+/* Keep the painting visible until the first complete frame is ready. */
+:is(.gary-face, .gary-full, .gary-stage):has(canvas[data-renderer]) .gary-loading {
+  display: none;
+}

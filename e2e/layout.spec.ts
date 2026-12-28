@@ -318,6 +318,7 @@ test("a hit plays once and leaves Gary in the right stance", async ({ page }) =>
   await reactions(page, "Full body");
   const figure = animatedGary(page).locator("svg[data-stance]");
   await expect(figure).toHaveAttribute("data-stance", "ready");
+  await expect(animatedGary(page).locator('canvas[data-renderer="cpu"]')).toBeVisible();
   const hit = figure.evaluate(
     (el) =>
       new Promise<void>((resolve) => {
@@ -338,6 +339,42 @@ test("a hit plays once and leaves Gary in the right stance", async ({ page }) =>
   await hit;
   await expect(figure).toHaveAttribute("data-stance", "bloodied");
   await expect(figure).toHaveAttribute("data-reaction", "idle");
+});
+
+test("the full-body viewer renders changing frames even when the GPU declines", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", {
+      value: { requestAdapter: async () => null },
+    });
+  });
+  await openSheet(page);
+  await reactions(page, "Portrait");
+  await animatedGary(page).click();
+  const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
+  const canvas = viewer.locator('canvas[data-renderer="cpu"]');
+  await expect(canvas).toBeVisible();
+  // Sample the figure itself, independent of the SVG sparks or the status text.
+  const sample = () =>
+    canvas.evaluate((el) => {
+      const ctx = (el as HTMLCanvasElement).getContext("2d")!;
+      const { width, height } = ctx.canvas;
+      const data = ctx.getImageData(0, 0, width, height).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 128) sum += data[i]!;
+      return sum;
+    });
+  const start = await sample();
+  expect(start).toBeGreaterThan(0);
+  await viewer.getByRole("button", { name: "Punch" }).click();
+  await expect.poll(sample).not.toBe(start);
+  await expect(viewer.locator("svg[data-stance]")).toHaveAttribute(
+    "data-reaction",
+    "idle",
+  );
+  expect(await sample()).toBe(start);
 });
 
 test("the production sheet matches the reviewed layouts", async ({ page, isMobile }) => {
@@ -395,11 +432,7 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
   await reactions(page, "Full body");
   const actor = animatedGary(page);
   await expect(actor).toBeVisible();
-  await actor.locator("svg image").evaluate(async (node) => {
-    const texture = new Image();
-    texture.src = node.getAttribute("href")!;
-    await texture.decode();
-  });
+  await expect(actor.locator('canvas[data-renderer="cpu"]')).toBeVisible();
   await compare("gary");
   await actor.click();
   const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
@@ -408,5 +441,9 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
     "data-reaction",
     "stagger",
   );
+  await expect(viewer.locator('canvas[data-renderer="cpu"]')).toBeVisible();
   await compare("gary-viewer");
+  await viewer.getByRole("button", { name: "Punch" }).click();
+  await expect(viewer.getByText("Preview · Punch")).toBeVisible();
+  await compare("gary-punch");
 });

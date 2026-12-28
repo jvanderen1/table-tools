@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { poseAt, timing } from "../rules/poses";
+import type { Reaction } from "../rules/reactions";
+import { Mesh, skeleton, stride } from "./mesh";
+import { rasterize } from "./raster";
+
+function distance(a: number[], b: number[]) {
+  return Math.hypot(...a.map((x, i) => x - b[i]!));
+}
+const actions = Object.keys(timing) as Reaction[];
+describe("Gary's 3D motion", () => {
+  it("reaches toward the camera, with the other fist guarding his chin", () => {
+    const hit = timing.punch.peak;
+    const first = skeleton(poseAt("ready", "punch", hit));
+    const second = skeleton(poseAt("ready", "punch", hit, undefined, true));
+    expect(first.left.fist[2] - first.right.fist[2]).toBeGreaterThan(300);
+    expect(second.right.fist[2] - second.left.fist[2]).toBeGreaterThan(300);
+    expect(first.right.fist[1]).toBeLessThan(350);
+    expect(second.left.fist[1]).toBeLessThan(350);
+    expect(first.hips[0]).toBeGreaterThan(second.hips[0]);
+  });
+
+  it("starts a second move from the current pose and settles into the new stance", () => {
+    const previous = poseAt("ready", "punch", 0.36);
+    expect(poseAt("bloodied", "hurt", 0, previous)).toEqual(previous);
+    expect(poseAt("bloodied", "hurt", 1, previous)).toEqual(poseAt("bloodied", null, 1));
+  });
+
+  it.each(actions)(
+    "%s keeps the bones connected and the boots planted throughout",
+    (action) => {
+      const mesh = new Mesh().update(poseAt("ready", null, 1));
+      const boots: number[] = [];
+      for (let i = 0; i < mesh.used * stride; i += stride) {
+        if (mesh.vertices[i + 4]! > 1100) boots.push(i);
+      }
+      expect(boots.length).toBeGreaterThan(0);
+      const feet = () =>
+        boots.map((i) => [mesh.vertices[i], mesh.vertices[i + 1], mesh.vertices[i + 2]]);
+      const start = feet();
+      const indices = mesh.indices.slice(0, mesh.count);
+      for (let step = 0; step <= 20; step++) {
+        const pose = poseAt("ready", action, step / 20);
+        const rig = skeleton(pose);
+        for (const { shoulder, elbow, fist } of [rig.left, rig.right]) {
+          expect(distance(shoulder, elbow)).toBeCloseTo(185);
+          expect(distance(elbow, fist)).toBeCloseTo(219);
+        }
+        mesh.update(pose);
+        expect(mesh.vertices.subarray(0, mesh.used * stride).every(Number.isFinite)).toBe(
+          true,
+        );
+        for (let i = 0; i < mesh.used * stride; i += stride) {
+          const x = mesh.vertices[i]!,
+            y = mesh.vertices[i + 1]!;
+          if (x < 0 || y < 0 || x > 1 || y > 1)
+            throw new Error(`${action} leaves the frame at step ${step}`);
+        }
+        expect(mesh.count).toBe(indices.length);
+        expect(feet()).toEqual(start);
+      }
+      expect(mesh.indices.subarray(0, mesh.count)).toEqual(indices);
+    },
+  );
+
+  it("uses depth to hide rear surfaces, and clears the previous frame", () => {
+    const mesh = new Mesh();
+    // Two overlapping triangles sample red at u=0 and green at u=1.
+    for (const [u, z] of [
+      [0, 12],
+      [1, 4],
+    ] as const) {
+      for (const [x, y] of [
+        [0, 0],
+        [0, 1],
+        [1, 0],
+      ] as const) {
+        mesh.indices[mesh.count++] = mesh.used;
+        mesh.vertices.set([x, y, z, u, 0, 1], mesh.used++ * stride);
+      }
+    }
+    const paint = new Uint8ClampedArray(896 * 2 * 4);
+    paint.set([255, 0, 0, 255, 0, 255, 0, 255]);
+    const pixels = new Uint8ClampedArray(16);
+    const draw = () => rasterize(mesh, paint, 2, 2, pixels, new Float32Array(4));
+    draw();
+    expect([...pixels.slice(0, 4)]).toEqual([255, 0, 0, 255]);
+    mesh.count = 0;
+    draw();
+    expect(pixels.every((n) => n === 0)).toBe(true);
+  });
+});

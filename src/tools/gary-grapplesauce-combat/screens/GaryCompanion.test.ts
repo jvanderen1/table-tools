@@ -42,7 +42,7 @@ it("draws a single brief response to local edits and stays still on undo, redo, 
   expect(figure().getAttribute("data-stance")).toBe("bloodied");
   act(() => result.current.set({ ...ready, hp: 27 }));
   frame("hurt");
-  frame("idle", 700);
+  frame("idle", 900);
   expect(figure()).toBe(original);
   act(() => result.current.undo());
   frame("idle");

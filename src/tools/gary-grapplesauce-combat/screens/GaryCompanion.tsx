@@ -21,6 +21,8 @@ import {
 } from "../rules/reactions";
 import front from "../art/Gary Front.jpg";
 import { GaryFigure } from "./GaryFigure";
+import { readPainting } from "../figure/stage";
+import { timing, poseAt, type Pose } from "../rules/poses";
 import "./companion.css";
 
 const examples = [
@@ -32,8 +34,7 @@ const examples = [
   ["stagger", "Stunned", Sparkles],
 ] as const;
 
-const duration = 760;
-type Cue = { action: Reaction; at: number };
+type Cue = { action: Reaction; at: number; from?: Pose; otherHand?: boolean };
 const desktop = "(min-width: 64rem)";
 function watchWidth(listener: () => void) {
   const media = window.matchMedia(desktop);
@@ -43,7 +44,7 @@ function watchWidth(listener: () => void) {
 
 // The undo reducer retains the exact previous value on a new step. History
 // travel, restored saves and other windows must only update the resting pose.
-function useReaction(history: Undoable<Sheet>, still: boolean) {
+function useReaction(history: Undoable<Sheet>, still: boolean, bloodiedAt: number) {
   const { past, value, future } = history;
   const step = past.at(-1);
   const [last, setLast] = useState({ step, value, future, cue: null as Cue | null });
@@ -54,8 +55,16 @@ function useReaction(history: Undoable<Sheet>, still: boolean) {
     if (fresh && !still && !document.hidden) {
       const action = reactionFor(step.state, value, step.label);
       if (action) {
-        const busy = last.cue && step.at - last.cue.at < duration;
-        cue = busy && action !== "fall" ? last.cue : { action, at: step.at };
+        const busy = last.cue && step.at - last.cue.at < timing[last.cue.action].ms;
+        cue =
+          busy && action !== "fall"
+            ? last.cue
+            : {
+                action,
+                at: step.at,
+                from: poseAt(stanceFor(step.state, bloodiedAt), null, 1),
+                otherHand: value.swings.length % 2 === 0,
+              };
       }
     }
     setLast({ step, value, future, cue });
@@ -64,19 +73,21 @@ function useReaction(history: Undoable<Sheet>, still: boolean) {
 }
 
 function Figure({
+  texture,
   stance,
   cue,
   portrait = false,
   still,
   preview = false,
 }: {
+  texture: ImageData | null;
   stance: Stance;
   cue: Cue | null;
   portrait?: boolean;
   still: boolean;
   preview?: boolean;
 }) {
-  // Keep the SVG (and its shared image) mounted. Only this subtree draws
+  // Keep the mesh and its shared texture mounted. Only this subtree draws
   // frames, and only between the start and end of a single gesture.
   const [frame, setFrame] = useState<{ cue: Cue; progress: number } | null>(null);
   useEffect(() => {
@@ -85,7 +96,7 @@ function Figure({
     function draw(active: Cue) {
       const progress = document.hidden
         ? 1
-        : Math.min(1, Math.max(0, (Date.now() - active.at) / duration));
+        : Math.min(1, Math.max(0, (Date.now() - active.at) / timing[active.action].ms));
       setFrame({ cue: active, progress });
       if (progress < 1) request = requestAnimationFrame(() => draw(active));
     }
@@ -93,11 +104,22 @@ function Figure({
     return () => cancelAnimationFrame(request);
   }, [cue, still]);
   const progress =
-    still && preview && cue ? 0.5 : frame?.cue === cue ? frame.progress : 1;
+    still && preview && cue
+      ? timing[cue.action].peak
+      : frame?.cue === cue
+        ? frame.progress
+        : cue
+          ? 0
+          : 1;
   const response = cue && (!still || preview) && progress < 1 ? cue.action : null;
   return (
     <GaryFigure
       source={front}
+      texture={texture}
+      large={preview}
+      still={still}
+      from={cue?.from}
+      otherHand={cue?.otherHand}
       stance={stance}
       portrait={portrait}
       action={response}
@@ -107,15 +129,42 @@ function Figure({
 }
 
 function Studio({
+  texture,
   stance,
   label,
   still,
 }: {
+  texture: ImageData | null;
   stance: Stance;
   label: string;
   still: boolean;
 }) {
   const [sample, setSample] = useState<Cue | null>(null);
+  function tryMove(action: Reaction) {
+    if (still && sample?.action === action) {
+      setSample(null);
+      return;
+    }
+    const at = Date.now();
+    // Carry the visible posture into another preview, even halfway through
+    // a punch. Rapid taps neither queue up nor snap him back to attention.
+    const from =
+      sample && !still
+        ? poseAt(
+            stance,
+            sample.action,
+            (at - sample.at) / timing[sample.action].ms,
+            sample.from,
+            sample.otherHand,
+          )
+        : undefined;
+    setSample({
+      at,
+      action,
+      from,
+      otherHand: action === "punch" && sample?.action === "punch" && !sample.otherHand,
+    });
+  }
   const selected =
     still && sample ? examples.find(([action]) => action === sample.action) : undefined;
   return (
@@ -123,6 +172,7 @@ function Studio({
       <div className="gary-stage">
         <Figure
           preview
+          texture={texture}
           stance={sample && still ? "ready" : stance}
           cue={sample}
           still={still}
@@ -155,11 +205,7 @@ function Studio({
               className="gap-1! px-1! text-[0.8125rem]!"
               variant={selected?.[0] === action ? "primary" : "secondary"}
               aria-pressed={still ? selected?.[0] === action : undefined}
-              onClick={() =>
-                setSample(
-                  still && sample?.action === action ? null : { at: Date.now(), action },
-                )
-              }
+              onClick={() => tryMove(action)}
             >
               {label}
             </Button>
@@ -187,6 +233,7 @@ export default function GaryCompanion({
 }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [texture, setTexture] = useState<ImageData | null>(null);
   useEffect(() => {
     const image = new Image();
     const retry = () => {
@@ -196,7 +243,10 @@ export default function GaryCompanion({
       setFailed(true);
       window.addEventListener("online", retry, { once: true });
     };
-    image.onload = () => setFailed(false);
+    image.onload = () => {
+      setTexture(readPainting(image));
+      setFailed(false);
+    };
     image.src = front;
     return () => {
       window.removeEventListener("online", retry);
@@ -205,7 +255,7 @@ export default function GaryCompanion({
   }, []);
   const still = useStillPoses();
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(desktop).matches);
-  const cue = useReaction(history, still);
+  const cue = useReaction(history, still, bloodiedAt);
   const stance = stanceFor(sheet, bloodiedAt);
   const label = stanceLabel(sheet, bloodiedAt);
   if (failed) return fallback;
@@ -220,14 +270,20 @@ export default function GaryCompanion({
       className={compact ? "gary-face" : "gary-full"}
       onClick={() => setOpen(true)}
     >
-      <Figure stance={stance} cue={cue} portrait={compact} still={still} />
+      <Figure
+        texture={texture}
+        stance={stance}
+        cue={cue}
+        portrait={compact}
+        still={still}
+      />
     </button>
   );
   return (
     <>
       {!wide && portraitHost ? createPortal(button, portraitHost) : button}
       <Drawer open={open} onClose={() => setOpen(false)} title="Gary Grapplesauce">
-        <Studio stance={stance} label={label} still={still} />
+        <Studio texture={texture} stance={stance} label={label} still={still} />
       </Drawer>
     </>
   );

@@ -8,11 +8,21 @@ test("a first visit to Home caches unopened pages for offline play", async ({
 }) => {
   await page.goto("./");
   await expect(page.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const offline = page.getByRole("status", { name: "Offline play" });
+  await expect(offline).toHaveText("Ready offline");
   await context.setOffline(true);
   await page.goto("./#/tools/gary-grapplesauce-combat/bio");
   await page.reload();
   await expect(page.getByText("Personality & biography")).toBeVisible();
+  await expect(offline).toHaveText("Ready offline");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await expect(settings.getByRole("button", { name: "Show Favorites" })).toBeVisible();
+  await settings.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Backup", exact: true }).click();
+  const backup = page.getByRole("dialog", { name: "Backup & restore" });
+  await expect(backup.getByRole("button", { name: "Save backup file" })).toBeVisible();
+  await backup.getByRole("button", { name: "Close" }).click();
   await page
     .locator('img[src$="/gary-headshot.jpg"]:visible')
     .evaluate((image: HTMLImageElement) => image.decode());
@@ -29,7 +39,63 @@ test("a first visit to Home caches unopened pages for offline play", async ({
   await expect(page.getByRole("dialog").getByRole("status")).toContainText("Added Rope");
 });
 
+test("losing an unopened module invalidates offline readiness even with a controlling worker", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const status = page.getByRole("status", { name: "Offline play" });
+  await expect(status).toHaveText("Ready offline");
+  await page.evaluate(async () => {
+    const name = (await caches.keys()).find((k) => k.startsWith("workbox-precache-"))!;
+    const cache = await caches.open(name);
+    const backup = (await cache.keys()).find((req) => req.url.includes("BackupDrawer-"))!;
+    await cache.delete(backup);
+    window.dispatchEvent(new Event("offline"));
+  });
+  await expect(status).toHaveText("Offline play unavailable");
+});
+
 const sheet = "./#/tools/gary-grapplesauce-combat/play";
+
+test("returning after repeated visits checks the worker and saved sheet once", async ({
+  page,
+}) => {
+  await page.goto(sheet);
+  await expect(page.getByRole("status", { name: "Offline play" })).toHaveText(
+    "Ready offline",
+  );
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("link", { name: "All tools" }).click();
+    await page.getByRole("link", { name: /Gary Grapplesauce/ }).click();
+    await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
+  }
+  const calls = await page.evaluate(async () => {
+    const counts = { updates: 0, reads: 0 };
+    const get = IDBObjectStore.prototype.get;
+    const update = ServiceWorkerRegistration.prototype.update;
+    try {
+      IDBObjectStore.prototype.get = function (key) {
+        if (key === "table-tools:gary-grapplesauce-combat:sheet") counts.reads++;
+        return get.call(this, key);
+      };
+      ServiceWorkerRegistration.prototype.update = function () {
+        counts.updates++;
+        return update.call(this);
+      };
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("pageshow"));
+      // Let duplicate queued reads drain, even if the first one was in flight.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return counts;
+    } finally {
+      IDBObjectStore.prototype.get = get;
+      ServiceWorkerRegistration.prototype.update = update;
+    }
+  });
+  expect(calls).toEqual({ updates: 1, reads: 1 });
+});
+
 const actor = (page: Page) =>
   page.getByRole("button", { name: /^View Gary’s full body/ });
 

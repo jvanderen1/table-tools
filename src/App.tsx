@@ -1,10 +1,19 @@
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { usePresence } from "./ui/usePresence";
 import {
   ArrowLeft,
   Cloud,
   DatabaseBackup,
+  CircleCheck,
   Dices,
+  LoaderCircle,
   SlidersHorizontal,
   TriangleAlert,
 } from "lucide-react";
@@ -17,8 +26,8 @@ import {
   useMatch,
   useLocation,
 } from "react-router-dom";
-import { BackupDrawer } from "./BackupDrawer";
-import { SettingsDrawer } from "./SettingsDrawer";
+import { lazyPage, onIntent } from "./lib/pages";
+import { OfflineContext } from "./lib/offline";
 import { SyncButton, SyncSettings } from "./SyncSettings";
 import { resumeSync } from "./lib/sync";
 import {
@@ -34,6 +43,45 @@ import {
 import type { ToolProps } from "./tools/types";
 import { getTool, preloadTool, tools } from "./tools/registry";
 import { BackLink, Button, Drawer, TableDisplayLink, Stack, Text, ToolCard } from "./ui";
+
+const SettingsPanel = lazyPage(() =>
+  import("./SettingsDrawer").then((m) => m.SettingsPanel),
+);
+const BackupPanel = lazyPage(() => import("./BackupDrawer").then((m) => m.BackupPanel));
+
+function OfflineStatus({ detail = false }: { detail?: boolean }) {
+  const status = useContext(OfflineContext);
+  const ready = status === "ready";
+  const note = ready
+    ? "You can reopen your sheet and roll dice without a connection. Sync needs internet."
+    : status === "preparing"
+      ? "Keep Table Tools open while the play aids download."
+      : "Reconnect and reload to prepare this device for offline play.";
+  return (
+    <div
+      role="status"
+      aria-label="Offline play"
+      title={note}
+      className="text-sm text-muted"
+    >
+      <span className="flex items-center gap-1.5 font-medium">
+        {ready ? (
+          <CircleCheck className="size-4 text-verdant" aria-hidden />
+        ) : status === "preparing" ? (
+          <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
+        ) : (
+          <TriangleAlert className="size-4 text-gold" aria-hidden />
+        )}
+        {ready
+          ? "Ready offline"
+          : status === "preparing"
+            ? "Preparing offline play"
+            : "Offline play unavailable"}
+      </span>
+      {detail && <p className="mt-1 leading-5">{note}</p>}
+    </div>
+  );
+}
 
 function Loading() {
   return (
@@ -129,7 +177,12 @@ function SaveBanner({ onBackup }: { onBackup: () => void }) {
           Retry
         </Button>
       )}
-      <Button size="sm" variant="secondary" onClick={onBackup}>
+      <Button
+        size="sm"
+        variant="secondary"
+        {...onIntent(BackupPanel.preload)}
+        onClick={onBackup}
+      >
         Back up
       </Button>
     </div>
@@ -191,7 +244,7 @@ export default function App() {
     );
   }
   return (
-    <div className="mx-auto max-w-5xl px-3 pb-6 sm:px-4 lg:pt-5">
+    <div className="mx-auto max-w-5xl px-3 pb-6 sm:px-4 lg:pt-5 lg:[@media(max-height:38rem)]:pt-2">
       <SaveBanner onBackup={() => setBackupOpen(true)} />
       {conflict && (
         <div
@@ -261,8 +314,10 @@ export default function App() {
       </header>
       <Drawer open={menuOpen} title="Table Tools" onClose={() => setMenuOpen(false)}>
         <Stack>
+          <OfflineStatus detail />
           <Button
             icon={SlidersHorizontal}
+            {...onIntent(SettingsPanel.preload)}
             onClick={() => {
               setMenuOpen(false);
               setSettingsOpen(true);
@@ -272,6 +327,7 @@ export default function App() {
           </Button>
           <Button
             icon={DatabaseBackup}
+            {...onIntent(BackupPanel.preload)}
             onClick={() => {
               setMenuOpen(false);
               setBackupOpen(true);
@@ -281,7 +337,7 @@ export default function App() {
           </Button>
         </Stack>
       </Drawer>
-      <header className="mb-5 hidden lg:flex items-center justify-between gap-3 border-b border-line/70 pb-3">
+      <header className="mb-5 hidden lg:flex items-center justify-between gap-3 border-b border-line/70 pb-3 [@media(max-height:38rem)]:mb-2 [@media(max-height:38rem)]:pb-2">
         {tool ? (
           <BackLink to="/">All tools</BackLink>
         ) : (
@@ -291,6 +347,7 @@ export default function App() {
           </span>
         )}
         <div className="flex items-center gap-3">
+          <OfflineStatus />
           {tool?.meta.hasDisplay && (
             <TableDisplayLink
               toolId={tool.meta.id}
@@ -302,6 +359,7 @@ export default function App() {
             size="sm"
             variant="secondary"
             icon={SlidersHorizontal}
+            {...onIntent(SettingsPanel.preload)}
             onClick={() => setSettingsOpen(true)}
           >
             Settings
@@ -310,13 +368,23 @@ export default function App() {
             size="sm"
             variant="secondary"
             icon={DatabaseBackup}
+            {...onIntent(BackupPanel.preload)}
             onClick={() => setBackupOpen(true)}
           >
             Backup
           </Button>
         </div>
       </header>
-      <BackupDrawer open={backupOpen} onClose={() => setBackupOpen(false)} />
+      <Drawer
+        open={backupOpen}
+        onClose={() => setBackupOpen(false)}
+        title="Backup & restore"
+        icon={DatabaseBackup}
+      >
+        <Suspense fallback={<span role="status">Opening backup…</span>}>
+          <BackupPanel />
+        </Suspense>
+      </Drawer>
       <Drawer
         open={syncOpen}
         onClose={() => setSyncOpen(false)}
@@ -325,7 +393,19 @@ export default function App() {
       >
         <SyncSettings />
       </Drawer>
-      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Drawer
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Settings"
+        icon={SlidersHorizontal}
+      >
+        <Stack gap={16}>
+          <OfflineStatus detail />
+          <Suspense fallback={<span role="status">Opening settings…</span>}>
+            <SettingsPanel />
+          </Suspense>
+        </Stack>
+      </Drawer>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route

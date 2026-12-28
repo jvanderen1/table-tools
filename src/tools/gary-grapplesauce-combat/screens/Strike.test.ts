@@ -110,6 +110,73 @@ describe("a guided strike", () => {
     expect(button("Guided plans").hasAttribute("disabled")).toBe(false);
   });
 
+  it("previews the effective attack and bonus dice without spending the roll", async () => {
+    const paused = { ...makeBuff("bardic"), armed: false };
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({
+        ...DEFAULT_SHEET,
+        exhaustion: 1,
+        conditions: { poisoned: true },
+        buffs: [makeBuff("bless"), makeBuff("guidance"), paused],
+      }),
+    );
+    await mountTool();
+    tap(/^Attack \+7 Disadvantage \+d4 1 Action 2 strikes/);
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Attack" })).getByRole("button", {
+        name: "Add advantage",
+      }),
+    );
+    tap("Play menu");
+    const attack = button(/^Attack \+7 Normal \+d4/);
+    expect(attack.title).toContain("cancel");
+    expect(attack.textContent).not.toContain("d8");
+    expect(rollDie).not.toHaveBeenCalled();
+    expect(saved().buffs).toHaveLength(3);
+    fireEvent.click(attack);
+    vi.mocked(rollDie).mockReturnValueOnce(12).mockReturnValueOnce(2);
+    tap("Roll to hit");
+    expect(saved().swings[0]?.roll).toMatchObject({ total: 21 });
+    expect(rollDie).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps unresolved calls and critical damage safe across Next turn and Undo", async () => {
+    await mountTool();
+    tap(/^Attack \+9/);
+    tap("Use my dice");
+    tap("Next turn");
+    expect(
+      screen.getByRole("dialog", { name: "Unfinished strikes" }).textContent,
+    ).toContain("Call hit or miss");
+    tap("Keep playing");
+    tap("Hit");
+    tap(/^Critical hit,/);
+    expect(screen.getByRole("status", { name: "Recent action" }).textContent).toContain(
+      "Critical hit",
+    );
+    tap("Play menu");
+    tap("Next turn");
+    expect(
+      screen.getByRole("dialog", { name: "Unfinished strikes" }).textContent,
+    ).toContain("Damage due");
+    tap("Keep playing");
+    tap(/^Damage due.*Strike 1 of 2/);
+    expect(button(/^Damage at table 2d10/)).toBeTruthy();
+    tap("Next turn");
+    tap("Skip rolls and start next turn");
+    expect(saved().swings).toEqual([]);
+    tap("Undo");
+    tap(/^Damage due.*Strike 1 of 2/);
+    tap(/^Damage at table 2d10/);
+    const feedback = screen.getByRole("status", { name: "Recent action" });
+    expect(feedback.textContent).toContain("Critical damage at table");
+    expect(feedback.textContent).not.toContain("damage off");
+    tap("Next turn");
+    expect(saved().swings).toEqual([]);
+    expect(rollDie).not.toHaveBeenCalled();
+  });
+
   it("continues a table strike from Play without spending or rolling again", async () => {
     await mountTool();
     tap(/^Attack \+9/);
@@ -195,7 +262,7 @@ describe("a guided strike", () => {
     tap("Miss");
     expect(saved().swings.map((s) => s.spends)).toEqual([true, false]);
     expect(screen.queryByRole("button", { name: "Next strike" })).toBeNull();
-    tap("Reset turn");
+    tap("Next turn");
     expect(saved().swings).toEqual([]);
     tap("Undo");
     expect(saved().swings[1]).toMatchObject({ roll: "table", call: "miss" });
@@ -312,10 +379,10 @@ describe("a guided strike", () => {
     tap(/On-hit options/);
     expect(button("Hands full").hasAttribute("disabled")).toBe(true);
     tap("Done");
-    tap("Reset turn");
+    tap("Next turn");
+    tap("Skip rolls and start next turn");
     expect(saved().grappleCount).toBe(2);
     expect(saved().swings).toEqual([]);
-    tap("Back");
     tap(/^Compression Lock/);
     vi.mocked(rollDie).mockReturnValueOnce(1);
     tap("Roll 1d10+5 for both");
@@ -544,7 +611,7 @@ it("clears HP input, repeats deliberately, and keeps confirmations in step with 
   expect(saved().hp).toBe(93);
   tap("Repeat 10 damage");
   expect(saved().hp).toBe(83);
-  tap("Undo latest change");
+  tap("Undo");
   expect(saved().hp).toBe(93);
   expect(screen.queryByText("Damage applied")).toBeNull();
   expect(screen.queryByRole("button", { name: "Repeat 10 damage" })).toBeNull();
@@ -552,6 +619,9 @@ it("clears HP input, repeats deliberately, and keeps confirmations in step with 
   const healing = await screen.findByRole("textbox", { name: "Healing amount" });
   tap("Increase amount by 5");
   tap("Heal");
+  expect(screen.getByRole("status", { name: "Recent action" }).textContent).toContain(
+    "+5 HP · 93 → 98",
+  );
   expect((healing as HTMLInputElement).value).toBe("0");
   expect(saved().hp).toBe(98);
   tap("Repeat 5 healing");
@@ -559,6 +629,19 @@ it("clears HP input, repeats deliberately, and keeps confirmations in step with 
   expect(screen.queryByRole("button", { name: "Repeat 5 healing" })).toBeNull();
   tap("Undo");
   expect(screen.queryByText("Healed")).toBeNull();
+});
+
+it("marks a knockout once and keeps undo feedback separate", async () => {
+  localStorage.setItem(prefix + "sheet", JSON.stringify({ ...DEFAULT_SHEET, hp: 4 }));
+  await mountTool(base + "/hp");
+  const amount = await screen.findByRole("textbox", { name: "Damage amount" });
+  fireEvent.change(amount, { target: { value: "4" } });
+  tap("Take 4 damage");
+  const feedback = screen.getByRole("status", { name: "Recent action" });
+  expect(feedback.textContent).toContain("Knocked out · 0 HP");
+  tap("Undo");
+  expect(feedback.textContent).toContain("Undid");
+  expect(saved().hp).toBe(4);
 });
 
 it("stores initiative and consumed buffs as one step, independent of turn and roll history", async () => {
@@ -578,7 +661,7 @@ it("stores initiative and consumed buffs as one step, independent of turn and ro
   tap(/^Attack \+9/);
   tap("Use my dice");
   tap("Miss");
-  tap("Reset turn");
+  tap("Next turn");
   view.unmount();
   localStorage.removeItem(prefix + "roll-log");
   await mountTool();

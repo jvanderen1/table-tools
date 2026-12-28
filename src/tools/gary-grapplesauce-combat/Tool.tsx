@@ -14,10 +14,13 @@ import {
   Dices,
   Ellipsis,
   ExternalLink,
+  Grab,
   HeartCrack,
+  HeartPulse,
   ScrollText,
   ShieldAlert,
   Skull,
+  Star,
   Swords,
   Tent,
   UserRound,
@@ -31,7 +34,7 @@ import { storeGet, storeRemove, storeSet } from "../../lib/kv";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { checkpoint } from "../../lib/sync/journal";
 import { trackAction } from "./rules/sessionStats";
-import { useUndoableState } from "../../lib/useUndoableState";
+import { useUndoableState, type HistoryEntry } from "../../lib/useUndoableState";
 import { animatedDice, diceIntent, prepareDice } from "../../ui/diceEngine";
 import { DiceShow } from "../../ui/DiceShow";
 import { playDiceSound } from "../../ui/diceSound";
@@ -111,6 +114,46 @@ const {
   gear: InventoryPanel,
   bio: PersonaPanel,
 } = screens;
+
+/** Keep the full history entry. Only the short-lived receipt is specific to the play. */
+function combatFeedback(step: HistoryEntry<Sheet> | undefined, next: Sheet) {
+  if (!step || step.label.endsWith("rest complete")) return;
+  const prev = step.state;
+  if (prev.hp !== next.hp) {
+    const delta = `${signed(next.hp - prev.hp)} HP`;
+    const down = !next.hp && !diedOf(next);
+    return {
+      text: down ? "Knocked out · 0 HP" : `${delta} · ${prev.hp} → ${next.hp}`,
+      compact: down ? "0 HP" : delta,
+      color: next.hp > prev.hp ? "text-verdant" : "text-crimson-soft",
+      icon: next.hp > prev.hp ? HeartPulse : HeartCrack,
+    };
+  }
+  if (next.grappleCount > prev.grappleCount) {
+    return {
+      text: `Grapple secured · ${next.grappleCount} held`,
+      compact: `${next.grappleCount} held`,
+      icon: Grab,
+      color: "text-verdant",
+    };
+  }
+  for (const [i, swing] of next.swings.entries()) {
+    if (swing.call !== "hit" || !swing.critical) continue;
+    const before = prev.swings?.[i];
+    const accent = { icon: Star, color: "text-gold-soft" };
+    if (!before?.critical) return { text: "Critical hit", ...accent };
+    // The critical toggle resets after a roll. Show what the hit dealt.
+    if (swing.damage && !before.damage) {
+      const result = swing.damage === "table" ? "at table" : swing.damage.total;
+      return {
+        text: `Critical damage ${result}`,
+        compact: `Crit ${result}`,
+        ...accent,
+      };
+    }
+  }
+  return undefined;
+}
 
 /** Plain-language state for the AI voice prompt. */
 function personaStatus(sheet: Sheet, gary: GaryStats) {
@@ -722,6 +765,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
             </Stack>
 
             <UndoBar
+              holdFeedback={!!pendingId}
               shortcuts={
                 showFavorites && (
                   <Suspense fallback={<div className="flex-1" />}>
@@ -760,7 +804,11 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                 </Suspense>
               }
               tracks={[
-                { name: "Sheet", timeline: sheetHistory },
+                {
+                  name: "Sheet",
+                  timeline: sheetHistory,
+                  feedback: combatFeedback(sheetHistory.past.at(-1), sheet),
+                },
                 { name: "Gear", timeline: inventory },
               ]}
               onTravel={() => playApi.current.onUndo()}

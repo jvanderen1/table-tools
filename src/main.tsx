@@ -14,8 +14,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <HashRouter>
       {/* Register the offline worker once, including direct Table display launches. */}
-      <UpdatePrompt />
-      <App />
+      <UpdatePrompt>
+        <App />
+      </UpdatePrompt>
     </HashRouter>
   </StrictMode>,
 );

@@ -217,7 +217,7 @@ export function DiceRoller({
         "relative",
         compact
           ? "w-[3.25rem] shrink-0 sm:w-[4.75rem] lg:w-24"
-          : "ml-auto min-w-0 max-w-[23rem] flex-1 pl-2",
+          : "ml-auto min-w-0 max-w-[23rem] flex-1 pl-2 lg:w-[23rem] lg:flex-none",
       )}
     >
       <button

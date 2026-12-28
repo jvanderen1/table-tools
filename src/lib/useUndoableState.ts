@@ -59,8 +59,30 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-function write(key: string, value: unknown) {
-  storeSet(key, JSON.stringify(value));
+// Ignore malformed steps from storage before using them as cache keys or
+// comparing a combat result with its previous state.
+function restoreSteps<T>(entries: HistoryEntry<T>[] | undefined) {
+  if (!Array.isArray(entries)) return [];
+  return entries.filter(
+    (step) => step && typeof step.label === "string" && "state" in step,
+  );
+}
+
+// Entries are immutable. Coalescing and history travel create new entries,
+// so only those entries need encoding. Evicted entries can be collected.
+const encoded = new WeakMap<object, string>();
+
+function encodeEntry<T>(entry: HistoryEntry<T>) {
+  const cached = encoded.get(entry);
+  if (cached !== undefined) return cached;
+  const json = JSON.stringify(entry);
+  encoded.set(entry, json);
+  return json;
+}
+
+/** Keep the original wire format for backups, reloads and older installs. */
+export function encodeHistory<T>(past: HistoryEntry<T>[], future: HistoryEntry<T>[]) {
+  return `{"past":[${past.map(encodeEntry).join(",")}],"future":[${future.map(encodeEntry).join(",")}]}`;
 }
 
 /**
@@ -146,8 +168,8 @@ export function useUndoableState<T>(
     );
     return {
       value: normalize(read(valueKey, defaultValue)),
-      past: history.past ?? [],
-      future: history.future ?? [],
+      past: restoreSteps(history?.past),
+      future: restoreSteps(history?.future),
     };
   });
 
@@ -159,10 +181,10 @@ export function useUndoableState<T>(
     [valueKey, defaultValue],
   );
   useLayoutEffect(() => {
-    if (!store.external) write(valueKey, store.value);
+    if (!store.external) storeSet(valueKey, JSON.stringify(store.value));
   }, [valueKey, store.value, store.external]);
   useLayoutEffect(() => {
-    if (!store.external) write(historyKey, { past: store.past, future: store.future });
+    if (!store.external) storeSet(historyKey, encodeHistory(store.past, store.future));
   }, [historyKey, store.past, store.future, store.external]);
 
   const set = useCallback((next: T | ((prev: T) => T), label?: string) => {

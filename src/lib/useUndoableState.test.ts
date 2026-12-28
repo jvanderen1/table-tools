@@ -1,9 +1,76 @@
 /** @vitest-environment happy-dom */
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useUndoableState } from "./useUndoableState";
+import { encodeHistory, useUndoableState } from "./useUndoableState";
 
 describe("useUndoableState", () => {
+  it("only encodes new snapshots and preserves the exact backup format", () => {
+    let encodes = 0;
+    const step = (n: number) => ({
+      id: String(n),
+      at: n,
+      label: 'Gear "notes"\n⚔',
+      key: "item",
+      state: {
+        toJSON() {
+          encodes++;
+          return { qty: n };
+        },
+      },
+    });
+    const past = Array.from({ length: 40 }, (_, i) => step(i));
+    const first = encodeHistory(past, []);
+    expect(encodes).toBe(40);
+    expect(encodeHistory(past, [])).toBe(first);
+    const future = [step(41)];
+    past.pop();
+    const after = encodeHistory(past, future);
+    expect(encodes).toBe(41);
+    expect(after).toBe(JSON.stringify({ past, future }));
+  });
+
+  it("preserves usable Undo steps if another saved step is damaged", () => {
+    const step = { id: "1", label: "Roll", at: 23, key: "turn", state: 0 };
+    localStorage.setItem(
+      "table-tools:damaged-history",
+      JSON.stringify({ past: [step, null, 5, {}], future: false }),
+    );
+    const { result } = renderHook(() =>
+      useUndoableState("damaged", 1, { describe: () => null }),
+    );
+    expect(result.current.past).toEqual([step]);
+    expect(result.current.future).toEqual([]);
+    act(() => result.current.undo());
+    expect(result.current.value).toBe(0);
+  });
+
+  it("reopens a bounded history after a multi-step undo and a new edit", () => {
+    const open = () =>
+      renderHook(() =>
+        useUndoableState("bounded", 0, {
+          describe: (_, next) => ({ label: String(next) }),
+          coalesceMs: 0,
+        }),
+      );
+    const first = open();
+    act(() => {
+      for (let i = 1; i <= 90; i++) first.result.current.set(i);
+    });
+    act(() => first.result.current.undo(3));
+    first.unmount();
+    const second = open();
+    expect(second.result.current.value).toBe(87);
+    expect(second.result.current.past).toHaveLength(37);
+    act(() => second.result.current.redo(2));
+    expect(second.result.current.value).toBe(89);
+    act(() => second.result.current.set(101));
+    second.unmount();
+    const third = open();
+    expect(third.result.current.future).toEqual([]);
+    act(() => third.result.current.undo(40));
+    expect(third.result.current.value).toBe(50);
+    third.unmount();
+  });
   it("undoes, redoes, and drops the stack without changing the value", () => {
     const { result } = renderHook(() =>
       useUndoableState("unit-undo", 0, {

@@ -228,11 +228,21 @@ test("the attack shortcut spends only on a roll and restores a turn with Undo", 
   await expect(page.getByRole("button", { name: "Roll to hit" })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear dice", exact: true }).click();
   await expect(page.locator("[data-dice-show]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Reset turn" }).click();
+  const unfinished = await page
+    .getByRole("button", { name: /^(Hit$|Roll damage)/ })
+    .first()
+    .isVisible();
+  await page.getByRole("button", { name: "Next turn" }).click();
+  if (unfinished)
+    await page.getByRole("button", { name: "Skip rolls and start next turn" }).click();
   await expect(usage).toHaveAccessibleName(/Action ready/);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(usage).toHaveAccessibleName(/Action used/);
-  await expect(page.getByRole("button", { name: "Roll to hit" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {
+      name: /^(Call hit or miss|Damage due|Next strike).*Attack/,
+    }),
+  ).toBeVisible();
 });
 
 test("a phone keeps each strike in reach, including table dice and a grapple", async ({
@@ -368,10 +378,10 @@ test("the desktop recap keeps rolls across turns and counts real damage and Moxi
   expect(Number(damage)).toBeGreaterThan(0);
   await expect(recap.locator("dd")).toHaveText([damage, "1"]);
   expect(await button("Cheat sheet").boundingBox()).toEqual(before);
-  await button("Reset turn").click();
+  await button("Next turn").click();
   await expect(recap.locator("dd")).toHaveText(["0", "0"]);
   await expect(recap).toContainText("Unarmed damage · crit");
-  await expect(button("Reset turn")).toBeDisabled();
+  await expect(button("Next turn")).toBeDisabled();
   await button("Undo").click();
   await expect(recap.locator("dd")).toHaveText([damage, "1"]);
 });
@@ -380,7 +390,7 @@ test("manual turn edits require a deliberate tap and leave the guide available",
   page,
 }) => {
   const usage = page.getByRole("button", { name: /^Edit turn usage/ });
-  const reset = page.getByRole("button", { name: "Reset turn" });
+  const reset = page.getByRole("button", { name: "Next turn" });
   await expect(reset).toBeDisabled();
   await usage.click();
   const dialog = page.getByRole("dialog", { name: "Edit turn usage" });

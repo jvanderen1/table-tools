@@ -4,8 +4,10 @@
  * prefix and is never copied.
  *
  * Reads are synchronous from a cache filled by `loadStore()` before the app
- * renders. A failed write stays flagged until the page is reloaded.
+ * renders. Other windows announce commits, never unsaved snapshots.
  */
+
+import { prefix, sections } from "./sync/sections";
 
 const PREFIX = "table-tools:";
 /** Not a `table-tools:` key, so backups do not include it. */
@@ -13,10 +15,24 @@ const COPIED = "meta:copied-from-local-storage";
 const DB_NAME = "table-tools";
 const DB_STORE = "kv";
 
-type Job = { key: string; value: string | null; retried?: boolean };
+type Job = {
+  key: string;
+  value: string | null;
+  retried?: boolean;
+  parentValue?: string | null;
+};
+type Guard = { key: string; expected: string | null };
+const sharedKeys = [...sections, "journal"].map((name) => prefix + name);
+const committed = new Map<string, string>();
+const unsaved = new Set<string>();
+const refreshKeys = new Set<string>();
+let announce: ((key: string) => void) | undefined;
+let onConflict: (() => void) | undefined;
 
 export type StoreDriver = {
-  readAll(): Promise<[string, string][]>;
+  /** Check the previous value and write in one transaction. Return a conflicting value. */
+  commit?(job: Job, guard: Guard): Promise<string | null | undefined>;
+  readAll(keys?: string[]): Promise<[string, string][]>;
   put(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
 };
@@ -82,28 +98,42 @@ export function storeGet(key: string): string | null {
 }
 
 export function storeSet(key: string, value: string) {
-  if (loaded && cache.get(key) === value) return;
+  if (loaded && cache.get(key) === value && !unsaved.has(key)) return;
   cache.set(key, value);
   for (const notify of changes) notify(key);
-  if (!loaded || mode === "local") {
-    writeLocal(key, value);
-    return;
-  }
-  enqueue({ key, value });
+  persist({ key, value });
 }
 
 export function storeRemove(key: string) {
   cache.delete(key);
   for (const notify of changes) notify(key);
+  persist({ key, value: null });
+}
+
+function persist(job: Job) {
+  const parent = job.key.endsWith("-history") ? job.key.slice(0, -8) : "";
+  if (sharedKeys.includes(parent)) job.parentValue = storeGet(parent);
   if (!loaded || mode === "local") {
     try {
-      localStorage.removeItem(key);
+      const guard = guardFor(job);
+      if (guard) {
+        const actual = localStorage.getItem(guard.key);
+        if (actual !== guard.expected) {
+          conflict(job, guard, actual);
+          return;
+        }
+      }
+      if (job.value === null) localStorage.removeItem(job.key);
+      else localStorage.setItem(job.key, job.value);
+      if (unsaved.has(job.key) && localStorage.getItem(job.key) !== job.value) return;
+      saved(job);
     } catch {
-      if (loaded) markFailed();
+      if (loaded) markFailed(job.key);
     }
     return;
   }
-  enqueue({ key, value: null });
+  queue.push(job);
+  kick();
 }
 
 export function storeKeys(): string[] {
@@ -119,8 +149,12 @@ export function storeKeys(): string[] {
   return [...cache.keys()].filter((key) => key.startsWith(PREFIX)).sort();
 }
 
+export function hasRetryableSaves() {
+  return unsaved.size > 0;
+}
+
 export function saveFailed() {
-  return failed;
+  return failed || unsaved.size > 0;
 }
 
 export function subscribeSaves(listener: () => void) {
@@ -153,6 +187,7 @@ async function doLoad() {
     loadLocal();
     markFailed();
   }
+  for (const key of sharedKeys) update(committed, key, cache.get(key) ?? null);
   loaded = true;
   kick();
   await drainTail;
@@ -160,6 +195,9 @@ async function doLoad() {
 
 /** Drop the in-memory session so a test can open the store again. */
 export function resetStoreForTests(next: StoreDriver | null = null) {
+  committed.clear();
+  unsaved.clear();
+  refreshKeys.clear();
   cache.clear();
   loaded = false;
   opening = null;
@@ -210,7 +248,11 @@ async function copyLocalStorage(): Promise<boolean> {
       const value = localStorage.getItem(key);
       if (value == null) continue;
       cache.set(key, value);
-      await driver?.put(key, value);
+      // Two freshly opened tabs can both see an unfinished migration.
+      if (driver?.commit) {
+        const existing = await driver.commit({ key, value }, { key, expected: null });
+        if (existing != null) cache.set(key, existing);
+      } else await driver?.put(key, value);
     } catch {
       ok = false;
       markFailed();
@@ -223,55 +265,187 @@ function adopt(key: string, value: string) {
   if (!cache.has(key)) cache.set(key, value);
 }
 
-function writeLocal(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    if (loaded) markFailed();
+function update(map: Map<string, string>, key: string, value: string | null) {
+  if (value === null) map.delete(key);
+  else map.set(key, value);
+}
+
+/** A peer's undo history belongs to its own edits. Never replay our old steps on it. */
+function receive(key: string, value: string | null) {
+  update(committed, key, value);
+  if (storeGet(key) === value) return;
+  update(cache, key, value);
+  cache.delete(key + "-history");
+  for (const notify of replacements) notify(key);
+  for (const notify of changes) notify(key);
+}
+
+function guardFor(job: Job): Guard | undefined {
+  if (!loaded) return;
+  if (job.parentValue !== undefined)
+    return { key: job.key.slice(0, -8), expected: job.parentValue };
+  if (sharedKeys.includes(job.key))
+    return { key: job.key, expected: committed.get(job.key) ?? null };
+  return undefined;
+}
+
+function conflict(job: Job, guard: Guard, actual: string | null) {
+  if (job.key === guard.key && job.value === actual) {
+    saved(job, false);
+    return;
+  }
+  if (job.key !== guard.key) {
+    // A late history write cannot attach itself to a different sheet.
+    recovered(job.key);
+    refreshStore();
+    return;
+  }
+  const history = job.key + "-history";
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const key = queue[i]?.key;
+    if (key === job.key || key === history) queue.splice(i, 1);
+  }
+  receive(job.key, actual);
+  recovered(job.key);
+  recovered(history);
+  onConflict?.();
+}
+
+function saved({ key, value }: Job, broadcast = true) {
+  if (sharedKeys.includes(key)) {
+    update(committed, key, value);
+    if (broadcast) announce?.(key);
+  }
+  recovered(key);
+}
+
+function recovered(key: string) {
+  if (unsaved.delete(key) && !saveFailed()) for (const listener of listeners) listener();
+}
+
+function markFailed(key?: string) {
+  const wasFailed = saveFailed();
+  if (key) unsaved.add(key);
+  else failed = true; // A failed initial read or migration requires a fresh open.
+  if (!wasFailed) for (const listener of listeners) listener();
+}
+
+export function retrySaves() {
+  for (const key of [...unsaved]) {
+    if (!queue.some((job) => job.key === key)) persist({ key, value: storeGet(key) });
   }
 }
 
-function enqueue(job: Job) {
-  queue.push(job);
+export function refreshStore(keys = sharedKeys) {
+  for (const key of keys) refreshKeys.add(key);
   kick();
+}
+
+/** Read the database again after a notification, including when a frozen tab resumes. */
+export function watchWindows(conflictNotice: () => void) {
+  let channel: BroadcastChannel | undefined;
+  try {
+    channel = new BroadcastChannel("table-tools:saved");
+    channel.onmessage = ({ data }) => {
+      if (typeof data === "string" && sharedKeys.includes(data)) refreshStore([data]);
+    };
+  } catch {
+    /* Storage events and focus still work in restricted browsers. */
+  }
+  const signal = "table-tools-meta:changed";
+  announce = (key) => {
+    try {
+      if (channel) channel.postMessage(key);
+      else localStorage.setItem(signal, String(Math.random()));
+    } catch {
+      /* Foreground refresh and the transaction guard still protect edits. */
+    }
+  };
+  onConflict = conflictNotice;
+  const storage = (event: StorageEvent) => {
+    if (
+      event.key === signal ||
+      (mode === "local" && event.key && sharedKeys.includes(event.key))
+    )
+      refreshStore();
+  };
+  const resume = () => {
+    if (document.hidden) return;
+    retrySaves();
+    refreshStore();
+  };
+  window.addEventListener("storage", storage);
+  window.addEventListener("pageshow", resume);
+  window.addEventListener("focus", resume);
+  document.addEventListener("visibilitychange", resume);
+  return () => {
+    window.removeEventListener("storage", storage);
+    window.removeEventListener("pageshow", resume);
+    window.removeEventListener("focus", resume);
+    document.removeEventListener("visibilitychange", resume);
+    channel?.close();
+    announce = undefined;
+    onConflict = undefined;
+  };
+}
+
+async function refresh() {
+  const keys = [...refreshKeys];
+  refreshKeys.clear();
+  const values = driver ? new Map(await driver.readAll(keys)) : null;
+  for (const key of keys) {
+    // A user can still edit while IndexedDB is reading.
+    if (unsaved.has(key) || queue.some((job) => job.key === key)) continue;
+    receive(key, values ? (values.get(key) ?? null) : localStorage.getItem(key));
+  }
 }
 
 function kick() {
   if (!loaded || draining) return;
   draining = true;
   drainTail = (async () => {
-    while (queue.length > 0) {
+    while (queue.length || refreshKeys.size) {
       const job = queue.shift();
-      if (!job) break;
+      if (!job) {
+        try {
+          await refresh();
+        } catch {
+          /* Keep the live cache until the next focus. */
+        }
+        continue;
+      }
       try {
         await runJob(job);
       } catch {
-        markFailed();
-        // A newer write or deletion for this key supersedes the failed value.
+        markFailed(job.key);
         if (!job.retried && !queue.some((pending) => pending.key === job.key)) {
           queue.unshift({ ...job, retried: true });
         }
       }
     }
     draining = false;
-    if (queue.length > 0) kick();
   })();
 }
 
 async function runJob(job: Job) {
-  if (mode === "local" || !driver) {
-    if (job.value == null) localStorage.removeItem(job.key);
-    else localStorage.setItem(job.key, job.value);
-    return;
+  if (!driver) return;
+  const guard = guardFor(job);
+  if (guard && driver.commit) {
+    const actual = await driver.commit(job, guard);
+    if (actual !== undefined) return conflict(job, guard, actual);
+  } else {
+    if (guard) {
+      const actual = new Map(await driver.readAll()).get(guard.key) ?? null;
+      if (actual !== guard.expected) return conflict(job, guard, actual);
+    }
+    if (job.value == null) await driver.remove(job.key);
+    else await driver.put(job.key, job.value);
   }
-  if (job.value == null) await driver.remove(job.key);
-  else await driver.put(job.key, job.value);
-}
-
-function markFailed() {
-  if (failed) return;
-  failed = true;
-  for (const listener of listeners) listener();
+  if (unsaved.has(job.key)) {
+    const readBack = new Map(await driver.readAll([job.key])).get(job.key) ?? null;
+    if (readBack !== job.value) throw new Error("Save verification failed");
+  }
+  saved(job);
 }
 
 function idbDriver(): StoreDriver {
@@ -292,14 +466,32 @@ function idbDriver(): StoreDriver {
     return dbPromise;
   }
   return {
-    async readAll() {
+    async commit(job, guard) {
       const db = await open();
-      const rows = await requestToPromise(
-        db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).getAll(),
-      );
-      const keys = await requestToPromise(
-        db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).getAllKeys(),
-      );
+      let conflict: string | null | undefined;
+      await transactionDone(db, (store) => {
+        const read = store.get(guard.key);
+        read.onsuccess = () => {
+          const actual = read.result ?? null;
+          if (actual !== guard.expected) {
+            conflict = actual;
+            return;
+          }
+          if (job.value === null) store.delete(job.key);
+          else store.put(job.value, job.key);
+        };
+      });
+      return conflict;
+    },
+    async readAll(only) {
+      const db = await open();
+      const store = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE);
+      const [rows, keys] = await Promise.all([
+        only
+          ? Promise.all(only.map((key) => requestToPromise(store.get(key))))
+          : requestToPromise(store.getAll()),
+        only ?? requestToPromise(store.getAllKeys()),
+      ]);
       const pairs: [string, string][] = [];
       keys.forEach((key, index) => {
         const value = rows[index];

@@ -10,4 +10,5 @@ export const labels = {
 export type Section = keyof typeof labels;
 export type Save = Record<Section, string>;
 export const sections = Object.keys(labels) as Section[];
+export const prefix = "table-tools:gary-grapplesauce-combat:";
 export const BASE_KEY = "table-tools-sync:baseline";

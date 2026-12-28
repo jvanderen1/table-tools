@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Dices, Eraser, Minus, Plus, X, LoaderCircle, Trash2 } from "lucide-react";
 import { clockTime, timeAgo, useNow } from "../../../lib/time";
+import { diceIntent, MAX_ANIMATED_DICE } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
 import { Button } from "../../../ui";
 import { usePresence } from "../../../ui/usePresence";
@@ -136,6 +137,9 @@ export function DiceRoller({
   const now = useNow(open);
   const groups = poolGroups(pool);
   const expression = diceExpression(groups, modifier);
+  const instant =
+    groups.reduce((sum, g) => sum + g.count * (g.sides === 100 ? 2 : 1), 0) >
+    MAX_ANIMATED_DICE;
 
   useEffect(() => {
     if (!open) return;
@@ -202,6 +206,7 @@ export function DiceRoller({
       <button
         type="button"
         ref={trigger}
+        {...diceIntent}
         className={cx(
           "flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg border text-[0.6875rem] leading-none font-medium text-gold-soft transition-colors hover:border-gold sm:flex-row sm:gap-2 sm:px-3 sm:text-sm sm:font-semibold",
           open ? "border-gold bg-gold/15" : "border-gold/50 bg-gold/5",
@@ -310,6 +315,7 @@ export function DiceRoller({
             <span className="min-w-0 truncate">
               {groups.length === 0 ? "Add a die" : `Roll ${expression}`}
             </span>
+            {instant && <span className="shrink-0 text-xs font-medium">Instant</span>}
           </Button>
 
           <div

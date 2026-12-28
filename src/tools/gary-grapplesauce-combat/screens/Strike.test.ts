@@ -403,3 +403,37 @@ it("uses the explicit HP route and clears the amount on Back to damage", async (
   await act(() => router.navigate(-1));
   expect((screen.getByLabelText("Damage amount") as HTMLInputElement).value).toBe("0");
 });
+
+it("clears HP input, repeats deliberately, and keeps confirmations in step with undo", async () => {
+  await mountTool(base + "/hp");
+  const amount = await screen.findByRole("textbox", { name: "Damage amount" });
+  tap("Increase amount by 10");
+  tap("Take 10 damage");
+  expect(saved().hp).toBe(93);
+  expect((amount as HTMLInputElement).value).toBe("0");
+  expect(
+    screen.getByRole("status", { name: "Resulting hit points" }).textContent,
+  ).toContain("HP 103 → 93");
+  expect(screen.getByRole("status", { name: "Recent action" }).textContent).toContain(
+    "−10 HP · 103 → 93",
+  );
+  fireEvent.keyDown(amount, { key: "Enter" });
+  expect(saved().hp).toBe(93);
+  tap("Repeat 10 damage");
+  expect(saved().hp).toBe(83);
+  tap("Undo latest change");
+  expect(saved().hp).toBe(93);
+  expect(screen.queryByText("Damage applied")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Repeat 10 damage" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Heal" }));
+  const healing = await screen.findByRole("textbox", { name: "Healing amount" });
+  tap("Increase amount by 5");
+  tap("Heal");
+  expect((healing as HTMLInputElement).value).toBe("0");
+  expect(saved().hp).toBe(98);
+  tap("Repeat 5 healing");
+  expect(saved().hp).toBe(103);
+  expect(screen.queryByRole("button", { name: "Repeat 5 healing" })).toBeNull();
+  tap("Undo");
+  expect(screen.queryByText("Healed")).toBeNull();
+});

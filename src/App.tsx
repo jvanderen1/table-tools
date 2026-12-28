@@ -8,15 +8,66 @@ import {
   SlidersHorizontal,
   TriangleAlert,
 } from "lucide-react";
-import { Link, Navigate, Route, Routes, useParams, useMatch } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useParams,
+  useMatch,
+  useLocation,
+} from "react-router-dom";
 import { BackupDrawer } from "./BackupDrawer";
 import { SettingsDrawer } from "./SettingsDrawer";
 import { SyncButton, SyncSettings } from "./SyncSettings";
 import { resumeSync } from "./lib/sync";
 import { UpdatePrompt } from "./UpdatePrompt";
-import { loadStore, saveFailed, subscribeSaves } from "./lib/kv";
+import {
+  hasRetryableSaves,
+  loadStore,
+  saveFailed,
+  subscribeSaves,
+  retrySaves,
+  storeGet,
+  storeSet,
+  watchWindows,
+} from "./lib/kv";
 import { getTool, preloadTool, tools } from "./tools/registry";
 import { BackLink, Button, Drawer, TableDisplayLink, Stack, Text, ToolCard } from "./ui";
+
+function Loading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading Table Tools"
+      className="mx-auto w-full max-w-5xl space-y-3 px-3 py-4 motion-safe:animate-pulse"
+    >
+      <div aria-hidden className="mx-auto h-9 w-44 rounded-lg bg-raised lg:mx-0" />
+      <div aria-hidden className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+        <div className="h-28 rounded-xl bg-surface lg:h-96" />
+        <div className="space-y-3">
+          <div className="h-12 rounded-xl bg-raised" />
+          <div className="h-56 rounded-xl bg-surface" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function launchTool() {
+  if (
+    window.location.hash ||
+    window.location.search ||
+    storeGet("table-tools:resume-last-tool") !== "true"
+  )
+    return;
+  if (
+    !window.matchMedia?.("(display-mode: standalone)").matches &&
+    !(navigator as Navigator & { standalone?: boolean }).standalone
+  )
+    return;
+  return getTool(storeGet("table-tools:last-tool") ?? "");
+}
 
 function Home() {
   return (
@@ -49,7 +100,7 @@ function ToolPage() {
   }
   const { Component, meta } = tool;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<Loading />}>
       <Component key={meta.id} />
     </Suspense>
   );
@@ -57,6 +108,7 @@ function ToolPage() {
 
 function SaveBanner({ onBackup }: { onBackup: () => void }) {
   const failed = useSyncExternalStore(subscribeSaves, saveFailed, () => false);
+  const retryable = useSyncExternalStore(subscribeSaves, hasRetryableSaves, () => false);
   const ref = useRef<HTMLDivElement>(null);
   const present = usePresence(failed, ref);
   if (!present) return null;
@@ -72,6 +124,11 @@ function SaveBanner({ onBackup }: { onBackup: () => void }) {
       <p className="m-0 min-w-0 flex-1 text-sm leading-5 text-ink">
         Couldn't save the sheet. Back up before you close this page.
       </p>
+      {retryable && (
+        <Button size="sm" variant="secondary" onClick={retrySaves}>
+          Retry
+        </Button>
+      )}
       <Button size="sm" variant="secondary" onClick={onBackup}>
         Back up
       </Button>
@@ -85,12 +142,26 @@ export default function App() {
   const meta = tool?.meta;
   const path = match?.params["*"] ?? "";
   const [menuOpen, setMenuOpen] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [launch, setLaunch] = useState<{ toolId?: string }>();
+  const location = useLocation();
+  const ready = !!launch;
+  const [conflict, setConflict] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
-    void loadStore().finally(() => setReady(true));
+    let active = true;
+    const stop = watchWindows(() => setConflict(true));
+    void loadStore().then(() => {
+      if (!active) return;
+      const resume = launchTool();
+      if (resume) preloadTool(resume);
+      setLaunch({ toolId: resume?.meta.id });
+    });
+    return () => {
+      active = false;
+      stop();
+    };
   }, []);
   useEffect(() => {
     if (ready) resumeSync();
@@ -101,11 +172,17 @@ export default function App() {
     if (!ready && !path) tool.Component.preload();
     else preloadTool(tool, path);
   }, [tool, path, ready]);
-  if (!ready) return null;
-  if (tool && path === "display") {
-    const Component = tool.Component;
+  useEffect(() => {
+    if (ready && tool && path !== "display")
+      storeSet("table-tools:last-tool", tool.meta.id);
+  }, [ready, tool, path]);
+  if (!ready) return <Loading />;
+  if (launch.toolId && location.key === "default" && location.pathname === "/")
+    return <Navigate replace to={`/tools/${launch.toolId}`} />;
+  if (tool?.Display && path === "display") {
+    const Component = tool.Display;
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/tools/:toolId/*" element={<Component />} />
         </Routes>
@@ -115,6 +192,17 @@ export default function App() {
   return (
     <div className="mx-auto max-w-5xl px-3 pb-6 sm:px-4 lg:pt-5">
       <SaveBanner onBackup={() => setBackupOpen(true)} />
+      {conflict && (
+        <div
+          role="alert"
+          className="floating-notice fixed inset-x-3 top-3 z-[65] flex items-center gap-3 rounded-xl bg-surface p-3 text-sm shadow-lg sm:left-auto sm:max-w-sm"
+        >
+          Another window saved first. Review the latest values and retry your change.
+          <Button size="sm" variant="secondary" onClick={() => setConflict(false)}>
+            Dismiss
+          </Button>
+        </div>
+      )}
       <header className="mb-2 grid h-12 grid-cols-[44px_minmax(0,1fr)_auto] items-center lg:hidden">
         <Link
           to="/"

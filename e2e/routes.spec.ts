@@ -86,6 +86,9 @@ test("damage and healing steps preview the result before a rest", async ({ page 
   await expect(values("Uses ready")).toHaveText(["5", "5"]);
   await expect(values("HP")).toHaveText(["93", "93 → 103"]);
   await button("Long rest").click();
+  await expect(page.getByRole("status", { name: "Recent action" })).toContainText(
+    "Long rest complete",
+  );
   await expect(hp).toHaveAttribute("aria-valuenow", "103");
   await expect(values("Conditions")).toHaveText(["0", "0"]);
   await expect(values("Exhaustion")).toHaveText(["1", "1 → 0"]);
@@ -225,9 +228,11 @@ test("Gear browses official items, preserves nicknames and saves quantities", as
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: "One more Bag of Holding" }) }),
   ).toContainText("2");
-  await expect(page.getByRole("button", { name: "One more Lifting Belt" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "One more Belt of Hill Giant Strength" }),
+    page.getByRole("button", { name: "Quantity of Lifting Belt, 1" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Quantity of Belt of Hill Giant Strength, 1" }),
   ).toHaveCount(0);
 });
 
@@ -236,6 +241,64 @@ test.describe("production routes", () => {
   test.describe("page loading", () => {
     // Observe module requests separately from the worker's full offline download.
     test.use({ serviceWorkers: "block" });
+    test("a cold Table Display loads its own view without the editor", async ({
+      page,
+    }) => {
+      const names = new Set<string>();
+      page.on("request", (request) => {
+        const name = new URL(request.url()).pathname.match(
+          /\/assets\/(\w+)-[^/]+\.js$/,
+        )?.[1];
+        if (name) names.add(name);
+      });
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(/\/assets\/TableDisplay-[^/]+\.js$/, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await page.goto(gary + "/display", { waitUntil: "domcontentloaded" });
+      try {
+        await expect(
+          page.getByRole("status", { name: "Loading Table Tools" }),
+        ).toBeVisible();
+      } finally {
+        release();
+      }
+      await expect(page.getByRole("main", { name: "Table display" })).toBeVisible();
+      expect(names.has("TableDisplay")).toBe(true);
+      for (const name of ["Tool", "Play", "Dice", "DiceBox", "Gear", "Tip"])
+        expect(names.has(name)).toBe(false);
+      await expect(page.locator("[data-combat-toolbar]")).toHaveCount(0);
+    });
+    test("prepares dice on intent without creating a renderer for an instant pool", async ({
+      page,
+    }) => {
+      const requests: string[] = [];
+      page.on("request", (request) => {
+        if (/\/assets\/DiceBox-[^/]+\.js$/.test(request.url()))
+          requests.push(request.url());
+      });
+      await page.goto(gary + "/hp");
+      const trigger = page.getByRole("button", { name: "Dice", exact: true });
+      await expect(trigger).toBeVisible();
+      expect(requests).toHaveLength(0);
+      await trigger.focus();
+      await expect.poll(() => requests.length).toBe(1);
+      await trigger.click();
+      const tray = page.getByRole("dialog", { name: "Dice", exact: true });
+      await tray
+        .getByRole("button", { name: "Add a d6", exact: true })
+        .evaluate((node) => {
+          for (let n = 0; n < 20; n++) (node as HTMLButtonElement).click();
+        });
+      await tray.getByRole("button", { name: /Roll 1d20 \+ 20d6.*Instant/ }).click();
+      await expect(page.locator("[data-roll-total]")).toHaveText(/^\d+$/);
+      await expect(tray.getByRole("listitem").first()).toContainText("20d6");
+      await expect(page.locator("#dice-box-stage canvas")).toHaveCount(0);
+    });
     test("loads Google sync on demand and keeps local play signed out", async ({
       page,
     }) => {
@@ -526,4 +589,97 @@ test("a session survives reload and a long rest can be reversed by section", asy
   await expect(
     page.getByRole("region", { name: "Vitals" }).getByText("91", { exact: true }),
   ).toBeVisible();
+});
+
+test("two open sheets and a read-only display share saved changes without a reload", async ({
+  page,
+  context,
+}) => {
+  const hp = (tab: Page) => tab.getByRole("meter", { name: "Hit points" });
+  const other = await context.newPage();
+  const display = await context.newPage();
+  await page.goto(gary + "/hp");
+  await expect(hp(page)).toHaveAttribute("aria-valuenow", "103");
+  await other.goto(gary + "/hp");
+  await expect(hp(other)).toHaveAttribute("aria-valuenow", "103");
+  await display.goto(gary + "/display");
+  const vitals = display.getByRole("region", { name: "Vitals" });
+  await expect(vitals.getByText("103", { exact: true })).toBeVisible();
+  await page.getByLabel("Damage amount").fill("10");
+  await page.getByRole("button", { name: "Take 10 damage" }).click();
+  await expect(hp(other)).toHaveAttribute("aria-valuenow", "93");
+  await expect(vitals.getByText("93", { exact: true })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await other.getByRole("button", { name: "Set Moxie, 5 of 5" }).click();
+  await other.getByRole("button", { name: "Set Moxie to 4", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Set Moxie, 4 of 5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Repeat 10 damage" })).toHaveCount(0);
+  await expect(vitals.getByText("4", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(hp(page)).toHaveAttribute("aria-valuenow", "93");
+  await expect(page.getByRole("button", { name: "Set Moxie, 4 of 5" })).toBeVisible();
+});
+
+test("only an opted-in installed launch resumes the tool and never traps Home", async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  const installed = async () => {
+    const launch = await context.newPage();
+    await launch.addInitScript(() => {
+      Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+    });
+    return launch;
+  };
+  await page.goto(gary + "/roll/skills");
+  await expect(page.getByRole("region", { name: "Skill checks" })).toBeVisible();
+  const first = await installed();
+  await first.goto("./");
+  await expect(first.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
+  if (isMobile) await page.getByRole("button", { name: "Settings and backup" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const toggle = page.getByRole("button", { name: "Resume last tool on launch" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const launch = await installed();
+  await launch.goto("./");
+  await expect(launch.getByRole("region", { name: "Skill checks" })).toBeVisible();
+  await launch.getByRole("link", { name: "All tools" }).click();
+  await expect(launch.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
+  const browser = await context.newPage();
+  await browser.goto("./");
+  await expect(browser.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
+  const direct = await installed();
+  await direct.goto(gary + "/hp");
+  await expect(direct.getByLabel("Damage amount")).toBeVisible();
+});
+test("inventory search, filters and quantity controls fit a short phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.goto(gary + "/gear");
+  const search = page.getByRole("searchbox", { name: "Search inventory" });
+  const quantity = page.getByRole("button", { name: "Quantity of Lifting Belt, 1" });
+  await search.fill("hill giant");
+  await tab(page, "Attuned").click();
+  await expect(
+    page.getByRole("list", { name: "1 item" }).getByRole("listitem"),
+  ).toHaveCount(1);
+  await expect(quantity).toBeInViewport({ ratio: 1 });
+  await quantity.click();
+  await page.getByRole("button", { name: "One more Lifting Belt" }).click();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("switch", { name: "Equip Lifting Belt" }) }),
+  ).toContainText("2");
+  await search.fill("brass");
+  await page.getByRole("button", { name: "Show all gear" }).click();
+  await expect(search).toHaveValue("");
+  await expect(tab(page, "All")).toHaveAttribute("aria-selected", "true");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
 });

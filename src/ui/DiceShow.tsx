@@ -4,9 +4,7 @@ import type { DiceBox } from "@3d-dice/dice-box-threejs/src/DiceBox.js";
 import { cx } from "../lib/cx";
 import { diceBoxNotation, type DieFace } from "./diceGeometry";
 
-function loadDiceBox() {
-  return import("@3d-dice/dice-box-threejs/src/DiceBox.js");
-}
+import { loadDiceBox } from "./diceEngine";
 
 type SettledDie = {
   position: { x: number; y: number; z: number };
@@ -169,8 +167,13 @@ export function DiceShow({
       setSettledId(rollId);
       onSettledRef.current?.(rollId);
     };
-    // Bound the wait for the first download and WebGL setup as well as the roll.
-    const fallback = window.setTimeout(settle, 4000);
+    // A cold import shouldn't cost as much time as a whole throw.
+    const skip = () => {
+      if (done) return;
+      settle();
+      onDismiss();
+    };
+    let fallback = window.setTimeout(skip, 1000);
     async function show() {
       if (!boxRef.current) {
         const { DiceBox } = await loadDiceBox();
@@ -189,15 +192,17 @@ export function DiceShow({
       const { box, ready } = boxRef.current;
       await ready;
       if (done) return;
+      window.clearTimeout(fallback);
+      fallback = window.setTimeout(settle, 4000);
       if (box.desk) box.desk.visible = false;
       const pending = box.roll(notation);
       stopWatching = watchUntilStill(box, settle);
       await pending;
     }
     // A failed import or scene must not hide the logged number.
-    void show().then(settle, settle);
+    void show().then(settle, skip);
     return stop;
-  }, [rollId, notation]);
+  }, [rollId, notation, onDismiss]);
 
   if (typeof document === "undefined") return null;
   const showing = Boolean(roll && notation);

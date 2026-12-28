@@ -9,6 +9,7 @@ import {
 } from "./lib/dicePrefs";
 import { Drawer, Eyebrow, IconButton, Stack, Text, ToggleButton } from "./ui";
 import { syncAvailable } from "./lib/sync";
+import { usePersistentState } from "./lib/usePersistentState";
 import { SyncSettings } from "./SyncSettings";
 
 export function SettingsDrawer({
@@ -23,8 +24,34 @@ export function SettingsDrawer({
       <Stack gap={16}>
         {!syncAvailable && <SyncSettings />}
         <DiceSettings />
+        <LaunchSettings />
       </Stack>
     </Drawer>
+  );
+}
+
+function LaunchSettings() {
+  const [resume, setResume] = usePersistentState("resume-last-tool", false);
+  return (
+    <div className="flex items-center gap-3 border-t border-line pt-3">
+      <div className="min-w-0 flex-1">
+        <p id="resume-label" className="text-sm font-medium text-ink">
+          Resume last tool on launch
+        </p>
+        <p id="resume-help" className="mt-1 text-xs leading-5 text-muted">
+          Opens your last tab when you launch the installed app.
+        </p>
+      </div>
+      <ToggleButton
+        pressed={resume}
+        aria-labelledby="resume-label"
+        aria-describedby="resume-help"
+        onClick={() => setResume(!resume)}
+        className="h-11 w-16 shrink-0 text-sm"
+      >
+        {resume ? "On" : "Off"}
+      </ToggleButton>
+    </div>
   );
 }
 

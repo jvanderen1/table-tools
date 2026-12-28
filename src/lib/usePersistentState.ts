@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, useRef } from "react";
 import { onReplacement, storeGet, storeSet } from "./kv";
 
 /** Saved state that survives refresh. `loadStore()` fills it before the app renders. */
@@ -14,17 +14,22 @@ export function usePersistentState<T>(key: string, defaultValue: T) {
     }
   });
 
+  const external = useRef<{ value: T } | null>(null);
   useLayoutEffect(
     () =>
       onReplacement(storageKey, () => {
         const raw = storeGet(storageKey);
-        if (raw !== null) setValue(JSON.parse(raw) as T);
+        const next = raw === null ? defaultValue : (JSON.parse(raw) as T);
+        external.current = { value: next };
+        setValue(next);
       }),
-    [storageKey],
+    [storageKey, defaultValue],
   );
 
   useLayoutEffect(() => {
-    storeSet(storageKey, JSON.stringify(value));
+    if (!external.current || external.current.value !== value)
+      storeSet(storageKey, JSON.stringify(value));
+    external.current = null;
   }, [storageKey, value]);
 
   return [value, setValue] as const;

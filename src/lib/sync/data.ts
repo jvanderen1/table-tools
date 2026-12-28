@@ -14,12 +14,11 @@ import {
 } from "../../tools/gary-grapplesauce-combat/rules/rollLog";
 import { replaceSavedValue, storeGet } from "../kv";
 
-import { sections, type Save, type Section } from "./sections";
+import { prefix, sections, type Save, type Section } from "./sections";
 export type { Save, Section } from "./sections";
-export { sections } from "./sections";
+export { prefix, sections } from "./sections";
 export type Revision = { revision: number; data: Save };
 
-export const prefix = "table-tools:gary-grapplesauce-combat:";
 export const defaults: Save = {
   sheet: JSON.stringify(normalizeSheet(DEFAULT_SHEET)),
   inventory: JSON.stringify(normalizeInventory(DEFAULT_INVENTORY)),

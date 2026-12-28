@@ -1,6 +1,15 @@
 /** @vitest-environment happy-dom */
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
-import { defaults, readRevision, reconcile, type Save, type Revision } from "./data";
+import { localDevice } from "./device";
+import { loadStore, resetStoreForTests, retrySaves, storeSet, whenStored } from "../kv";
+import {
+  prefix,
+  defaults,
+  readRevision,
+  reconcile,
+  type Save,
+  type Revision,
+} from "./data";
 import { startSession, type Device, type Progress, type Cloud } from "./session";
 
 function sheet(hp: number) {
@@ -274,4 +283,41 @@ it("requires a choice for every conflict and merges separately chosen versions",
   await settle();
   expect(phone.read()).toMatchObject({ bio, sheet: sheet(44) });
   expect(db.read()?.data).toEqual(phone.read());
+});
+
+it("resumes the same session after a verified device retry, without another edit", async () => {
+  const data = new Map<string, string>();
+  let failed = true;
+  resetStoreForTests({
+    async readAll() {
+      return [...data];
+    },
+    async put(k, v) {
+      if (failed && k === prefix + "sheet") throw new Error("device full");
+      data.set(k, v);
+    },
+    async remove(k) {
+      data.delete(k);
+    },
+  });
+  try {
+    await loadStore();
+    const cloud = server();
+    const session = connect(localDevice("player"), cloud);
+    storeSet(prefix + "sheet", sheet(93));
+    await whenStored();
+    await settle();
+    expect(session.state().status).toBe("error");
+    expect(cloud.read()).toBeNull();
+    failed = false;
+    retrySaves();
+    await whenStored();
+    await settle();
+    expect(data.get(prefix + "sheet")).toBe(sheet(93));
+    expect(cloud.read()?.data.sheet).toBe(sheet(93));
+    expect(session.state().status).toBe("synced");
+  } finally {
+    await whenStored();
+    resetStoreForTests();
+  }
 });

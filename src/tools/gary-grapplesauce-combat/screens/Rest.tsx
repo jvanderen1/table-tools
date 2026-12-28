@@ -133,7 +133,7 @@ export function RestPanel({
   onResetSheet,
 }: {
   sheet: Sheet;
-  setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
+  setSheet: (next: Sheet | ((prev: Sheet) => Sheet), label?: string) => void;
   onResetSheet: () => void;
   onLongRest?: () => void;
 }) {
@@ -158,7 +158,10 @@ export function RestPanel({
   function rest(kind: "short" | "long") {
     if (kind === "long") onLongRest?.();
     setHitDie(null);
-    setSheet((current) => afterRest(current, kind, gary.hpMax) ?? current);
+    setSheet(
+      (current) => afterRest(current, kind, gary.hpMax) ?? current,
+      kind === "long" ? "Long rest complete" : "Short rest complete",
+    );
   }
 
   function patch(partial: Partial<Sheet>) {

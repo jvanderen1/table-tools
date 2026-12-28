@@ -134,6 +134,8 @@ export function DiceRoller({
   const latest = log[0];
   const rolling = latest?.id === pendingId;
   const result = latest?.result ?? latest?.total;
+  const TriggerIcon = open ? X : Dices;
+  const wideResult = !rolling && result != null && String(result).length > 2;
   const now = useNow(open);
   const groups = poolGroups(pool);
   const expression = diceExpression(groups, modifier);
@@ -153,9 +155,15 @@ export function DiceRoller({
       if (event.target instanceof Element && event.target.closest("dialog[open]"))
         setOpen(false);
     }
+    function onShortcut(event: MouseEvent) {
+      if (event.target instanceof Element && event.target.closest("[data-favorite]"))
+        setOpen(false);
+    }
+    document.addEventListener("click", onShortcut);
     document.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocus);
     return () => {
+      document.removeEventListener("click", onShortcut);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("focusin", onFocus);
     };
@@ -202,50 +210,49 @@ export function DiceRoller({
     "text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-faint";
 
   return (
-    <div className="relative min-w-0 sm:w-48 lg:w-52">
+    <div className="relative w-[3.25rem] shrink-0 sm:w-[4.75rem] lg:w-24">
       <button
         type="button"
         ref={trigger}
         {...diceIntent}
         className={cx(
-          "flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg border text-[0.6875rem] leading-none font-medium text-gold-soft transition-colors hover:border-gold sm:flex-row sm:gap-2 sm:px-3 sm:text-sm sm:font-semibold",
-          open ? "border-gold bg-gold/15" : "border-gold/50 bg-gold/5",
+          "flex h-12 w-full items-center justify-center gap-1 rounded-lg bg-gold/10 px-1 text-sm font-semibold text-gold-soft tabular-nums transition-colors hover:bg-gold/20 sm:gap-2 sm:px-2 sm:text-base",
+          open && "bg-gold/20",
         )}
-        title={open ? "Close dice tray" : "Open dice tray"}
+        title={
+          open
+            ? "Close dice tray"
+            : latest
+              ? `Open dice tray · ${latest.label} ${rolling ? "rolling" : result}`
+              : "Open dice tray"
+        }
         aria-expanded={open}
         aria-controls={present ? trayId : undefined}
         aria-haspopup="dialog"
-        aria-label={latest ? `Dice, latest ${rolling ? "rolling" : result}` : "Dice"}
+        aria-label={
+          latest
+            ? `Dice, latest ${rolling ? "rolling" : result}, ${latest.label}`
+            : "Dice"
+        }
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? (
-          <X
-            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
-            aria-hidden
-          />
+        <TriggerIcon
+          className={cx("size-[1.125rem] shrink-0", wideResult && "max-lg:hidden")}
+          aria-hidden
+        />
+        {latest ? (
+          <span
+            data-roll-total
+            className="min-w-0 truncate text-center font-bold max-sm:text-[0.8125rem]"
+          >
+            {rolling ? (
+              <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            ) : (
+              result
+            )}
+          </span>
         ) : (
-          <Dices
-            className={cx("size-[1.125rem] shrink-0", latest && "hidden sm:block")}
-            aria-hidden
-          />
-        )}
-        <span>Dice</span>
-        {latest && (
-          <>
-            <span className="hidden min-w-0 flex-1 truncate text-left text-xs font-medium text-muted sm:block">
-              {latest.label}
-            </span>
-            <span
-              data-roll-total
-              className="order-first inline-flex h-[1.125rem] max-w-full items-center justify-center px-1 text-sm leading-none font-bold tabular-nums sm:order-last sm:h-7 sm:min-w-9 sm:rounded-md sm:bg-gold/10 sm:px-1.5 sm:text-base"
-            >
-              {rolling ? (
-                <LoaderCircle aria-hidden className="size-4 animate-spin" />
-              ) : (
-                <span className="truncate">{result}</span>
-              )}
-            </span>
-          </>
+          <span className="max-sm:sr-only">Dice</span>
         )}
       </button>
       {present ? (

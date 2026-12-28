@@ -6,9 +6,20 @@ export const labels = {
   "custom-actions": "Custom moves",
   "custom-playbooks": "Custom playbooks",
   "roll-log": "Dice history",
+  pins: "Favorites",
 };
 export type Section = keyof typeof labels;
 export type Save = Record<Section, string>;
 export const sections = Object.keys(labels) as Section[];
 export const prefix = "table-tools:gary-grapplesauce-combat:";
+export const defaultPins = ["roll:athletics", "move:haymaker", "move:compression-lock"];
+export function validPins(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (id) => typeof id === "string" && /^(roll|move|save|check|item):.+$/.test(id),
+    ) &&
+    new Set(value).size === value.length
+  );
+}
 export const BASE_KEY = "table-tools-sync:baseline";

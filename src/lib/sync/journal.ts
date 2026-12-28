@@ -31,9 +31,11 @@ export function checkedEntry(value: unknown): JournalEntry {
     !Number.isSafeInteger(entry.at)
   )
     throw new Error("Invalid journal entry");
-  if (entry.kind === "save") readRevision({ schema: 1, revision: 1, data: entry.data });
-  else if (entry.kind !== "recap" || !validStats(entry.data))
-    throw new Error("Invalid recap");
+  if (entry.kind === "save") {
+    const { data } = readRevision({ schema: 1, revision: 1, data: entry.data });
+    return { ...entry, data };
+  }
+  if (entry.kind !== "recap" || !validStats(entry.data)) throw new Error("Invalid recap");
   return entry;
 }
 

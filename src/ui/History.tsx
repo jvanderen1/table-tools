@@ -182,7 +182,7 @@ export function UndoBar({
       {createPortal(
         <div
           data-combat-toolbar
-          className="fixed inset-x-0 bottom-0 z-30 h-[var(--toolbar-height)] border-t border-line bg-well px-2 pt-1.5 lg:px-4"
+          className="fixed inset-x-0 bottom-0 z-30 h-[var(--toolbar-height)] border-t border-line bg-well px-1.5 pt-1.5 sm:px-2 lg:px-4"
         >
           {message ? (
             <div
@@ -211,33 +211,32 @@ export function UndoBar({
           <div
             role="group"
             aria-label="History and dice"
-            className="relative mx-auto grid h-12 max-w-[44rem] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-stretch lg:max-w-[62rem] lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-6"
+            className="relative mx-auto flex h-12 max-w-[44rem] items-center gap-0.5 sm:gap-2 lg:max-w-[62rem] lg:gap-3"
           >
-            <div className="grid grid-cols-[1fr_1fr_1.18fr] sm:grid-cols-3 sm:gap-1">
+            <div className="flex shrink-0 items-center sm:gap-1 sm:border-r sm:border-line sm:pr-2 lg:pr-3">
               <button
                 type="button"
                 className="toolbar-action"
+                aria-label="Undo"
                 disabled={past.length === 0}
                 title={past[0] ? `Undo: ${past[0].label}` : "Nothing to undo"}
                 onClick={undoLatest}
               >
                 <Undo2 className="size-[1.125rem] shrink-0" aria-hidden />
-                <span>Undo</span>
               </button>
               <button
                 type="button"
-                className="toolbar-action"
+                className="toolbar-action max-[480px]:hidden"
                 disabled={future.length === 0}
                 aria-label={future[0] ? `Redo: ${future[0].label}` : "Redo"}
                 title={future[0] ? `Redo: ${future[0].label}` : "Nothing to redo"}
                 onClick={redoNext}
               >
                 <Redo2 className="size-[1.125rem] shrink-0" aria-hidden />
-                <span>Redo</span>
               </button>
               <button
                 type="button"
-                className="toolbar-action"
+                className="toolbar-action relative"
                 aria-label="History"
                 aria-haspopup="dialog"
                 aria-expanded={open}
@@ -254,21 +253,16 @@ export function UndoBar({
                   }
                   aria-hidden
                 />
-                <span className="relative">
-                  History
-                  {recording && (
-                    <span
-                      aria-hidden
-                      className="absolute -right-1 -top-1 size-1.5 rounded-full bg-verdant"
-                    />
-                  )}
-                </span>
+                {recording && (
+                  <span
+                    aria-hidden
+                    className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-verdant"
+                  />
+                )}
               </button>
             </div>
-            <div className="grid min-w-0 grid-cols-[0.44fr_0.56fr] items-stretch sm:flex sm:justify-end sm:gap-3">
-              {shortcuts}
-              {children}
-            </div>
+            {shortcuts}
+            {children}
           </div>
         </div>,
         document.body,

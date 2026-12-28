@@ -35,7 +35,11 @@ afterEach(async () => {
 });
 
 it("takes a safety checkpoint before a selective restore and never includes local preferences", () => {
-  storeSet(prefix + "pins", "private");
+  storeSet(
+    prefix + "device-pins",
+    JSON.stringify({ active: true, pins: ["move:private"] }),
+  );
+  storeSet(prefix + "pins", '["move:haymaker"]');
   storeSet(prefix + "sheet-history", "not synced");
   const row = checkpoint("Before the fight");
   const damaged = JSON.stringify({ ...JSON.parse(defaults.sheet), hp: 7 });
@@ -44,7 +48,8 @@ it("takes a safety checkpoint before a selective restore and never includes loca
   restoreSections(row, ["sheet"]);
   expect(readLocal().sheet).toEqual(defaults.sheet);
   expect(readLocal().bio).toContain("New");
-  expect(storeGet(prefix + "pins")).toBe("private");
+  expect(storeGet(prefix + "device-pins")).toContain("private");
+  expect(row.data.pins).toBe('["move:haymaker"]');
   expect(storeGet(prefix + "sheet-history")).toBeNull();
   expect(entries().find((r) => r.id !== row.id)?.data).toMatchObject({ sheet: damaged });
   expect(JSON.stringify(entries())).not.toMatch(/private|not synced/);

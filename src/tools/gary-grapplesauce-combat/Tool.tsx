@@ -18,7 +18,6 @@ import {
   ScrollText,
   ShieldAlert,
   Skull,
-  Star,
   Swords,
   Tent,
   UserRound,
@@ -26,6 +25,7 @@ import {
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { lazyPage, onIntent, warmWhenIdle } from "../../lib/pages";
+import { useFavoritePins } from "./rules/useFavoritePins";
 import { Favorites } from "./screens/Favorites";
 import type { Shortcut } from "./rules/shortcut";
 import { storeGet, storeRemove, storeSet } from "../../lib/kv";
@@ -98,6 +98,7 @@ import {
   effectsFor,
   emptyConditions,
   isBloodied,
+  meatShieldCover,
   normalizeSheet,
   type Sheet,
 } from "./rules/sheet";
@@ -322,12 +323,9 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   const initNote = modeNote(initEffect, edgeFor("initiative"));
 
   const [more, setMore] = useState(false);
-  const [pins, setPins] = usePersistentState<string[]>("gary-grapplesauce-combat:pins", [
-    "roll:athletics",
-    "move:haymaker",
-    "move:compression-lock",
-  ]);
-  const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const favorites = useFavoritePins();
+  const [ignoreCover, setIgnoreCover] = useState(false);
+  if (ignoreCover && (tab !== "roll" || !meatShieldCover(sheet))) setIgnoreCover(false);
   const [request, send] = useState<{ page: Page; shortcut: Shortcut }>();
   function openPage(next: Page, replace = false) {
     if (next !== page) void go(`/tools/${meta.id}/${next}`, { replace });
@@ -474,22 +472,6 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                 </header>
                 {stats}
                 {initiative}
-                <Favorites
-                  pins={pins}
-                  setPins={setPins}
-                  inventory={inventory.value}
-                  open={favoritesOpen}
-                  show={setFavoritesOpen}
-                  run={favorite}
-                  onUse={(item) =>
-                    updateBag((bag) => ({
-                      ...bag,
-                      items: bag.items.map((i) =>
-                        i.id === item.id ? { ...i, qty: Math.max(0, i.qty - 1) } : i,
-                      ),
-                    }))
-                  }
-                />
                 {statusControls}
               </Stack>
             </div>
@@ -619,7 +601,9 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                   </div>
                   <CardBody>
                     <RollPanel
-                      pins={pins}
+                      pins={favorites.pins}
+                      ignoreCover={ignoreCover}
+                      setIgnoreCover={setIgnoreCover}
                       shortcut={request?.page === page ? request.shortcut : undefined}
                       sheet={sheet}
                       setSheet={setSheet}
@@ -717,16 +701,21 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
 
             <UndoBar
               shortcuts={
-                <button
-                  type="button"
-                  className="toolbar-action sm:px-4"
-                  aria-haspopup="dialog"
-                  aria-expanded={favoritesOpen}
-                  onClick={() => setFavoritesOpen(true)}
-                >
-                  <Star aria-hidden className="size-[1.125rem] shrink-0 text-gold-soft" />
-                  <span>Favorites</span>
-                </button>
+                <Favorites
+                  {...favorites}
+                  ignoreCover={ignoreCover}
+                  sheet={sheet}
+                  inventory={inventory.value}
+                  run={favorite}
+                  onUse={(item) =>
+                    updateBag((bag) => ({
+                      ...bag,
+                      items: bag.items.map((i) =>
+                        i.id === item.id ? { ...i, qty: Math.max(0, i.qty - 1) } : i,
+                      ),
+                    }))
+                  }
+                />
               }
               recording={!!sheet.session}
               saves={

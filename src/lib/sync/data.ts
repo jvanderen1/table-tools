@@ -14,7 +14,14 @@ import {
 } from "../../tools/gary-grapplesauce-combat/rules/rollLog";
 import { replaceSavedValue, storeGet } from "../kv";
 
-import { prefix, sections, type Save, type Section } from "./sections";
+import {
+  defaultPins,
+  prefix,
+  sections,
+  validPins,
+  type Save,
+  type Section,
+} from "./sections";
 export type { Save, Section } from "./sections";
 export { prefix, sections } from "./sections";
 export type Revision = { revision: number; data: Save };
@@ -26,13 +33,14 @@ export const defaults: Save = {
   "custom-actions": "[]",
   "custom-playbooks": "[]",
   "roll-log": "[]",
+  pins: JSON.stringify(defaultPins),
 };
 
-function validSection(key: Section, text: string) {
-  if (typeof text !== "string") return false;
-  const value = JSON.parse(text);
+function validSection(key: Section, value: ReturnType<typeof JSON.parse>) {
   if (!value || typeof value !== "object") return false;
   switch (key) {
+    case "pins":
+      return validPins(value);
     case "sheet":
       return (
         Number.isFinite(value.hp) &&
@@ -64,6 +72,14 @@ function validSection(key: Section, text: string) {
   }
 }
 
+// Version 1 stores character data in six JSON strings. Keep the ordered shortcuts
+// on Gary's sheet in Firestore, but merge them independently of combat and Undo.
+export function cloudData({ pins, ...data }: Save) {
+  if (pins === defaults.pins) return data;
+  const sheet = { ...JSON.parse(data.sheet), favorites: JSON.parse(pins) };
+  return { ...data, sheet: JSON.stringify(sheet) };
+}
+
 export function readRevision(raw: unknown): Revision {
   const value = raw as Revision & { schema: number };
   if (
@@ -71,11 +87,25 @@ export function readRevision(raw: unknown): Revision {
     !Number.isSafeInteger(value.revision) ||
     value.revision < 1 ||
     !value.data ||
-    Object.keys(value.data).length !== sections.length ||
-    !sections.every((key) => validSection(key, value.data[key]))
+    Object.keys(value.data).some((key) => !sections.includes(key as Section))
   )
     throw new Error("Invalid cloud save");
-  return { revision: value.revision, data: value.data };
+  const data = { ...value.data };
+  if (!Object.hasOwn(data, "pins")) data.pins = defaults.pins;
+  const sheet = JSON.parse(data.sheet);
+  if (sheet && Object.hasOwn(sheet, "favorites")) {
+    if (Object.hasOwn(value.data, "pins")) throw new Error("Duplicate favorites");
+    const { favorites, ...combat } = sheet;
+    data.pins = JSON.stringify(favorites);
+    data.sheet = JSON.stringify(combat);
+  }
+  if (
+    !sections.every(
+      (key) => typeof data[key] === "string" && validSection(key, JSON.parse(data[key])),
+    )
+  )
+    throw new Error("Invalid cloud save");
+  return { revision: value.revision, data };
 }
 
 export function readLocal() {
@@ -83,8 +113,14 @@ export function readLocal() {
   for (const key of sections) {
     const raw = storeGet(prefix + key);
     if (raw === null) continue;
-    if (!validSection(key, raw)) throw new Error("Invalid device save");
-    data[key] = raw;
+    const parsed = JSON.parse(raw);
+    if (!validSection(key, parsed)) throw new Error("Invalid device save");
+    // An older PWA could copy the whole Firestore sheet into local combat history.
+    // Its embedded list must never override the pins key on upgrade or Undo.
+    if (key === "sheet" && Object.hasOwn(parsed, "favorites")) {
+      delete parsed.favorites;
+      data.sheet = JSON.stringify(parsed);
+    } else data[key] = raw;
   }
   return data;
 }

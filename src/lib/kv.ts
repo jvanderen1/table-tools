@@ -22,7 +22,8 @@ type Job = {
   parentValue?: string | null;
 };
 type Guard = { key: string; expected: string | null };
-const sharedKeys = [...sections, "journal"].map((name) => prefix + name);
+// Same-device tabs share the local layout too. Only sections go into the cloud save.
+const sharedKeys = [...sections, "journal", "device-pins"].map((name) => prefix + name);
 const committed = new Map<string, string>();
 const unsaved = new Set<string>();
 const refreshKeys = new Set<string>();

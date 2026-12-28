@@ -249,6 +249,8 @@ function RollSummary({
 export function RollPanel({
   shortcut,
   pins,
+  ignoreCover,
+  setIgnoreCover,
   sheet,
   setSheet,
   group,
@@ -260,6 +262,8 @@ export function RollPanel({
   onGroupChange: (group: RollGroup) => void;
   shortcut?: Shortcut;
   pins: string[];
+  ignoreCover: boolean;
+  setIgnoreCover: (value: boolean) => void;
 }) {
   const gary = useGary();
   const [filter, setFilter] = usePersistentState<SkillFilter>(
@@ -272,9 +276,7 @@ export function RollPanel({
   const effects = effectsFor(sheet, gary);
   const penalty = effects.d20Penalty;
 
-  const [ignoreCover, setIgnoreCover] = useState(false);
   const cover = meatShieldCover(sheet);
-  if (ignoreCover && !cover) setIgnoreCover(false);
   const saves: D20Spec[] = ABILITIES.map(({ id }) => ({
     id: `save-${id}`,
     label: `${ABILITY_NAME[id]} save`,

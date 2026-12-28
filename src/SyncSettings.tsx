@@ -190,7 +190,7 @@ export function SyncSettings() {
       ) : (
         <Text tone="secondary">
           Sign in on both devices to sync Gary’s sheet, gear, biography, custom moves and
-          rolls. You can keep playing offline.
+          rolls, plus shared favorites. You can keep playing offline.
         </Text>
       )}
       {state.status === "conflict" && <ResolveConflict conflict={state.conflict} />}

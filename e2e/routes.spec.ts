@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { redoNext } from "./history";
 
 const gary = "./#/tools/gary-grapplesauce-combat";
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
@@ -223,7 +224,7 @@ test("Gear browses official items, preserves nicknames and saves quantities", as
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(wraps).toHaveAttribute("aria-checked", "true");
   await expect(equip).toHaveAttribute("aria-checked", "false");
-  await page.getByRole("button", { name: /^Redo/ }).click();
+  await redoNext(page);
   await expect(wraps).toHaveAttribute("aria-checked", "false");
   await page.reload();
   // The belt already had one copy under its nickname. Adding the rules
@@ -531,10 +532,7 @@ test("favorites persist, a pinned skill uses the live roll, and the table has no
   await menu.getByRole("button", { name: "Move Survival to first" }).click();
   await menu.getByRole("button", { name: "Close", exact: true }).click();
   await page.reload();
-  if (isMobile) {
-    await favorites.click();
-    await menu.getByRole("button", { name: /^Survival/ }).click();
-  } else await page.getByRole("button", { name: "Favorite · Survival" }).click();
+  await page.getByRole("button", { name: "Favorite · Survival" }).click();
   await expect(page).toHaveURL(/roll\/skills$/);
   await page.getByRole("button", { name: "Pinned 2" }).click();
   await expect(

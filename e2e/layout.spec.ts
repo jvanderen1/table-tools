@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { redoNext } from "./history";
 
 const gary = "./#/tools/gary-grapplesauce-combat/";
 const dice = (page: Page) => page.getByRole("button", { name: /^Dice\b/ });
@@ -91,7 +92,24 @@ for (const [desktop, phone] of [
     await openSheet(page);
     const toolbar = page.getByRole("group", { name: "History and dice" });
     const actions = toolbar.getByRole("button");
-    await expect(actions).toHaveCount(5);
+    const slots = toolbar
+      .getByRole("group", { name: "Pinned favorites" })
+      .getByRole("button");
+    const visible = width >= 720 ? 3 : width >= 352 ? 2 : 1;
+    await expect(slots).toHaveCount(visible);
+    await expect(actions).toHaveCount(visible + (width < 480 ? 4 : 5));
+    await expect(slots.first()).toHaveAccessibleName("Favorite · Athletics");
+    await expect(slots.first()).toContainText("+13");
+    if (visible > 1) await expect(slots.nth(1)).toContainText("1 Moxie");
+    if (visible > 2) await expect(slots.nth(2)).toContainText("Needs a grapple");
+    const clipped = await slots.evaluateAll((buttons) =>
+      buttons.flatMap((button) =>
+        [...button.querySelectorAll("span.truncate")]
+          .filter((span) => span.scrollWidth > span.clientWidth + 1)
+          .map((span) => span.textContent),
+      ),
+    );
+    expect(clipped).toEqual([]);
     const stats = page.getByRole("region", { name: "Gary’s stats" });
     const values = await stats.locator(":scope > div > button").evaluateAll((buttons) =>
       buttons.map((button) =>
@@ -112,13 +130,20 @@ for (const [desktop, phone] of [
     for (const controls of [actions, tabs]) {
       const issues = await controls.evaluateAll((buttons) =>
         buttons.flatMap((button) => {
-          const icon = button.querySelector("svg")!.getBoundingClientRect();
-          const label = button.querySelector("span")!.getBoundingClientRect();
           const box = button.getBoundingClientRect();
-          const gap =
-            innerWidth < 640
-              ? icon.x + icon.width / 2 - label.x - label.width / 2
-              : icon.y + icon.height / 2 - label.y - label.height / 2;
+          const icon = button.querySelector("svg")!.getBoundingClientRect();
+          const label = button.querySelector("span")?.getBoundingClientRect();
+          const center = (rect: DOMRect) => rect.y + rect.height / 2;
+          const inBar = button.closest("[data-combat-toolbar]");
+          const gap = inBar
+            ? Math.max(
+                ...[icon, label].map((rect) =>
+                  rect && rect.width > 1 ? Math.abs(center(rect) - center(box)) : 0,
+                ),
+              )
+            : innerWidth < 640
+              ? icon.x + icon.width / 2 - label!.x - label!.width / 2
+              : center(icon) - center(label!);
           return Math.abs(gap) > 1 ||
             box.width < 44 ||
             box.height < 44 ||
@@ -448,7 +473,7 @@ test("Gary waits for each strike call and stays quiet on damage and history", as
   await button("Undo").click();
   await button("Undo").click();
   await expect(button("Miss")).toBeVisible();
-  await button(/^Redo/).click();
+  await redoNext(page);
   await expect(button(/^Damage at table/)).toBeVisible();
   expect(await reaction()).toBe("idle");
 });
@@ -486,7 +511,7 @@ test("a hit plays once and leaves Gary in the right stance", async ({ page }) =>
   await expect(hp).toHaveAttribute("aria-valuenow", "103");
   await expect(figure).toHaveAttribute("data-stance", "ready");
   expect(await figure.getAttribute("data-reaction")).toEqual("idle");
-  await page.getByRole("button", { name: /^Redo/ }).click();
+  await redoNext(page);
   await expect(hp).toHaveAttribute("aria-valuenow", "43");
   await expect(figure).toHaveAttribute("data-stance", "bloodied");
   expect(await figure.getAttribute("data-reaction")).toEqual("idle");
@@ -635,4 +660,100 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
   await viewer.getByRole("button", { name: "Punch" }).click();
   await expect(viewer.getByText("Preview · Punch")).toBeVisible();
   await compare("gary-punch");
+});
+
+test("the combat bar explains blocked moves and keeps them in place across a grapple and undo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1152, height: 820 });
+  await openSheet(page);
+  const pin = (name: string) =>
+    page.getByRole("button", { name: "Favorite · " + name, exact: true });
+  const lock = pin("Compression Lock");
+  await expect(lock).toBeDisabled();
+  await expect(lock).toHaveAccessibleDescription("Needs a grapple");
+  const spot = await lock.boundingBox();
+  await page.getByRole("button", { name: "Add a grapple", exact: true }).click();
+  await expect(lock).toBeEnabled();
+  await expect(lock).toContainText("1d10+5");
+  expect(await lock.boundingBox()).toEqual(spot);
+  await lock.click();
+  await expect(page.getByRole("button", { name: /^Roll 1d10\+5/ })).toBeEnabled();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(lock).toBeDisabled();
+  expect(await lock.boundingBox()).toEqual(spot);
+  await dice(page).click();
+  await pin("Haymaker").click();
+  await expect(tray(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Use Haymaker/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Set Moxie, 5 of 5" })).toBeVisible();
+  await pin("Athletics").click();
+  await expect(page).toHaveURL(/roll\/skills$/);
+  await expect(dice(page).locator("[data-roll-total]")).toHaveText(/^\d+$/);
+  expect(await lock.boundingBox()).toEqual(spot);
+});
+
+test("a device can keep a different first pin, then return to the shared order", async ({
+  page,
+}) => {
+  await openSheet(page);
+  const favorites = page.getByRole("button", { name: "Favorites", exact: true });
+  const first = page
+    .getByRole("group", { name: "Pinned favorites" })
+    .getByRole("button")
+    .first();
+  const panel = page.getByRole("dialog", { name: "Favorites" });
+  const toggle = panel.getByRole("switch", { name: "Customize on this device" });
+  const open = async () => {
+    await favorites.click();
+    await panel.getByRole("button", { name: "Edit favorites" }).click();
+  };
+  const close = () => panel.getByRole("button", { name: "Close", exact: true }).click();
+  await open();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await panel.getByRole("button", { name: "Done" }).click();
+  await panel.getByRole("button", { name: "Move Haymaker to first" }).click();
+  await close();
+  await page.reload();
+  await expect(first).toHaveAccessibleName("Favorite · Haymaker");
+  await open();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await close();
+  await expect(first).toHaveAccessibleName("Favorite · Athletics");
+  await open();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await close();
+  await expect(first).toHaveAccessibleName("Favorite · Haymaker");
+});
+
+test("a phone shows a move’s live damage in Favorites and makes room for a long pin", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSheet(page);
+  const pins = page.getByRole("group", { name: "Pinned favorites" }).getByRole("button");
+  await expect(pins).toHaveCount(2);
+  await page.getByRole("tab", { name: "Status", exact: true }).click();
+  await page.getByRole("button", { name: "Add a grapple", exact: true }).click();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Favorites" });
+  const lock = panel.getByRole("button", { name: /^Compression Lock/ });
+  await expect(lock).toContainText("1d10+5");
+  await panel.getByRole("button", { name: "Move Compression Lock to first" }).click();
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(pins).toHaveCount(1);
+  await expect(pins).toHaveAccessibleName("Favorite · Compression Lock");
+  await expect(pins).toContainText("1d10+5");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(pins).toBeDisabled();
+  await expect(pins).toContainText("Needs a grapple");
+  const fits = await pins
+    .locator(".truncate")
+    .evaluateAll((labels) =>
+      labels.every((label) => label.scrollWidth <= label.clientWidth + 1),
+    );
+  expect(fits).toBe(true);
 });

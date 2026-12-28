@@ -22,7 +22,9 @@ You can play without an account. On the device with your latest save, tap **Sign
 
 If the installed app still shows the old header, reopen it while online and tap **Reload** when the update appears. Keep the app installed and save a backup before switching sites. Each site has its own local copy.
 
-Gary’s combat sheet, gear, coins, biography, custom moves, playbooks, rolls, checkpoints and session recaps follow you. Each browser keeps its own favorites, tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
+Gary’s combat sheet, gear, coins, biography, custom moves, playbooks, rolls, shared favorites, checkpoints and session recaps follow you. Each browser keeps its own tabs, preferences, undo history and API keys. Signing out stops sync and leaves your save on the device.
+
+For a different set of shortcuts on your phone, tap the star in the bottom bar, choose **Edit favorites** and turn on **Customize on this device**. The first time, the app copies your shared list. Turn the setting off to return to the shared list. The phone remembers both lists.
 
 Play offline as usual. When you reconnect, edits to different sections merge. If both devices changed the same section, tap **Conflict** at the top of the screen to compare the changes and choose a version for each conflict. Restoring a backup pauses sync until you sign in again.
 

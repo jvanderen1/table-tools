@@ -103,7 +103,9 @@ Everything important is in IndexedDB under `table-tools:gary-grapplesauce-combat
 
 The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts`), so every change (damage, rests, plan “Spend” buttons, Moxie taps, conditions, gear edits) lands on a timeline saved next to the value (`sheet-history`, `inventory-history`, last 40 steps each).
 
-- Tap the star in the bottom toolbar to pin moves, rolls and items on this device. On desktop, the first two pins appear below **Roll initiative**. Open **Table display** above the tabs or from **More** on a phone. A short message names the change you reversed.
+- The bottom bar shows up to three favorites on desktop and one or two on a phone. Tap a skill to roll it, a move to open its plan or an item to review it before use. The star opens all favorites. Use the up arrow to move a favorite to the first slot.
+- In **Edit favorites**, turn on **Customize on this device** to keep a separate list here. Shared favorites sync with your sheet when you sign in.
+- On narrow screens, open **History → Undo log** for **Redo**. A short message names the change you reversed. Open **Table display** above the tabs or from **More** on a phone.
 - **History → Undo log** merges both timelines by time, labelled in plain words (“HP 103 → 88”, “Added Torch”). **Go back** undoes that change and everything after it; undone steps stay listed with **Redo** until a new change replaces them. **Clear history** drops the whole stack (undo and redo) and leaves the current sheet and gear alone.
 - **Saves** keeps a checkpoint before long rests, sheet resets, gear changes that alter max HP and selective restores. Resolving a sync conflict saves both versions. **Sessions** tracks combat from start to finish across reloads. Damage dealt includes in-app strike and follow-up damage. A physical damage roll counts as a roll with no assumed damage total.
 - Each sheet edit gets its own step. Gear edits to the same field within four seconds share one step.

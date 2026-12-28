@@ -19,7 +19,7 @@ import {
   runTransaction,
   serverTimestamp,
 } from "firebase/firestore";
-import { readRevision } from "./data";
+import { cloudData, readRevision } from "./data";
 import type { Cloud } from "./session";
 import { syncJournal, type JournalStatus } from "./journalSync";
 import { checkedEntry } from "./journal";
@@ -52,7 +52,8 @@ export function firebaseClient(config: FirebaseOptions) {
         );
       },
       async commit(expected, data) {
-        if (new TextEncoder().encode(JSON.stringify(data)).byteLength > 995_000) {
+        const encoded = cloudData(data);
+        if (new TextEncoder().encode(JSON.stringify(encoded)).byteLength > 995_000) {
           throw new Error("Save is too large");
         }
         return runTransaction(db, async (transaction) => {
@@ -63,7 +64,12 @@ export function firebaseClient(config: FirebaseOptions) {
             return { saved: false, latest: current };
           }
           const latest = { revision: expected + 1, data };
-          transaction.set(ref, { ...latest, schema: 1, updatedAt: serverTimestamp() });
+          transaction.set(ref, {
+            revision: latest.revision,
+            data: encoded,
+            schema: 1,
+            updatedAt: serverTimestamp(),
+          });
           return { saved: true, latest };
         });
       },
@@ -94,7 +100,11 @@ export function firebaseClient(config: FirebaseOptions) {
           },
           async write(add, remove) {
             const batch = writeBatch(db);
-            for (const entry of add) batch.set(doc(ref, entry.id), entry);
+            for (const entry of add)
+              batch.set(
+                doc(ref, entry.id),
+                entry.kind === "save" ? { ...entry, data: cloudData(entry.data) } : entry,
+              );
             for (const id of remove) batch.delete(doc(ref, id));
             await batch.commit();
           },

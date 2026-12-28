@@ -1,10 +1,22 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, CircleMinus, Dices, Grab, ShieldHalf } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CircleMinus,
+  Dices,
+  Grab,
+  ShieldHalf,
+  Play,
+  PersonStanding,
+} from "lucide-react";
 import { syncAvailable, useSyncStatus } from "../../../lib/sync";
 import { storeGet, subscribeWrites } from "../../../lib/kv";
 import { cx } from "../../../lib/cx";
 import { prefix } from "../../../lib/sync/data";
+import { ToggleButton } from "../../../ui";
+import { usePortraitMode, useIdleMotion, useStillPoses } from "../portraitMode";
+import { GaryAvatar } from "./GaryAvatar";
 import { meta } from "../meta";
 import {
   DEFAULT_SHEET,
@@ -37,6 +49,12 @@ function useValue<T>(key: string, fallback: T): T {
 /** A projection of the local mirror. No control, preference or history writers mount here. */
 export function TableDisplay() {
   const sync = useSyncStatus();
+  const mode = usePortraitMode();
+  const idle = useIdleMotion();
+  const still = useStillPoses();
+  const [override, setOverride] = useState<boolean>();
+  const animated = override ?? (mode !== "off" && idle);
+  const AnimationIcon = animated ? Check : still ? PersonStanding : Play;
   const sheet = normalizeSheet(useValue("sheet", DEFAULT_SHEET));
   const gary = computeGary(
     normalizeInventory(useValue("inventory", DEFAULT_INVENTORY)).items,
@@ -77,148 +95,177 @@ export function TableDisplay() {
   return (
     <main
       aria-label="Table display"
-      className="mx-auto flex min-h-dvh max-w-6xl flex-col justify-center gap-5 px-4 py-6 sm:px-8"
+      className="mx-auto grid min-h-dvh max-w-6xl grid-cols-[min(36%,10rem)_minmax(0,1fr)] content-center gap-3 px-4 py-3 sm:gap-6 sm:px-8 sm:py-5 md:grid-cols-[min(31%,20rem)_minmax(0,1fr)] lg:gap-x-10"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-        <div className="flex items-center gap-3">
-          <img
-            alt=""
-            src={meta.portrait}
-            className="size-14 rounded-full border border-gold object-cover"
-          />
+      <div className="self-center md:row-span-2">
+        <GaryAvatar
+          table
+          animated={animated}
+          sheet={sheet}
+          bloodiedAt={gary.bloodiedAt}
+          painting={
+            <img
+              src={`${import.meta.env.BASE_URL}brand/gary-guard.jpg`}
+              alt=""
+              width={560}
+              height={750}
+              className="size-full object-cover"
+            />
+          }
+        />
+      </div>
+      <header className="flex flex-col items-start justify-center gap-1 sm:gap-2 md:flex-row md:items-center md:justify-between md:border-b md:border-line md:pb-4">
+        <div>
+          <h1 className="text-lg font-semibold leading-tight text-gold-soft sm:text-2xl lg:text-3xl">
+            {meta.shortTitle}
+          </h1>
+          <span
+            className={cx(
+              "text-sm",
+              sync.status === "synced" ? "text-verdant" : "text-muted",
+            )}
+          >
+            Read only · {status}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 md:shrink-0">
+          <ToggleButton
+            pressed={animated}
+            onClick={() => setOverride(!animated)}
+            className="inline-flex items-center gap-2 px-3 text-sm"
+          >
+            <AnimationIcon className="size-4" aria-hidden />
+            {still ? "Live pose" : "Animate Gary"}
+          </ToggleButton>
+          <Link
+            to={"/tools/" + meta.id}
+            className="inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-ink"
+          >
+            <ArrowLeft className="size-4" />
+            Exit display
+          </Link>
+        </div>
+      </header>
+      <div className="col-span-full grid min-w-0 gap-3 sm:gap-6 md:col-span-1">
+        <section
+          aria-label="Vitals"
+          className="grid grid-cols-3 divide-x divide-line text-center text-muted"
+        >
           <div>
-            <h1 className="text-xl font-semibold text-gold-soft sm:text-3xl">
-              {meta.shortTitle}
-            </h1>
-            <span
+            <div>HP</div>
+            <strong
               className={cx(
-                "text-sm",
-                sync.status === "synced" ? "text-verdant" : "text-muted",
+                "text-4xl tabular-nums sm:text-6xl lg:text-7xl",
+                isBloodied(hp, gary) ? "text-crimson-soft" : "text-ink",
               )}
             >
-              Read only · {status}
-            </span>
+              {hp}
+            </strong>
+            <p>
+              of {gary.hpMax}
+              {sheet.tempHp > 0 ? " · +" + sheet.tempHp + " temp" : ""}
+            </p>
           </div>
-        </div>
-        <Link
-          to={"/tools/" + meta.id}
-          className="inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-ink"
-        >
-          <ArrowLeft className="size-4" />
-          Exit display
-        </Link>
-      </header>
-      <section
-        aria-label="Vitals"
-        className="grid grid-cols-3 divide-x divide-line text-center text-muted"
-      >
-        <div>
-          <div>HP</div>
-          <strong
-            className={cx(
-              "text-4xl tabular-nums sm:text-7xl",
-              isBloodied(hp, gary) ? "text-crimson-soft" : "text-ink",
-            )}
-          >
-            {hp}
-          </strong>
-          <p>
-            of {gary.hpMax}
-            {sheet.tempHp > 0 ? " · +" + sheet.tempHp + " temp" : ""}
-          </p>
-        </div>
-        <div>
-          <div className="flex items-center justify-center gap-1">
-            <ShieldHalf aria-hidden className="size-4" />
-            AC
-          </div>
-          <strong className="text-4xl text-ink tabular-nums sm:text-7xl">{base}</strong>
-          {covered !== null && <p className="text-verdant">{covered} vs others</p>}
-        </div>
-        <div>
-          <div>Moxie</div>
-          <strong className="text-4xl text-gold-soft tabular-nums sm:text-7xl">
-            {sheet.moxie}
-          </strong>
-          <p>of {MOXIE_MAX}</p>
-        </div>
-      </section>
-      <section
-        aria-label="This turn"
-        className="grid grid-cols-2 gap-2 rounded-xl bg-surface p-3 sm:grid-cols-4 sm:p-5"
-      >
-        {(["action", "bonus", "reaction"] as const).map((part) => {
-          const available = !locked && !sheet.turn[part];
-          const Icon = available ? Check : CircleMinus;
-          return (
-            <div key={part} className="py-1 text-center">
-              <p className="text-sm text-muted">{economyLabel(part)}</p>
-              <strong
-                className={cx(
-                  "flex items-center justify-center gap-1 text-lg sm:text-2xl",
-                  available ? "text-verdant" : "text-muted",
-                )}
-              >
-                <Icon aria-hidden className="size-5" />
-                {sheet.turn[part] ? "Used" : locked ? "Blocked" : "Ready"}
-              </strong>
+          <div>
+            <div className="flex items-center justify-center gap-1">
+              <ShieldHalf aria-hidden className="size-4" />
+              AC
             </div>
-          );
-        })}
-        <div className="py-1 text-center">
-          <div className="text-sm text-muted">Grapples</div>
-          <strong className="flex items-center justify-center gap-2 text-lg sm:text-2xl">
-            <Grab aria-hidden className="size-5 text-gold-soft" />
-            {sheet.grappleCount} / 2
-          </strong>
-        </div>
-      </section>
-      <div className="grid gap-4 sm:grid-cols-[1fr_1.25fr] sm:gap-8">
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-gold-soft">Conditions</h2>
-          <p
-            className={cx(
-              "text-lg",
-              conditions.length ? "text-crimson-soft" : "text-muted",
-            )}
-          >
-            {[...new Set(conditions)].join(" · ") || "None"}
-          </p>
-          <h2 className="text-lg font-semibold text-gold-soft">Buffs</h2>
-          <p className={cx("text-lg", buffs.length ? "text-verdant" : "text-muted")}>
-            {buffs.join(" · ") || "None"}
-          </p>
+            <strong className="text-4xl text-ink tabular-nums sm:text-6xl lg:text-7xl">
+              {base}
+            </strong>
+            {covered !== null && <p className="text-verdant">{covered} vs others</p>}
+          </div>
+          <div>
+            <div>Moxie</div>
+            <strong className="text-4xl text-gold-soft tabular-nums sm:text-6xl lg:text-7xl">
+              {sheet.moxie}
+            </strong>
+            <p>of {MOXIE_MAX}</p>
+          </div>
         </section>
         <section
-          aria-label="Latest roll"
-          aria-live="polite"
-          className="flex min-h-44 min-w-0 flex-col justify-center gap-1 rounded-xl border border-gold/30 bg-well p-4 text-center"
+          aria-label="This turn"
+          className="grid grid-cols-2 gap-x-2 rounded-xl bg-surface p-2 sm:grid-cols-4 sm:p-3 lg:p-5"
         >
-          <div className="flex items-center justify-center gap-2 text-sm text-muted">
-            <Dices className="size-4" aria-hidden />
-            Latest roll
+          {(["action", "bonus", "reaction"] as const).map((part) => {
+            const available = !locked && !sheet.turn[part];
+            const Icon = available ? Check : CircleMinus;
+            return (
+              <div key={part} className="py-1 text-center">
+                <p className="text-sm text-muted">{economyLabel(part)}</p>
+                <strong
+                  className={cx(
+                    "flex items-center justify-center gap-1 text-lg lg:text-2xl",
+                    available ? "text-verdant" : "text-muted",
+                  )}
+                >
+                  <Icon aria-hidden className="size-5" />
+                  {sheet.turn[part] ? "Used" : locked ? "Blocked" : "Ready"}
+                </strong>
+              </div>
+            );
+          })}
+          <div className="py-1 text-center">
+            <div className="text-sm text-muted">Grapples</div>
+            <strong className="flex items-center justify-center gap-2 text-lg lg:text-2xl">
+              <Grab aria-hidden className="size-5 text-gold-soft" />
+              {sheet.grappleCount} / 2
+            </strong>
           </div>
-          {latest ? (
-            <div key={latest.id} className="animate-pop-in [overflow-wrap:anywhere]">
-              <h2 className="text-xl">{latest.label}</h2>
-              <p
-                className={cx(
-                  "text-5xl font-bold sm:text-6xl",
-                  latest.flag === "crit"
-                    ? "text-verdant"
-                    : latest.flag
-                      ? "text-crimson-soft"
-                      : "text-gold-soft",
-                )}
-              >
-                {latest.result ?? latest.total}
-              </p>
-              <p className="mt-2 text-muted">{latest.breakdown}</p>
-            </div>
-          ) : (
-            <p className="text-muted">Waiting for a roll</p>
-          )}
         </section>
+        <div className="grid grid-cols-[1fr_1.25fr] gap-3 sm:gap-4 lg:gap-8">
+          <section className="min-w-0 space-y-1 wrap-anywhere sm:space-y-3">
+            <h2 className="font-semibold text-gold-soft sm:text-lg">Conditions</h2>
+            <p
+              className={cx(
+                "text-base sm:text-lg",
+                conditions.length ? "text-crimson-soft" : "text-muted",
+              )}
+            >
+              {[...new Set(conditions)].join(" · ") || "None"}
+            </p>
+            <h2 className="font-semibold text-gold-soft sm:text-lg">Buffs</h2>
+            <p
+              className={cx(
+                "text-base sm:text-lg",
+                buffs.length ? "text-verdant" : "text-muted",
+              )}
+            >
+              {buffs.join(" · ") || "None"}
+            </p>
+          </section>
+          <section
+            aria-label="Latest roll"
+            aria-live="polite"
+            className="flex min-h-32 min-w-0 flex-col justify-center gap-1 rounded-xl border border-gold/30 bg-well p-2 text-center sm:min-h-44 sm:p-4"
+          >
+            <div className="flex items-center justify-center gap-2 text-sm text-muted">
+              <Dices className="size-4" aria-hidden />
+              Latest roll
+            </div>
+            {latest ? (
+              <div key={latest.id} className="animate-pop-in [overflow-wrap:anywhere]">
+                <h2 className="text-base sm:text-xl">{latest.label}</h2>
+                <p
+                  className={cx(
+                    "text-5xl font-bold sm:text-6xl",
+                    latest.flag === "crit"
+                      ? "text-verdant"
+                      : latest.flag
+                        ? "text-crimson-soft"
+                        : "text-gold-soft",
+                  )}
+                >
+                  {latest.result ?? latest.total}
+                </p>
+                <p className="mt-2 text-sm text-muted sm:text-base">{latest.breakdown}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted sm:text-base">Waiting for a roll</p>
+            )}
+          </section>
+        </div>
       </div>
     </main>
   );

@@ -30,8 +30,8 @@ struct Surface {
 }
 `;
 
-// Only the opened, moving full-size viewer requests a device. No GPU is
-// required for the sheet, reduced motion, or offline play.
+// Only the viewer and wide Table display request a device. Small figures
+// and reduced motion use the CPU, which also handles unavailable GPUs.
 export async function createGpu(
   canvas: HTMLCanvasElement,
   texture: ImageData,

@@ -1,5 +1,4 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import {
   BicepsFlexed,
   Grab,
@@ -8,9 +7,9 @@ import {
   Sparkles,
   Swords,
 } from "lucide-react";
-import { Button, Drawer } from "../../../ui";
+import { Button } from "../../../ui";
 import type { Undoable } from "../../../lib/useUndoableState";
-import { type PortraitMode, useStillPoses } from "../portraitMode";
+import { type PortraitMode, useIdleMotion, useStillPoses } from "../portraitMode";
 import type { Sheet } from "../rules/sheet";
 import {
   conditionFor,
@@ -52,13 +51,6 @@ const examples = [
   ["stagger", "Stunned", Sparkles],
 ] as const;
 
-const desktop = "(min-width: 64rem)";
-function watchWidth(listener: () => void) {
-  const media = window.matchMedia(desktop);
-  media.addEventListener("change", listener);
-  return () => media.removeEventListener("change", listener);
-}
-
 function Figure({
   texture,
   health,
@@ -66,6 +58,8 @@ function Figure({
   portrait = false,
   still,
   preview,
+  table,
+  large = false,
 }: {
   texture: ImageData | null;
   health: GaryCondition;
@@ -73,24 +67,23 @@ function Figure({
   portrait?: boolean;
   still: boolean;
   preview?: boolean;
+  table?: boolean;
+  large?: boolean;
 }) {
-  // Keep the mesh and its shared texture mounted. Only this subtree draws
-  // frames, and only between the start and end of a single gesture.
+  const idle = useIdleMotion();
+  // Only this subtree updates React during a gesture. Idle motion draws directly.
   const [frame, setFrame] = useState<{ cue: Cue; progress: number } | null>(null);
   useEffect(() => {
     if (!cue || still) return;
-    // Start the preview on its first painted frame. Shader setup or a slow
-    // tap handler shouldn't consume the wind-up. Bound the extra time on
-    // slow hardware so interrupted or hidden previews never play a backlog.
+    // A sheet edit or shader setup can delay the first paint. Give the
+    // wind-up a chance to play, but never trail the action by over 180 ms.
     const duration = timing[cue.action].ms;
     let request: number;
     let elapsed = 0;
     let previous = performance.now();
     const draw = (now: number) => {
       const age = Math.max(0, Date.now() - cue.at);
-      elapsed = preview
-        ? Math.max(age - 180, elapsed + Math.min(40, Math.max(0, now - previous)))
-        : age;
+      elapsed = Math.max(age - 180, elapsed + Math.min(40, Math.max(0, now - previous)));
       previous = now;
       const progress = document.hidden ? 1 : Math.min(1, elapsed / duration);
       setFrame({ cue, progress });
@@ -98,7 +91,7 @@ function Figure({
     };
     request = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(request);
-  }, [cue, still, preview]);
+  }, [cue, still]);
   const progress =
     still && preview && cue
       ? timing[cue.action].peak
@@ -112,7 +105,8 @@ function Figure({
     <GaryFigure
       source={front}
       texture={texture}
-      large={!!preview}
+      large={!!preview || large}
+      idle={!!table || idle}
       still={still}
       cue={cue}
       health={health}
@@ -187,75 +181,113 @@ function Studio({
   );
 }
 
+export type CompanionProps = {
+  mode: Exclude<PortraitMode, "off"> | "table" | "viewer";
+  history?: Undoable<Sheet>;
+  sheet: Sheet;
+  bloodiedAt: number;
+  fallback?: ReactNode;
+  large?: boolean;
+};
+
+// Only the editable sheet has local moves. A display follows the saved
+// stance without replaying rolls or reactions from another window.
+function SheetFigure({
+  history,
+  bloodiedAt,
+  ...props
+}: {
+  history: Undoable<Sheet>;
+  bloodiedAt: number;
+  texture: ImageData | null;
+  health: GaryCondition;
+  still: boolean;
+  portrait: boolean;
+}) {
+  const cue = useReaction(history, props.still, bloodiedAt);
+  return <Figure {...props} cue={cue} />;
+}
+
+// Both views use the same 4 MB texture. Release it when the last view closes.
+let pixels: ImageData | "failed" | null = null;
+const currentPainting = () => pixels;
+let painting: HTMLImageElement | null = null;
+const subscribers = new Set<() => void>();
+function loadPainting() {
+  if (painting) painting.src = front;
+}
+function subscribePainting(listener: () => void) {
+  subscribers.add(listener);
+  if (!painting) {
+    const image = new Image();
+    painting = image;
+    image.onerror = () => {
+      pixels = "failed";
+      window.addEventListener("online", loadPainting, { once: true });
+      subscribers.forEach((notify) => notify());
+    };
+    image.onload = () => {
+      pixels = readPainting(image) ?? "failed";
+      subscribers.forEach((notify) => notify());
+    };
+    loadPainting();
+  }
+  return () => {
+    subscribers.delete(listener);
+    if (subscribers.size || !painting) return;
+    window.removeEventListener("online", loadPainting);
+    painting.onerror = painting.onload = null;
+    painting = null;
+    pixels = null;
+  };
+}
+
 export default function GaryCompanion({
   mode,
   history,
   sheet,
   bloodiedAt,
-  portraitHost,
   fallback,
-}: {
-  mode: Exclude<PortraitMode, "off">;
-  history: Undoable<Sheet>;
-  sheet: Sheet;
-  bloodiedAt: number;
-  portraitHost?: HTMLElement | null;
-  fallback: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [texture, setTexture] = useState<ImageData | null>(null);
-  useEffect(() => {
-    const image = new Image();
-    const retry = () => {
-      image.src = front;
-    };
-    image.onerror = () => {
-      setFailed(true);
-      window.addEventListener("online", retry, { once: true });
-    };
-    image.onload = () => {
-      setTexture(readPainting(image));
-      setFailed(false);
-    };
-    image.src = front;
-    return () => {
-      window.removeEventListener("online", retry);
-      image.onerror = image.onload = null;
-    };
-  }, []);
+  large,
+}: CompanionProps) {
+  const texture = useSyncExternalStore(subscribePainting, currentPainting);
   const still = useStillPoses();
-  const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(desktop).matches);
-  const cue = useReaction(history, still, bloodiedAt);
+  if (texture === "failed")
+    return mode === "viewer" ? (
+      <p role="status">Reconnect to load Gary’s portrait.</p>
+    ) : (
+      fallback
+    );
   const health = conditionFor(sheet, bloodiedAt);
-  const label = stanceLabel(sheet, bloodiedAt);
-  if (failed) return fallback;
-  const compact = mode === "portrait";
-  const button = (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      aria-label={`View Gary’s full body · ${label}`}
-      title="View Gary and try reactions"
-      className={compact ? "gary-face" : "gary-full"}
-      onClick={() => setOpen(true)}
-    >
-      <Figure
+  if (mode === "viewer") {
+    return (
+      <Studio
         texture={texture}
         health={health}
-        cue={cue}
-        portrait={compact}
+        label={stanceLabel(sheet, bloodiedAt)}
         still={still}
       />
-    </button>
-  );
+    );
+  }
+  if (!history)
+    return (
+      <Figure
+        table
+        large={large}
+        texture={texture}
+        health={health}
+        cue={null}
+        still={still}
+      />
+    );
   return (
-    <>
-      {!wide && portraitHost ? createPortal(button, portraitHost) : button}
-      <Drawer open={open} onClose={() => setOpen(false)} title="Gary Grapplesauce">
-        <Studio texture={texture} health={health} label={label} still={still} />
-      </Drawer>
-    </>
+    <SheetFigure
+      history={history}
+      bloodiedAt={bloodiedAt}
+      portrait={mode === "portrait"}
+      texture={texture}
+      health={health}
+      still={still}
+    />
   );
 }

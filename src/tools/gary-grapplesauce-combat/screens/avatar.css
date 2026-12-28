@@ -1,0 +1,81 @@
+.gary-still {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+}
+.gary-table {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 896/1200;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #171311;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 52%, transparent);
+}
+.gary-face,
+.gary-full {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--color-gold);
+  background: #241b16;
+  box-shadow:
+    0 0 0 2px var(--color-void),
+    0 0 0 3px color-mix(in srgb, var(--color-gold) 38%, transparent);
+}
+.gary-face {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+}
+.gary-full {
+  width: 7.5rem;
+  aspect-ratio: 896/1200;
+  border-radius: 14px;
+}
+.gary-table:hover,
+.gary-face:hover,
+.gary-full:hover {
+  border-color: var(--color-gold-soft);
+}
+@media (width < 64rem) {
+  .gary-still {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-inline: -0.25rem;
+  }
+  @container (width >= 252px) {
+    .gary-still {
+      margin-inline: -0.125rem;
+    }
+  }
+  .gary-face {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .gary-full {
+    width: 5rem;
+    margin-block: 0.5rem;
+  }
+  header:has(.gary-full) h1 {
+    white-space: normal;
+    overflow-wrap: normal;
+    font-size: 1rem;
+  }
+  @container (width < 225px) {
+    .gary-full {
+      /* Keep room for Grapplesauce and the gap, even with a classic scrollbar. */
+      width: clamp(2.75rem, 100cqw - 6.5rem, 3.5rem);
+    }
+    header:has(.gary-still, .gary-face, .gary-full) h1 {
+      white-space: normal;
+      font-size: clamp(0.75rem, 7.5cqw, 0.875rem);
+    }
+    header:has(.gary-still, .gary-face, .gary-full) h1 + div {
+      display: none;
+    }
+  }
+}

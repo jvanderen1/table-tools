@@ -49,7 +49,7 @@ function cachedViewerFiles(page: Page) {
     );
     return keys
       .flat()
-      .filter((entry) => entry.url.includes("/assets/Gary"))
+      .filter((entry) => /\/assets\/Gary(?:Companion-|(?:%20|_|-)Front-)/.test(entry.url))
       .map((entry) => entry.url.split(".").at(-1));
   });
 }
@@ -66,6 +66,52 @@ async function verifyOfflineViewer(page: Page) {
   await expect(viewer.locator("canvas[data-renderer]")).toBeVisible();
 }
 
+test("the offline avatar opens on reconnect and stays available with reactions off", async ({
+  page,
+  context,
+}) => {
+  await page.goto(sheet);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await actor(page).click();
+  const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
+  await expect(viewer.getByRole("status")).toContainText("Connect to the internet");
+  await context.setOffline(false);
+  await expect(viewer.locator("canvas[data-renderer]")).toBeVisible();
+  await expect
+    .poll(() => cachedViewerFiles(page))
+    .toEqual(expect.arrayContaining(["js", "css", "jpg"]));
+  await context.setOffline(true);
+  await page.reload();
+  await expect(actor(page).locator("img")).toBeVisible();
+  await actor(page).click();
+  await expect(viewer.locator("canvas[data-renderer]")).toBeVisible();
+  await page.goto(sheet.replace("/play", "/display"));
+  await actor(page)
+    .locator("img")
+    .evaluate((img: HTMLImageElement) => img.decode());
+  await page.getByRole("button", { name: "Animate Gary" }).click();
+  await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();
+});
+
+test("Table display waits offline when only an older viewer is cached", async ({
+  page,
+  context,
+}) => {
+  await page.goto(sheet.replace("/play", "/display"));
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.evaluate(async () => {
+    const cache = await caches.open("gary-reactions");
+    await cache.put("./assets/GaryCompanion-old.js", new Response(""));
+  });
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Animate Gary" }).click();
+  await expect(actor(page).getByText("Waiting for connection")).toBeVisible();
+  await expect(actor(page).locator("img")).toBeVisible();
+  await context.setOffline(false);
+  await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();
+});
+
 test("Gary waits for connectivity on first use and stays available offline", async ({
   page,
   context,
@@ -75,7 +121,8 @@ test("Gary waits for connectivity on first use and stays available offline", asy
   expect(await cachedViewerFiles(page)).toEqual([]);
   await context.setOffline(true);
   await enablePortrait(page);
-  await expect(actor(page)).toHaveCount(0);
+  await expect(actor(page).locator("img")).toBeVisible();
+  await expect(actor(page).locator("canvas")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Choose a move" })).toBeVisible();
   await context.setOffline(false);
   await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();

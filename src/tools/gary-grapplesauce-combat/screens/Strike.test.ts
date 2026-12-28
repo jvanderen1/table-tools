@@ -1,8 +1,17 @@
 /** @vitest-environment happy-dom */
 import { createElement, Suspense } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as diceEngine from "../../../ui/diceEngine";
 import { GaryCombatTool } from "../Tool";
 import { resolvePage } from "../pages";
 import { type Sheet, DEFAULT_SHEET } from "../rules/sheet";
@@ -56,6 +65,38 @@ it("resumes old HP links, prefers explicit subpages and safely handles unknown r
 });
 
 describe("a guided strike", () => {
+  it.each([
+    [1, "miss", "miss"],
+    [20, "Crit", "punch"],
+  ] as const)(
+    "reveals a natural %i and its reaction together",
+    async (face, stamp, action) => {
+      localStorage.setItem(prefix + "reactions", "full");
+      localStorage.setItem(prefix + "dice-motion", "true");
+      localStorage.setItem(prefix + "dice-sound", "false");
+      vi.mocked(rollDie).mockReturnValueOnce(face);
+      // Keep the throw pending until the player clears it, without loading WebGL.
+      const loader = vi
+        .spyOn(diceEngine, "loadDiceBox")
+        .mockReturnValue(new Promise(() => {}));
+      try {
+        const { container } = await mountTool();
+        const reaction = () =>
+          container.querySelector("svg[data-stance]")?.getAttribute("data-reaction");
+        await waitFor(() => expect(reaction()).toBe("idle"));
+        tap(/^Attack \+9/);
+        tap("Roll to hit");
+        expect(screen.getByText("Rolling to hit…")).toBeTruthy();
+        expect(reaction()).toBe("idle");
+        tap("Clear dice");
+        expect(container.querySelector(".strike-stamp")?.textContent).toBe(stamp);
+        await waitFor(() => expect(reaction()).toBe(action));
+      } finally {
+        loader.mockRestore();
+      }
+    },
+  );
+
   it("calls each hit, rolls damage once, and resumes after the roll log is cleared", async () => {
     const tool = await mountTool();
     tap("Choose a move");

@@ -1,4 +1,10 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   BicepsFlexed,
   Grab,
@@ -11,6 +17,7 @@ import { Button } from "../../../ui";
 import type { Undoable } from "../../../lib/useUndoableState";
 import { type PortraitMode, useIdleMotion, useStillPoses } from "../portraitMode";
 import type { Sheet } from "../rules/sheet";
+import { RollLogContext } from "../rules/rollLog";
 import {
   conditionFor,
   stanceLabel,
@@ -204,7 +211,8 @@ function SheetFigure({
   still: boolean;
   portrait: boolean;
 }) {
-  const cue = useReaction(history, props.still, bloodiedAt);
+  const pendingId = useContext(RollLogContext)?.pendingId ?? null;
+  const cue = useReaction(history, props.still, bloodiedAt, pendingId);
   return <Figure {...props} cue={cue} />;
 }
 

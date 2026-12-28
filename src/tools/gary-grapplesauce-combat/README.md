@@ -8,6 +8,8 @@ Tap Gary’s avatar to open the full-body viewer and try a move without editing 
 
 Gary breathes and glances around between moves. Turn off **Breathing between moves** to keep just the reactions. The idle animation pauses when Gary is offscreen, behind a drawer or in a hidden tab. With reduced motion on, Gary holds still. Tap a move to see its pose and tap again to return to his current stance.
 
+Gary waits for **Hit** or **Miss** before he swings. Only a hit gets an impact flash. On a natural 1 or 20, he reacts when the dice reveal the result. Recording damage, Undo and Redo never replay the swing.
+
 **Table display** shows Gary from head to toe. It starts with a still portrait if reactions or breathing are off. Otherwise, Gary follows the saved sheet’s stance without replaying moves. Use **Animate Gary** to switch views until you leave or reload the display. With reduced motion on, **Live pose** follows his condition without animation.
 
 Conditions change his stance. A bruised eye and split lip show when he’s bloodied. Each level of exhaustion weighs him down unless Dig Deep is active. An unconscious Gary still breathes. Death, paralysis and petrification leave him motionless.

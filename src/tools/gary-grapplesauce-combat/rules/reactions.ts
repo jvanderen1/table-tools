@@ -113,7 +113,7 @@ function incapacitated(sheet: Sheet) {
   return INCAPACITATING_CONDITIONS.some((id) => sheet.conditions[id]);
 }
 
-/** Pick one response for a complete sheet edit. Never reveal a hidden die result. */
+/** Pick one response for a complete sheet edit. The viewer waits for the dice to land. */
 export function reactionFor(
   before: Sheet,
   after: Sheet,
@@ -140,10 +140,16 @@ export function reactionFor(
   if (after.grappleCount > before.grappleCount) return "grapple";
   const swing = after.swings[strike];
   const last = before.swings[strike];
-  if (swing && swing.id !== last?.id) return "punch";
-  if (swing?.call && swing.call !== last?.call)
+  if (swing && (swing.id !== last?.id || swing.call !== last.call)) {
+    // Starting a paid strike can also spend Moxie or a reaction. Neither is
+    // an outcome, so stay in guard until the player or the dice decide it.
+    if (!swing.call) return null;
     return swing.call === "miss" ? "miss" : "punch";
+  }
   if (swing?.shoved && !last?.shoved) return "grapple";
+  // A standalone Haymaker has no swing. Resetting the turn clears it too.
+  if (label === "Haymaker hit") return "punch";
+  if (label === "Haymaker missed") return "miss";
   if (
     (after.digDeepActive && !before.digDeepActive) ||
     (after.turn.haymaker && !before.turn.haymaker)

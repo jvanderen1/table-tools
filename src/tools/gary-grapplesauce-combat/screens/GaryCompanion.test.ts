@@ -65,62 +65,135 @@ it("draws a single brief response to local edits and stays still on undo, redo, 
   expect(remounted.container.querySelector("svg[data-reaction=idle]")).toBeTruthy();
 });
 
-function useActor(still: boolean) {
+function useActor(still: boolean, pendingId: string | null = null) {
   const history = useUndoableState("live-actor", ready, {
     describe: describeSheetChange,
     coalesceMs: 0,
   });
-  return { ...history, cue: useReaction(history, still, 51) };
+  return { ...history, cue: useReaction(history, still, 51, pendingId) };
 }
 
-it("does not punch twice when the hit and damage are confirmed later", () => {
+const lead: Swing = { id: "lead", part: "action", choiceId: "attack", spends: true };
+
+it("waits for the call, stays quiet on damage and lets the player correct a hit", () => {
   vi.useFakeTimers();
   const { result } = renderHook(useActor, { initialProps: false });
-  const swing: Swing = { id: "lead", part: "action", choiceId: "attack", spends: true };
-  act(() => result.current.set({ ...ready, swings: [swing] }));
-  expect(result.current.cue?.action).toBe("punch");
-  vi.advanceTimersByTime(timing.punch.ms + 100);
-  const hit: Swing = { ...swing, call: "hit" };
-  act(() => result.current.set({ ...ready, swings: [hit] }));
+  act(() => result.current.set({ ...ready, swings: [lead] }));
   expect(result.current.cue).toBeNull();
+  vi.advanceTimersByTime(timing.punch.ms + 100);
+  const hit: Swing = { ...lead, call: "hit" };
+  act(() => result.current.set({ ...ready, swings: [hit] }));
+  expect(result.current.cue).toMatchObject({ action: "punch", at: Date.now() });
+  vi.advanceTimersByTime(timing.punch.ms + 100);
   act(() => result.current.set({ ...ready, swings: [{ ...hit, damage: "table" }] }));
   expect(result.current.cue).toBeNull();
-});
-
-it("follows a quick second strike and a knockdown from the moving pose", () => {
-  vi.useFakeTimers();
-  const { result } = renderHook(useActor, { initialProps: false });
-  const swing: Swing = { id: "lead", part: "action", choiceId: "attack", spends: true };
-  act(() => result.current.set({ ...ready, swings: [swing] }));
-  const first = result.current.cue;
-  expect(first).toMatchObject({ action: "punch", otherHand: false });
-  const hit: Swing = { ...swing, call: "hit" };
-  act(() => result.current.set({ ...ready, swings: [hit] }));
-  expect(result.current.cue).toBe(first);
-  const scored: Swing = { ...hit, damage: "table" };
-  act(() => result.current.set({ ...ready, swings: [scored] }));
-  expect(result.current.cue).toBe(first);
-
-  const halfway = Math.floor(timing.punch.ms / 2);
-  const progress = halfway / timing.punch.ms;
-  vi.advanceTimersByTime(halfway);
-  const swings = [scored, { ...swing, id: "cross", spends: false }];
-  act(() => result.current.set({ ...ready, swings }));
-  const second = result.current.cue;
-  expect(second).toMatchObject({ action: "punch", otherHand: true });
-  expect(second?.from).toEqual(poseAt("ready", "punch", progress));
-
-  vi.advanceTimersByTime(halfway);
-  act(() => result.current.set({ ...ready, swings, hp: 0 }));
-  expect(result.current.cue?.action).toBe("fall");
-  expect(result.current.cue?.from).toEqual(
-    poseAt("ready", "punch", progress, second?.from, true),
-  );
   act(() => result.current.undo(2));
   expect(result.current.cue).toBeNull();
-  act(() => result.current.redo(2));
-  expect(result.current.cue).toBeNull();
+  act(() => result.current.set({ ...ready, swings: [{ ...lead, call: "miss" }] }));
+  expect(result.current.cue?.action).toBe("miss");
 });
+
+it.each([
+  ["hit", "punch"],
+  ["miss", "miss"],
+] as const)("holds an automatic %s until the roll is revealed", (call, action) => {
+  vi.useFakeTimers();
+  const { result, rerender } = renderHook((id: string | null) => useActor(false, id), {
+    initialProps: lead.id as string | null,
+  });
+  act(() => result.current.set({ ...ready, swings: [{ ...lead, call }] }));
+  act(() => vi.advanceTimersByTime(3000));
+  expect(result.current.cue).toBeNull();
+  rerender(null);
+  act(() => vi.advanceTimersToNextFrame());
+  const first = result.current.cue;
+  expect(first).toMatchObject({ action, at: Date.now() });
+  rerender("another");
+  rerender(null);
+  act(() => vi.advanceTimersToNextFrame());
+  expect(result.current.cue).toBe(first);
+});
+
+it("does not release an interrupted punch during the next roll", () => {
+  vi.useFakeTimers();
+  const { result, rerender } = renderHook((id: string | null) => useActor(false, id), {
+    initialProps: lead.id as string | null,
+  });
+  const hit: Swing = { ...lead, call: "hit" };
+  const next: Swing = { ...lead, id: "bonus", part: "bonus", choiceId: "one-two" };
+  act(() => result.current.set({ ...ready, swings: [hit] }));
+  act(() => result.current.set({ ...ready, swings: [hit, next] }));
+  rerender(next.id);
+  act(() => vi.advanceTimersToNextFrame());
+  expect(result.current.cue).toBeNull();
+  rerender(null);
+  act(() => vi.advanceTimersToNextFrame());
+  expect(result.current.cue).toBeNull();
+  act(() => result.current.set({ ...ready, swings: [hit, { ...next, call: "miss" }] }));
+  expect(result.current.cue).toMatchObject({ action: "miss", otherHand: true });
+});
+
+it.each(["undo", "still", "fall", "reset"] as const)(
+  "discards a hidden result on %s",
+  (reason) => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(
+      ({ still, id }: { still: boolean; id: string | null }) => useActor(still, id),
+      { initialProps: { still: false, id: lead.id as string | null } },
+    );
+    const hit: Swing = { ...lead, call: "hit" };
+    act(() => result.current.set({ ...ready, swings: [hit] }));
+    if (reason === "undo") {
+      act(() => result.current.undo());
+      act(() => result.current.redo());
+    }
+    if (reason === "still") rerender({ still: true, id: lead.id });
+    if (reason === "fall")
+      act(() => result.current.set({ ...ready, swings: [hit], hp: 0 }));
+    if (reason === "reset") act(() => result.current.set(ready));
+    rerender({ still: false, id: null });
+    act(() => vi.advanceTimersToNextFrame());
+    expect(result.current.cue?.action).toBe(reason === "fall" ? "fall" : undefined);
+  },
+);
+
+it.each([
+  ["hit", "punch"],
+  ["miss", "miss"],
+] as const)(
+  "follows a quick second %s and a knockdown from the moving pose",
+  (call, action) => {
+    vi.useFakeTimers();
+    const { result } = renderHook(useActor, { initialProps: false });
+    const swing: Swing = { ...lead, call };
+    act(() => result.current.set({ ...ready, swings: [swing] }));
+    const first = result.current.cue;
+    expect(first).toMatchObject({ action, otherHand: false });
+    const scored: Swing = call === "hit" ? { ...swing, damage: "table" } : swing;
+    act(() => result.current.set({ ...ready, swings: [scored] }));
+    expect(result.current.cue).toBe(first);
+
+    const halfway = Math.floor(timing[action].ms / 2);
+    const progress = halfway / timing[action].ms;
+    vi.advanceTimersByTime(halfway);
+    const swings = [scored, { ...swing, id: "cross", spends: false }];
+    act(() => result.current.set({ ...ready, swings }));
+    const second = result.current.cue;
+    expect(second).toMatchObject({ action, otherHand: true });
+    expect(second?.from).toEqual(poseAt("ready", action, progress));
+
+    vi.advanceTimersByTime(halfway);
+    act(() => result.current.set({ ...ready, swings, hp: 0 }));
+    expect(result.current.cue?.action).toBe("fall");
+    expect(result.current.cue?.from).toEqual(
+      poseAt("ready", action, progress, second?.from, true),
+    );
+    act(() => result.current.undo(2));
+    expect(result.current.cue).toBeNull();
+    act(() => result.current.redo(2));
+    expect(result.current.cue).toBeNull();
+  },
+);
 
 it("discards pending reactions when motion is reduced or the page is hidden", () => {
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);

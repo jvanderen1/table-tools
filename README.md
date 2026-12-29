@@ -30,9 +30,9 @@ For a different set of shortcuts on your phone, tap the star in the bottom bar, 
 
 On a new device, sign in to load the cloud save. If you’ve already played on that device, save a copy with **Backup → Save backup file** first. Sync keeps changes made on just one side and merges edits to different sections, such as gear and HP.
 
-When both devices change the same section, tap **Conflict** to compare the two versions. HP and Moxie belong to the same combat sheet. Choose **Keep device** or **Keep cloud** for each conflict. The app saves both originals in **History → Saves** before applying your choices. If it can’t save both, sync pauses. History keeps the ten most recent checkpoints.
+When both devices change the same section, tap **Review** on a phone or **Conflict** on desktop to compare the two versions. HP and Moxie belong to the same combat sheet. Choose **Keep device** or **Keep cloud** for each conflict. The app saves both originals in **History → Saves** before applying your choices. If it can’t save both, sync pauses. History keeps the ten most recent checkpoints.
 
-You can keep playing offline. Sync resumes when you reconnect. Restoring a backup pauses sync until you sign in again.
+Open **Device sync** to check when the cloud last confirmed your sheet in this session. History saves sync separately. You can keep playing offline. Sync resumes when you reconnect. Restoring a backup pauses sync until you sign in again.
 
 For a second screen, open [Table display](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/display) on the laptop after signing in. Use your phone to play. The display shows combat stats, turn availability, conditions, buffs and the latest roll. Exit returns to the last tab on that device.
 

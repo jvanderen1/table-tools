@@ -174,10 +174,13 @@ export const INCAPACITATING_CONDITIONS = [
   "unconscious",
 ] as const;
 
+export type AttackTarget = { held: boolean; grappler: boolean };
+
 export function computeConditionEffects(
   flags: ConditionFlags,
   exhaustion: number,
   baseSpeed: number,
+  target?: AttackTarget,
 ): ConditionEffects {
   const on = (id: ConditionId) => Boolean(flags[id]);
   const poisoned = on("poisoned") && !on("petrified");
@@ -194,7 +197,9 @@ export function computeConditionEffects(
   if (on("invisible")) attackAdv.push(r("Invisible", "if they can’t see you"));
   if (on("blinded")) attackDis.push(r("Blinded"));
   if (on("frightened")) attackDis.push(r("Frightened", "while the source is in sight"));
-  if (on("grappled")) attackDis.push(r("Grappled", "vs. anyone but the grappler"));
+  if (target?.held) attackAdv.push(r("Grappler", "held target"));
+  if (on("grappled") && !target?.grappler)
+    attackDis.push(r("Grappled", "vs. anyone but the grappler"));
   if (poisoned) attackDis.push(r("Poisoned"));
   if (prone) attackDis.push(r("Prone"));
   if (on("restrained")) attackDis.push(r("Restrained"));

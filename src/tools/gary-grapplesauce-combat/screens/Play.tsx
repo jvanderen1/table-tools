@@ -237,17 +237,93 @@ function PlayPick({
   );
 }
 
+function PendingMoves({
+  sheet,
+  pendingId,
+  onHaymaker,
+  onSwagger,
+}: {
+  sheet: Sheet;
+  pendingId: string | null;
+  onHaymaker: (hit: boolean) => void;
+  onSwagger: (result: "failed" | "succeeded") => void;
+}) {
+  const { turn } = sheet;
+  const { log } = useRollLog();
+  const [initial] = useState(turn);
+  const check = log.find((entry) => entry.id === (turn.swagger ?? initial.swagger));
+  const waiting = !!turn.swagger && pendingId === turn.swagger;
+  if (!(initial.haymaker || initial.swagger || turn.haymaker || turn.swagger))
+    return null;
+  return (
+    <Stack>
+      <Text>Skipping a decision leaves the Moxie spent.</Text>
+      {(turn.haymaker || initial.haymaker) && (
+        <Stack gap={8}>
+          <h3 className="font-semibold text-gold-soft">
+            Haymaker · {turn.haymaker ? "1 Moxie paid" : "Resolved"}
+          </h3>
+          <Text tone="secondary">
+            Keep playing to roll, or call the result of a punch at the table.
+          </Text>
+          <div className="grid grid-cols-2 gap-2">
+            <Button disabled={!turn.haymaker} onClick={() => onHaymaker(true)}>
+              Hit · refund 1
+            </Button>
+            <Button disabled={!turn.haymaker} onClick={() => onHaymaker(false)}>
+              Miss
+            </Button>
+          </div>
+        </Stack>
+      )}
+      {(turn.swagger || initial.swagger) && (
+        <Stack gap={8}>
+          <h3 className="font-semibold text-gold-soft">
+            {check?.label ?? "Swagger"} ·{" "}
+            {!turn.swagger
+              ? "Resolved"
+              : waiting
+                ? "Rolling…"
+                : (check?.total ?? "Result due")}
+          </h3>
+          <Text tone="secondary">
+            If the check still failed, recover 1 Moxie and mark Swagger used.
+          </Text>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              disabled={!turn.swagger || waiting}
+              onClick={() => onSwagger("failed")}
+            >
+              Still failed
+            </Button>
+            <Button
+              disabled={!turn.swagger || waiting}
+              onClick={() => onSwagger("succeeded")}
+            >
+              Succeeded
+            </Button>
+          </div>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
 function TurnStrip({
   sheet,
   setSheet,
   canAct,
   pendingId,
+  onHaymaker,
+  onSwagger,
   onNewTurn,
 }: {
   sheet: Sheet;
   setSheet: (next: (current: Sheet) => Sheet) => void;
   canAct: boolean;
   pendingId: string | null;
+  onHaymaker: (hit: boolean) => void;
+  onSwagger: (result: "failed" | "succeeded") => void;
   onNewTurn: () => void;
 }) {
   const { turn, toggle } = useTurn();
@@ -261,10 +337,22 @@ function TurnStrip({
   const unfinished = sheet.swings.filter(
     (s) => !s.call || (s.call === "hit" && !s.damage),
   );
-  const rolling = sheet.swings.some((s) => {
-    const result = s.damage ?? s.roll;
-    return result && result !== "table" && result.id === pendingId;
-  });
+  const pending = turn.haymaker || !!turn.swagger;
+  const needsReview = pending || unfinished.length > 0;
+  const rolling =
+    (!!turn.swagger && turn.swagger === pendingId) ||
+    sheet.swings.some((s) => {
+      const result = s.damage ?? s.roll;
+      return result && result !== "table" && result.id === pendingId;
+    });
+  const decisions = (
+    <PendingMoves
+      sheet={sheet}
+      pendingId={pendingId}
+      onHaymaker={onHaymaker}
+      onSwagger={onSwagger}
+    />
+  );
   const fields = parts.map(({ id, label }) => {
     const rolled = sheet.swings.some((swing) => swing.part === id);
     const used = turn[id] || rolled;
@@ -283,7 +371,7 @@ function TurnStrip({
         type="button"
         className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-lg hover:bg-raised/60"
         aria-haspopup="dialog"
-        aria-label={`Edit turn usage. ${fields.map(({ label, state }) => label + " " + state.toLowerCase()).join(", ")}`}
+        aria-label={`Edit turn usage. ${pending ? "Unfinished moves. " : ""}${fields.map(({ label, state }) => label + " " + state.toLowerCase()).join(", ")}`}
         onClick={() => setEditing(true)}
       >
         {fields.map(({ id, label, used, state, Icon }) => (
@@ -300,25 +388,41 @@ function TurnStrip({
             </span>
           </span>
         ))}
-        <Pencil className="mr-1 size-3.5 shrink-0 text-muted" aria-hidden />
+        {pending ? (
+          <TriangleAlert
+            className="mr-1 size-3.5 shrink-0 text-gold"
+            aria-label="Unfinished moves"
+          />
+        ) : (
+          <Pencil className="mr-1 size-3.5 shrink-0 text-muted" aria-hidden />
+        )}
       </button>
       <Button
         variant="secondary"
         className="px-2! text-[0.8125rem]!"
         disabled={!hasTurnActivity(sheet) || rolling}
-        aria-haspopup={unfinished.length ? "dialog" : undefined}
-        onClick={() => (unfinished.length ? setConfirming(true) : onNewTurn())}
+        aria-haspopup={needsReview ? "dialog" : undefined}
+        onClick={() => (needsReview ? setConfirming(true) : onNewTurn())}
       >
         Next turn
       </Button>
       <Drawer
         open={confirming}
-        title="Unfinished strikes"
+        title={
+          pending
+            ? "Unfinished moves"
+            : needsReview
+              ? "Unfinished strikes"
+              : "Ready for next turn"
+        }
         icon={Swords}
         onClose={() => setConfirming(false)}
       >
         <Stack>
-          <Text>Starting the next turn clears these unfinished rolls.</Text>
+          {decisions}
+          {unfinished.length > 0 && (
+            <Text>Starting the next turn clears these unfinished rolls.</Text>
+          )}
           <ul className="divide-y divide-line">
             {unfinished.map((swing) => (
               <li key={swing.id} className="flex justify-between gap-2 py-2 text-sm">
@@ -335,13 +439,18 @@ function TurnStrip({
             Keep playing
           </Button>
           <Button
-            variant="danger"
+            variant={needsReview ? "danger" : "secondary"}
+            disabled={rolling}
             onClick={() => {
               setConfirming(false);
               onNewTurn();
             }}
           >
-            Skip rolls and start next turn
+            {pending
+              ? "Skip decisions and start next turn"
+              : needsReview
+                ? "Skip rolls and start next turn"
+                : "Start next turn"}
           </Button>
         </Stack>
       </Drawer>
@@ -352,6 +461,7 @@ function TurnStrip({
         icon={Pencil}
       >
         <Stack>
+          {decisions}
           <CombatRecap sheet={sheet} inDrawer />
           {sheet.swings.map(
             (swing, index) =>
@@ -692,7 +802,7 @@ export function Play({
     setSheet(
       {
         ...sheet,
-        moxie: sheet.moxie + Number(hit),
+        moxie: Math.min(MOXIE_MAX, sheet.moxie + Number(hit)),
         turn: { ...turn, haymaker: false },
       },
       hit ? "Haymaker hit" : "Haymaker missed",
@@ -824,6 +934,10 @@ export function Play({
     });
   });
 
+  // Keep an in-progress plan mounted for its drafts and selected strike.
+  // An idle Play screen needs no hidden roll log, controls or drawers.
+  if (hidden && phase === "timing") return null;
+
   return (
     <div
       hidden={hidden}
@@ -838,6 +952,8 @@ export function Play({
             setSheet={setSheet}
             pendingId={rollApi.pendingId}
             canAct={!cantAct}
+            onHaymaker={settleHaymaker}
+            onSwagger={settleSwagger}
             onNewTurn={() => {
               resetDecision();
               setSheet(

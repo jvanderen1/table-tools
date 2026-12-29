@@ -28,10 +28,11 @@ export type RollLogEntry = {
 
 /** One face per die. When `kept` is set, the other faces are the ones advantage drops. */
 export function dieFaces(sides: number, values: number[], kept?: number): DieFace[] {
-  return values.map((value) => ({
+  const index = kept == null ? -1 : values.indexOf(kept);
+  return values.map((value, i) => ({
     sides,
     value,
-    ...(kept != null && values.length > 1 && value !== kept ? { dropped: true } : {}),
+    ...(index >= 0 && i !== index ? { dropped: true } : {}),
   }));
 }
 

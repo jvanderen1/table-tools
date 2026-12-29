@@ -528,6 +528,11 @@ test.describe("production routes", () => {
         "Favorites",
         "SettingsDrawer",
         "BackupDrawer",
+        "DiceTray",
+        "ConditionEffects",
+        "BuffEditor",
+        "UndoSteps",
+        "SyncSettings",
         "MoveBrowser",
         "Catalog",
         "Reference",
@@ -871,4 +876,87 @@ test("inventory search, filters and quantity controls fit a short phone", async 
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBe(true);
+});
+
+test("a short phone can review a target and remove an effect from the status summary", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto(gary + "/status");
+  await button("Add a grapple").click();
+  await button("Grappled").click();
+  await tab(page, "Play").click();
+  await button(/^Attack \+9 Disadvantage/).click();
+  const target = page.getByRole("group", { name: "Attack target" });
+  await expect(target).toBeInViewport({ ratio: 1 });
+  const position = await button("Roll to hit").boundingBox();
+  await button("Held target").click();
+  await expect(page.getByText("Advantage and disadvantage cancel")).toBeVisible();
+  await button("My grappler").click();
+  await expect(page.getByText(/Advantage: Grappler/)).toBeVisible();
+  await button("Use my dice").click();
+  const hit = await button("Hit").boundingBox();
+  expect(hit).toMatchObject({ x: position!.x, y: position!.y, height: position!.height });
+  await button(/^Status, .*Grappled/).click();
+  const active = page.getByRole("dialog", { name: "Active effects" });
+  await expect(active).toContainText("Speed 0");
+  await button("Remove Grappled").click();
+  await expect(active).toContainText("No active effects");
+  await active.getByRole("button", { name: "Close" }).click();
+  await expect(button("Grappled")).toHaveAttribute("aria-pressed", "false");
+  await tab(page, "Play").click();
+  await expect(button("Hit")).toBeVisible();
+});
+
+test("Roll resumes the last group locally and an explicit saves link wins", async ({
+  page,
+}) => {
+  await page.goto(gary + "/roll/skills");
+  await expect(tab(page, "Skills")).toHaveAttribute("aria-selected", "true");
+  await tab(page, "Status").click();
+  await page.reload();
+  await tab(page, "Roll").click();
+  await expect(page).toHaveURL(/\/roll\/skills$/);
+  await tab(page, "Checks").click();
+  await tab(page, "Play").click();
+  await tab(page, "Roll").click();
+  await expect(page).toHaveURL(/\/roll\/checks$/);
+  await page.goto(gary + "/roll");
+  await expect(tab(page, "Saves")).toHaveAttribute("aria-selected", "true");
+});
+
+test("the roll log shows each die and reloads a pool without rolling it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.goto(gary + "/play");
+  const trigger = page.getByRole("button", { name: /^Dice(, latest|$)/ });
+  await trigger.click();
+  const tray = page.getByRole("dialog", { name: "Dice", exact: true });
+  const button = (name: string | RegExp) =>
+    tray.getByRole("button", { name, exact: true });
+  await button("Add a d6").click();
+  await button("Lower modifier").click();
+  const roll = button("Roll 1d20 + 1d6 − 1");
+  await roll.click();
+  await button("Add a d12").click();
+  const row = tray.getByRole("listitem").getByRole("button");
+  const initial = await row.textContent();
+  await row.click();
+  await expect(
+    tray.getByRole("list", { name: "Individual dice" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await button("Back to tray").click();
+  await expect(row).toBeFocused();
+  await row.click();
+  await button("Load dice into tray").click();
+  await expect(roll).toBeFocused();
+  expect(await row.textContent()).toBe(initial);
+  await trigger.click();
+  await expect(tray).toBeHidden();
+  await trigger.click();
+  await expect(roll).toBeEnabled();
 });

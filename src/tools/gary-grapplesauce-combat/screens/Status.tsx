@@ -1,48 +1,26 @@
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { GLOSSARY } from "../rules/glossary";
 import {
-  Shield,
   Sparkles,
-  Swords,
-  Zap,
   Circle,
   ShieldCheck,
   CircleCheck,
   type LucideIcon,
   Activity,
   ChevronRight,
-  ChevronsUp,
-  ChevronsDown,
-  Hourglass,
-  BicepsFlexed,
   ShieldHalf,
   Footprints,
   Minus,
   Plus,
-  Info,
   Flame,
 } from "lucide-react";
 import { cx } from "../../../lib/cx";
-import { onIntent } from "../../../lib/pages";
+import { lazyPage, onIntent } from "../../../lib/pages";
 import { screens } from "../pages";
 import { Button, Card, Drawer, IconButton, Stack, Text, Eyebrow } from "../../../ui";
-import {
-  buffName,
-  buffRules,
-  makeBuff,
-  removeBuff,
-  setBuffArmed,
-  upsertBuff,
-  type BuffKind,
-} from "../rules/buffs";
-import {
-  type Ability,
-  type RollEffect,
-  type ConditionEffects,
-  EXHAUSTION_DEATH,
-  ABILITIES,
-} from "../rules/conditions";
-import { reasonText, signed } from "../rules/format";
+import { buffName } from "../rules/buffs";
+import { type ConditionEffects, EXHAUSTION_DEATH } from "../rules/conditions";
+import { signed } from "../rules/format";
 import {
   activeConditions,
   armorClass,
@@ -51,7 +29,6 @@ import {
   effectsFor,
   isBloodied,
   MAX_GRAPPLES,
-  meatShieldCover,
   type Sheet,
   MOXIE_MAX,
 } from "../rules/sheet";
@@ -63,15 +40,6 @@ const ROLL_SHORT = {
   disadvantage: "Dis",
   normal: "",
 } as const;
-
-const TONE_CHIP = {
-  bad: "border-crimson/40 bg-crimson/15 text-crimson-soft",
-  good: "border-verdant/30 bg-verdant/10 text-verdant",
-  neutral: "border-line bg-well/70 text-muted",
-} as const;
-
-const CHIP =
-  "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.8125rem] leading-snug";
 
 type EffectChip = { text: string; short?: string; tone: "bad" | "good" };
 
@@ -181,8 +149,8 @@ const SLOT_CHIP =
   "flex h-11 min-w-0 animate-pop-in items-center rounded-md border px-2 text-[0.8125rem] leading-none";
 
 const NOW_CHIP = {
-  bad: cx(SLOT_CHIP, TONE_CHIP.bad),
-  active: cx(SLOT_CHIP, TONE_CHIP.neutral),
+  bad: cx(SLOT_CHIP, "border-crimson/40 bg-crimson/15 text-crimson-soft"),
+  active: cx(SLOT_CHIP, "border-line bg-well/70 text-muted"),
 };
 
 function StatusSection({
@@ -362,258 +330,6 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
         </button>
       </section>
     </>
-  );
-}
-
-/** `againstGary`: the roll belongs to an enemy, so Advantage is bad news */
-function rollBadge(effect: RollEffect, againstGary = false) {
-  if (effect.roll === "normal") {
-    if (effect.advantage.length > 0 && effect.disadvantage.length > 0) {
-      return <span className={cx(CHIP, TONE_CHIP.neutral)}>Adv + Dis cancel</span>;
-    }
-    return null;
-  }
-  const good = (effect.roll === "advantage") !== againstGary;
-  const Icon = effect.roll === "advantage" ? ChevronsUp : ChevronsDown;
-  return (
-    <span className={cx(CHIP, TONE_CHIP[good ? "good" : "bad"])}>
-      <Icon className="size-3" aria-hidden />
-      {effect.roll === "advantage" ? "Advantage" : "Disadvantage"}
-    </span>
-  );
-}
-
-function rollReasons(effect: RollEffect) {
-  const parts: string[] = [];
-  if (effect.advantage.length > 0) parts.push(`Adv: ${reasonText(effect.advantage)}`);
-  if (effect.disadvantage.length > 0) {
-    parts.push(`Dis: ${reasonText(effect.disadvantage)}`);
-  }
-  return parts.join(" · ");
-}
-
-const EFFECT_ROW =
-  "grid grid-cols-1 gap-1 border-t border-line/70 py-2.5 first:border-t-0 first:pt-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3";
-const EFFECT_LABEL =
-  "flex items-center gap-1.5 text-[0.85rem] text-muted [&>svg]:size-3.5 [&>svg]:text-gold/75";
-const EFFECT_DETAIL = "basis-full text-[0.8rem] leading-snug text-faint";
-
-function EffectRow({
-  label,
-  icon: Icon,
-  value,
-  badge,
-  detail,
-}: {
-  label: ReactNode;
-  icon: LucideIcon;
-  value: ReactNode;
-  badge?: ReactNode;
-  detail?: string;
-}) {
-  return (
-    <div className={EFFECT_ROW}>
-      <div className={EFFECT_LABEL}>
-        <Icon aria-hidden />
-        {label}
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="font-semibold tabular-nums">{value}</span>
-        {badge}
-        {detail ? <div className={EFFECT_DETAIL}>{detail}</div> : null}
-      </div>
-    </div>
-  );
-}
-
-const joinDetail = (...parts: (string | undefined)[]) =>
-  parts.filter(Boolean).join(" · ") || undefined;
-
-export function ConditionEffectsCard({ sheet }: { sheet: Sheet }) {
-  const gary = useGary();
-  const e = effectsFor(sheet, gary);
-  const ac = armorClass(sheet, gary);
-  if (!e.any && !sheet.grappleCount && !e.dead) {
-    return (
-      <Text tone="tertiary">
-        No conditions. Gary has {signed(gary.attack)} to hit, {signed(gary.athletics)}{" "}
-        Athletics,
-        {gary.speed} ft speed and AC {ac.base}.
-      </Text>
-    );
-  }
-
-  if (e.dead) {
-    return (
-      <Text tone="secondary">
-        {diedOf(sheet) === "saves"
-          ? "Gary failed three death saves."
-          : "Gary died at Exhaustion 6."}{" "}
-        His combat stats no longer apply.
-      </Text>
-    );
-  }
-
-  const pen = e.d20Penalty;
-  const penaltyNote = pen > 0 ? `Exhaustion −${pen}` : undefined;
-  return (
-    <div className="flex flex-col">
-      <EffectRow
-        label="Actions"
-        icon={Hourglass}
-        value={e.cantAct.length > 0 ? "None" : "Normal"}
-        badge={
-          e.cantAct.length > 0 ? (
-            <span className={cx(CHIP, TONE_CHIP.bad)}>No Action / BA / Reaction</span>
-          ) : null
-        }
-        detail={
-          e.cantAct.length > 0
-            ? `${reasonText(e.cantAct)} — Moxie options and Bloodied But Unbowed are off`
-            : undefined
-        }
-      />
-      <EffectRow
-        label="Your attacks"
-        icon={Swords}
-        value={`${signed(gary.attack - pen)} to hit`}
-        badge={rollBadge(e.attack)}
-        detail={joinDetail(
-          rollReasons(e.attack),
-          penaltyNote,
-          sheet.grappleCount
-            ? "Grappler gives Gary Advantage against any creature he holds."
-            : undefined,
-        )}
-      />
-      <EffectRow
-        label="Athletics"
-        icon={BicepsFlexed}
-        value={signed(gary.athletics - pen)}
-        badge={rollBadge(e.checks)}
-        detail={joinDetail(
-          rollReasons(e.checks),
-          penaltyNote,
-          e.checkAutoFail.length > 0
-            ? `Auto-fail: ${reasonText(e.checkAutoFail)}`
-            : undefined,
-          e.checks.roll !== "normal" || pen > 0
-            ? "applies to all ability checks"
-            : undefined,
-        )}
-      />
-      <div className={EFFECT_ROW}>
-        <div className={EFFECT_LABEL}>
-          <Shield aria-hidden />
-          Saves
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <div className="grid w-full grid-cols-3 gap-1.5 min-[420px]:grid-cols-6">
-            {ABILITIES.map(({ id, label }) => {
-              const s = e.saves[id];
-              const fail = s.autoFail.length > 0;
-              const changed = fail || pen > 0 || s.effect.roll !== "normal";
-              return (
-                <div
-                  key={id}
-                  className={cx(
-                    "flex flex-col items-center rounded-md border px-0.5 py-1",
-                    fail
-                      ? "border-crimson/50 bg-crimson/20 text-crimson-soft"
-                      : changed
-                        ? "border-crimson/50 bg-well/70"
-                        : "border-line bg-well/70",
-                  )}
-                >
-                  <span
-                    className={cx(
-                      "text-[0.65rem] font-semibold uppercase tracking-wider",
-                      fail ? "text-[inherit]" : "text-faint",
-                    )}
-                  >
-                    {label}
-                  </span>
-                  <span className="text-[0.9rem] font-semibold tabular-nums">
-                    {fail
-                      ? "Fail"
-                      : signed(
-                          gary.saves[id] -
-                            pen +
-                            (id === "dex" ? meatShieldCover(sheet) : 0),
-                        )}
-                    {!fail && s.effect.roll === "disadvantage" ? " Dis" : ""}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <div className={EFFECT_DETAIL}>
-            {joinDetail(
-              e.saves.str.autoFail.length > 0
-                ? `Str/Dex auto-fail: ${reasonText(e.saves.str.autoFail)}`
-                : undefined,
-              e.saves.dex.effect.disadvantage.length > 0
-                ? `Dex Dis: ${reasonText(e.saves.dex.effect.disadvantage)}`
-                : undefined,
-              penaltyNote,
-              sheet.grappleCount > 0 && e.saves.dex.autoFail.length === 0
-                ? `Dex saves are ${signed(gary.saves.dex - pen)} against anyone Gary holds and ${signed(gary.saves.dex - pen + meatShieldCover(sheet))} against everyone else.`
-                : undefined,
-            ) ?? "Unchanged"}
-          </div>
-        </div>
-      </div>
-      <EffectRow
-        label="Attacks vs. Gary"
-        icon={ShieldHalf}
-        value={
-          ac.covered === null
-            ? `AC ${ac.base}`
-            : `AC ${ac.base} vs ${sheet.grappleCount} held · ${ac.covered} vs others`
-        }
-        badge={rollBadge(e.againstNear, true)}
-        detail={joinDetail(
-          sheet.grappleCount
-            ? "Meat Shield gives half cover against anyone Gary isn’t holding. Two grapples still give +2."
-            : undefined,
-          e.againstNear.roll !== e.againstFar.roll
-            ? `Within 5 ft: ${e.againstNear.roll} · Farther: ${e.againstFar.roll}`
-            : undefined,
-          rollReasons(e.againstNear),
-          e.autoCritNear.length > 0
-            ? `Any hit from within 5 ft is a Critical Hit (${reasonText(e.autoCritNear)})`
-            : undefined,
-        )}
-      />
-      <EffectRow
-        label="Speed"
-        icon={Footprints}
-        value={`${e.speed.value} ft`}
-        detail={joinDetail(
-          e.speed.zeroBy.length > 0 ? `0 from ${reasonText(e.speed.zeroBy)}` : undefined,
-          pen > 0 ? `Exhaustion −${5 * (sheet.exhaustion ?? 0)} ft` : undefined,
-          ...e.speed.notes,
-        )}
-      />
-      <EffectRow
-        label="Initiative"
-        icon={Zap}
-        value={signed(gary.initiative - pen)}
-        badge={rollBadge(e.initiative)}
-        detail={joinDetail(rollReasons(e.initiative), penaltyNote)}
-      />
-      {e.resistAll.length > 0 ? (
-        <EffectRow
-          label="Damage"
-          icon={ShieldCheck}
-          value="Resist all"
-          detail={`${reasonText(e.resistAll)} — the HP tab halves damage automatically`}
-        />
-      ) : null}
-      {e.notes.length > 0 ? (
-        <EffectRow label="Also" icon={Info} value="" detail={e.notes.join(" · ")} />
-      ) : null}
-    </div>
   );
 }
 
@@ -996,7 +712,7 @@ export function StatusBar({
   );
 }
 
-const BARDIC_DICE = [6, 8, 10, 12] as const;
+const BuffEditor = lazyPage(() => import("./BuffEditor").then((m) => m.BuffEditor));
 
 function BuffControl({
   sheet,
@@ -1010,19 +726,13 @@ function BuffControl({
   const summary =
     buffs.length === 0 ? "None" : buffs.map((buff) => buffName(buff)).join(" · ");
 
-  function add(kind: BuffKind, extra?: { die?: number; ability?: Ability }) {
-    setSheet((current) => ({
-      ...current,
-      buffs: upsertBuff(current.buffs ?? [], makeBuff(kind, extra)),
-    }));
-  }
-
   return (
     <>
       <button
         type="button"
         className="flex min-h-11 w-full cursor-pointer items-center gap-2 text-left text-sm hover:bg-raised/60"
         aria-haspopup="dialog"
+        {...onIntent(BuffEditor.preload)}
         onClick={() => setOpen(true)}
       >
         <Sparkles className="size-4 shrink-0 text-muted" aria-hidden />
@@ -1036,98 +746,9 @@ function BuffControl({
         title="Buffs on Gary"
         icon={Sparkles}
       >
-        <Stack gap={12}>
-          <Text tone="secondary">
-            Tap a spell someone cast on him. One-shot dice (Guidance, Resistance, Bardic
-            Inspiration) ride the next roll they fit and then drop off. Pause one if that
-            roll should not spend it. Bless and Shield of Faith stay until you remove
-            them.
-          </Text>
-          <Stack gap={6}>
-            {buffs.length === 0 ? (
-              <Text tone="tertiary">Nothing on him right now.</Text>
-            ) : (
-              buffs.map((buff) => (
-                <div
-                  key={buff.id}
-                  className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-2"
-                >
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {buffName(buff)}
-                    {buff.armed ? "" : " · paused"}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setSheet((current) => ({
-                        ...current,
-                        buffs: setBuffArmed(current.buffs ?? [], buff.id, !buff.armed),
-                      }))
-                    }
-                  >
-                    {buff.armed ? "Pause" : "Arm"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setSheet((current) => ({
-                        ...current,
-                        buffs: removeBuff(current.buffs ?? [], buff.id),
-                      }))
-                    }
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ))
-            )}
-          </Stack>
-          <Stack gap={6}>
-            {(
-              [
-                ["guidance", "Guidance"],
-                ["resistance", "Resistance"],
-                ["bless", "Bless"],
-                ["shield", "Shield of Faith +2 AC"],
-              ] as const
-            ).map(([kind, label]) => (
-              <div key={kind} className="flex flex-col gap-1">
-                <Button variant="secondary" onClick={() => add(kind)}>
-                  {label}
-                </Button>
-                <Text tone="tertiary">{buffRules(kind)}</Text>
-              </div>
-            ))}
-            <Text tone="tertiary">Bardic Inspiration die</Text>
-            <div className="grid grid-cols-4 gap-1">
-              {BARDIC_DICE.map((die) => (
-                <Button
-                  key={die}
-                  variant="secondary"
-                  onClick={() => add("bardic", { die })}
-                >
-                  d{die}
-                </Button>
-              ))}
-            </div>
-            <Text tone="tertiary">{buffRules("bardic")}</Text>
-            <Text tone="tertiary">Advantage on checks</Text>
-            <div className="grid grid-cols-3 gap-1">
-              {ABILITIES.map((ability) => (
-                <Button
-                  key={ability.id}
-                  variant="secondary"
-                  onClick={() => add("advantage", { ability: ability.id })}
-                >
-                  {ability.label}
-                </Button>
-              ))}
-            </div>
-            <Text tone="tertiary">{buffRules("advantage")}</Text>
-          </Stack>
-        </Stack>
+        <Suspense fallback={<p role="status">Opening buffs…</p>}>
+          <BuffEditor sheet={sheet} setSheet={setSheet} />
+        </Suspense>
       </Drawer>
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Cloud, CloudCheck, CloudOff, CloudAlert, RefreshCw, LogOut } from "lucide-react";
-import { cx } from "./lib/cx";
+import { Cloud, CloudOff, LogOut } from "lucide-react";
 import {
+  useJournalStatus,
   useSyncStatus,
   signIn,
   disconnect,
@@ -14,88 +14,7 @@ import { compare } from "./lib/sync/compare";
 import { labels } from "./lib/sync/sections";
 import type { Choices, Conflict } from "./lib/sync/session";
 import { Button, Eyebrow, Text } from "./ui";
-
-const names = {
-  local: "Device only",
-  ready: "Device only",
-  loading: "Connecting",
-  "signing-in": "Signing in",
-  syncing: "Syncing",
-  synced: "Synced",
-  offline: "Offline",
-  conflict: "Conflict",
-  error: "Sync paused",
-};
-
-function SyncIndicator({
-  status,
-  compact = false,
-}: {
-  status: keyof typeof names;
-  compact?: boolean;
-}) {
-  const signedOut = status === "local" || status === "ready";
-  const attention = status === "error" || status === "conflict";
-  const Icon = signedOut
-    ? Cloud
-    : attention
-      ? CloudAlert
-      : status === "offline"
-        ? CloudOff
-        : status === "synced"
-          ? CloudCheck
-          : RefreshCw;
-  return (
-    <span
-      title={signedOut ? "Sign in" : names[status]}
-      className={cx(
-        "inline-flex items-center font-medium",
-        compact ? "flex-col gap-0.5 text-[0.6875rem]" : "justify-center gap-1.5 text-sm",
-        attention
-          ? "text-crimson-soft"
-          : status === "synced"
-            ? "text-verdant"
-            : "text-gold-soft",
-      )}
-    >
-      <Icon
-        className={cx("size-4", status === "syncing" && "animate-spin")}
-        aria-hidden
-      />
-      <span>{signedOut ? "Sign in" : compact ? "Sync" : names[status]}</span>
-    </span>
-  );
-}
-
-/** Open the sync drawer first so Google sign-in still starts from a direct user gesture. */
-export function SyncButton({
-  compact = false,
-  onOpen,
-}: {
-  compact?: boolean;
-  onOpen: () => void;
-}) {
-  const { status } = useSyncStatus();
-  if (!syncAvailable) return null;
-  return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      aria-label={
-        status === "ready" || status === "local"
-          ? "Sign in"
-          : "Device sync, " + names[status]
-      }
-      onClick={onOpen}
-      className={cx(
-        "inline-flex h-11 shrink-0 items-center justify-center rounded-lg hover:bg-raised",
-        compact ? "w-11" : "min-w-24 px-2",
-      )}
-    >
-      <SyncIndicator status={status} compact={compact} />
-    </button>
-  );
-}
+import { SyncIndicator } from "./SyncButton";
 
 function ResolveConflict({ conflict }: { conflict: Conflict }) {
   const [review, setReview] = useState<{ conflict: Conflict; choices: Choices }>();
@@ -162,6 +81,7 @@ function ResolveConflict({ conflict }: { conflict: Conflict }) {
 
 export function SyncSettings() {
   const state = useSyncStatus();
+  const history = useJournalStatus();
   useEffect(() => {
     void prepareSync();
   }, []);
@@ -194,6 +114,47 @@ export function SyncSettings() {
           changed the same section, you can review the differences before syncing.
         </Text>
       )}
+      {state.email && (
+        <div className="flex flex-col gap-2 rounded-lg bg-well p-3 text-sm">
+          <div className="flex flex-wrap justify-between gap-1">
+            <span className="font-medium">Cloud save</span>
+            {state.confirmedAt ? (
+              <time
+                dateTime={new Date(state.confirmedAt).toISOString()}
+                className="text-muted tabular-nums"
+              >
+                Confirmed{" "}
+                {new Date(state.confirmedAt).toLocaleString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  second: "2-digit",
+                })}
+              </time>
+            ) : (
+              <span className="text-muted">Awaiting confirmation</span>
+            )}
+          </div>
+          <div className="flex flex-wrap justify-between gap-1">
+            <span className="font-medium">History saves</span>
+            <span className={history === "error" ? "text-crimson-soft" : "text-muted"}>
+              {history === "saved"
+                ? "Up to date"
+                : history === "pending"
+                  ? "Waiting for sync"
+                  : history === "error"
+                    ? "Sync paused"
+                    : "This device"}
+            </span>
+          </div>
+          {history === "error" && state.status !== "error" && (
+            <Button size="sm" onClick={retrySync}>
+              Retry sync
+            </Button>
+          )}
+        </div>
+      )}
       {state.status === "conflict" && <ResolveConflict conflict={state.conflict} />}
       {state.status === "offline" && (
         <Text tone="secondary">Changes stay on this device until you reconnect.</Text>
@@ -224,7 +185,11 @@ export function SyncSettings() {
             disabled={state.status !== "ready"}
             onClick={() => void signIn()}
           >
-            {state.status === "ready" ? "Sign in with Google" : names[state.status]}
+            {state.status === "ready"
+              ? "Sign in with Google"
+              : state.status === "signing-in"
+                ? "Signing in…"
+                : "Connecting…"}
           </Button>
         )
       )}

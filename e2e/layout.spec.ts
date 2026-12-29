@@ -628,7 +628,7 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
   await openSheet(page);
   await compare("play");
   await dice(page).click();
-  await expect(tray(page)).toBeVisible();
+  await expect(tray(page).getByRole("button", { name: "Roll 1d20" })).toBeVisible();
   await compare("dice");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Armor Class details, AC 18" }).click();

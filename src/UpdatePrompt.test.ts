@@ -2,6 +2,7 @@
 import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { PageUnavailable } from "./ui/PageUnavailable";
 import { UpdatePrompt } from "./UpdatePrompt";
 import {
   loadStore,
@@ -83,9 +84,14 @@ it("shares one foreground cycle and releases listeners and timers on teardown", 
   expect(readAll).toHaveBeenCalledTimes(3);
 });
 
-it.each([false, true])(
-  "holds an installed update while the last save is pending (failed=%s)",
-  async (failed) => {
+it.each([
+  { update: true, failed: false },
+  { update: true, failed: true },
+  { update: false, failed: false },
+  { update: false, failed: true },
+])(
+  "protects pending saves from reloads (update=$update, failed=$failed)",
+  async ({ update, failed }) => {
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
       finish = resolve;
@@ -100,18 +106,25 @@ it.each([false, true])(
     });
     await loadStore();
     const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
-    render(createElement(UpdatePrompt));
+    if (update) render(createElement(UpdatePrompt));
+    else render(createElement(PageUnavailable));
     storeSet("table-tools:sheet", "updated");
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     // The PWA library would reload unconditionally if this handler were missing.
-    expect(registration.onNeedReload).toBeTypeOf("function");
-    await act(async () => {
-      registration.onNeedReload?.();
-    });
+    if (update) {
+      expect(registration.onNeedReload).toBeTypeOf("function");
+      await act(async () => {
+        registration.onNeedReload?.();
+      });
+    } else
+      expect(
+        screen.getByRole("button", { name: "Saving…" }).hasAttribute("disabled"),
+      ).toBe(true);
     expect(reload).not.toHaveBeenCalled();
     finish();
     if (failed) {
-      await waitFor(() => expect(dismiss).toHaveBeenCalledWith(false));
+      if (update) await waitFor(() => expect(dismiss).toHaveBeenCalledWith(false));
+      else await screen.findByText(/Reload paused/);
       expect(reload).not.toHaveBeenCalled();
     } else await waitFor(() => expect(reload).toHaveBeenCalledOnce());
   },

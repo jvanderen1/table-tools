@@ -10,6 +10,7 @@ const ENABLED = "table-tools-sync:enabled";
 type Client = ReturnType<typeof firebaseClient>;
 type State = (Progress | { status: "local" | "loading" | "ready" | "signing-in" }) & {
   email?: string;
+  confirmedAt?: number;
 };
 
 let state: State = { status: "local" };
@@ -109,10 +110,16 @@ export async function prepareSync() {
       }
       storeSet(loaded.OWNER_KEY, user.uid);
       try {
+        // Time of the last server-backed match in this account session. A local
+        // edit, cached snapshot or journal upload is not a cloud confirmation.
+        let confirmedAt: number | undefined;
         session = loaded.startSession(
           loaded.localDevice(user.uid),
           client.cloud(user),
-          (progress) => publish({ ...progress, email }),
+          (progress) => {
+            if (progress.status === "synced") confirmedAt = Date.now();
+            publish({ ...progress, email, confirmedAt });
+          },
         );
         stopJournal = client.journal?.(user, (status) => {
           if (attempt !== generation) return;

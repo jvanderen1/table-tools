@@ -36,7 +36,12 @@ import { usePersistentState } from "../../lib/usePersistentState";
 import { checkpoint } from "../../lib/sync/journal";
 import { trackAction } from "./rules/sessionStats";
 import { useUndoableState, type HistoryEntry } from "../../lib/useUndoableState";
-import { animatedDice, diceIntent, prepareDice } from "../../ui/diceEngine";
+import {
+  animatedDice,
+  diceIntent,
+  prepareDice,
+  useOfflineDice,
+} from "../../ui/diceEngine";
 import { DiceShow } from "../../ui/DiceShow";
 import { playDiceSound } from "../../ui/diceSound";
 import { useDicePrefs } from "../../lib/dicePrefs";
@@ -81,6 +86,8 @@ import {
   Display,
   screens,
   hpPage,
+  rollPage,
+  ROLL_PAGE_KEY,
   prepareTab,
   resolvePage,
   tabFor,
@@ -88,7 +95,7 @@ import {
   type MainTab,
   type Page,
 } from "./pages";
-import { CompactStatus, ConditionEffectsCard, StatusBar } from "./screens/Status";
+import { CompactStatus, StatusBar } from "./screens/Status";
 import {
   ROLL_LOG_MAX,
   RollLogContext,
@@ -205,6 +212,9 @@ function loadSheet(raw: Sheet) {
   });
 }
 
+const ConditionEffectsCard = lazyPage(() =>
+  import("./screens/ConditionEffects").then((m) => m.ConditionEffectsCard),
+);
 const Reference = lazyPage(() => import("./screens/Reference").then((m) => m.Reference));
 const Favorites = lazyPage(() => import("./screens/Favorites").then((m) => m.Favorites));
 const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
@@ -264,9 +274,11 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
       void go(`/tools/${meta.id}/${page}`, { replace: true });
     } else {
       storeSet(TAB_KEY, JSON.stringify(page));
+      if (tab === "roll") storeSet(ROLL_PAGE_KEY, JSON.stringify(page));
     }
-  }, [go, path, page]);
+  }, [go, path, page, tab]);
   useEffect(() => warmWhenIdle([Play, DamageAdjuster, RollPanel, ConditionsPanel]), []);
+  const [reviewEffects, setReviewEffects] = useState(false);
   const focusBreakdown = useRef(false);
   useLayoutEffect(() => {
     document.getElementById("root")?.scrollTo({ top: 0 });
@@ -296,6 +308,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     });
   }, []);
   const [dicePrefs] = useDicePrefs();
+  useOfflineDice(dicePrefs.motion);
   const [premiere, setPremiere] = useState<RollLogEntry | null>(null);
   const noteSettled = useCallback(
     (id: string) => {
@@ -432,24 +445,25 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
 
   const pendingStrike =
     tab !== "play" && !cantAct ? nextStrike(sheet.swings, pendingId) : null;
-  const tabs = pendingStrike
+  const playNotice = pendingStrike
+    ? pendingStrike.step === "next"
+      ? "Second strike available"
+      : STRIKE_STEP[pendingStrike.step]
+    : tab !== "play" && (sheet.turn.haymaker || sheet.turn.swagger)
+      ? "Unfinished moves"
+      : undefined;
+  const tabs = playNotice
     ? MAIN_TABS.map((entry) =>
-        entry.id === "play"
-          ? {
-              ...entry,
-              notice:
-                pendingStrike.step === "next"
-                  ? "Second strike available"
-                  : STRIKE_STEP[pendingStrike.step],
-            }
-          : entry,
+        entry.id === "play" ? { ...entry, notice: playNotice } : entry,
       )
     : MAIN_TABS;
 
   function navigate(id: MainTab) {
     if (id === "roll") prepareDice();
+    if (id !== "status") setReviewEffects(false);
     if (id === "play" && pendingStrike) openShortcut("play", "resume-strike");
-    else if (id !== tab) openPage(id === "hp" ? hpPage() : id);
+    else if (id !== tab)
+      openPage(id === "hp" ? hpPage() : id === "roll" ? rollPage() : id);
     else {
       document.getElementById("root")?.scrollTo({ top: 0 });
     }
@@ -530,7 +544,16 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
       initiativeRolling={initiativeRolling}
       onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
       onHp={() => navigate("hp")}
-      onSummary={navigate}
+      onSummary={(id) => {
+        setReviewEffects(
+          id === "status" &&
+            (sheet.exhaustion > 0 ||
+              !!sheet.buffs?.length ||
+              sheet.hp <= 0 ||
+              activeConditions(sheet).length > 0),
+        );
+        navigate(id);
+      }}
     />
   );
   const statusControls = (
@@ -748,10 +771,12 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                 <Stack gap={12} className="animate-fade-in">
                   <div className="lg:hidden">{statusControls}</div>
                   <Card>
-                    <CardHeader icon={ShieldAlert}>Conditions</CardHeader>
-                    <CardBody>
-                      <ConditionsPanel sheet={sheet} setSheet={setSheet} />
-                    </CardBody>
+                    <ConditionsPanel
+                      sheet={sheet}
+                      setSheet={setSheet}
+                      showRules={reviewEffects}
+                      setShowRules={setReviewEffects}
+                    />
                   </Card>
                   <div id={EFFECTS_CARD_ID} tabIndex={-1} className="scroll-mt-4">
                     <Card>

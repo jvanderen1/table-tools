@@ -842,3 +842,109 @@ it("resumes the exact pending step from the Play tab, including a second strike"
   expect(saved().swings).toHaveLength(1);
   expect(rollDie).not.toHaveBeenCalled();
 });
+
+it("protects a paid Haymaker before the first roll, even after reopening", async () => {
+  const view = await mountTool();
+  tap(/^Attack \+9/);
+  tap(/^Use Haymaker/);
+  tap("Next turn");
+  expect(screen.getByRole("dialog", { name: "Unfinished moves" }).textContent).toContain(
+    "1 Moxie paid",
+  );
+  tap("Keep playing");
+  expect(saved()).toMatchObject({ moxie: 4, turn: { haymaker: true } });
+  view.unmount();
+  await mountTool();
+  tap("Next turn");
+  tap("Hit · refund 1");
+  expect(saved()).toMatchObject({ moxie: 5, turn: { haymaker: false } });
+  tap("Start next turn");
+  expect(rollDie).not.toHaveBeenCalled();
+  expect(saved().moxie).toBe(5);
+});
+
+it("can settle Swagger without repeating the check, or explicitly skip and undo", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({
+      ...DEFAULT_SHEET,
+      moxie: 4,
+      turn: { ...DEFAULT_SHEET.turn, swagger: "saved" },
+    }),
+  );
+  await mountTool();
+  tap("Next turn");
+  tap("Skip decisions and start next turn");
+  expect(saved()).toMatchObject({ moxie: 4, turn: { swagger: null } });
+  tap("Undo");
+  tap(/^Edit turn usage/);
+  tap("Still failed");
+  expect(saved()).toMatchObject({ moxie: 5, swagger: false, turn: { swagger: null } });
+  expect(rollDie).not.toHaveBeenCalled();
+});
+
+it("applies both sides of a grapple to one strike and marks a tie's dropped die", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, grappleCount: 2, conditions: { grappled: true } }),
+  );
+  await mountTool();
+  tap(/^Attack \+9/);
+  tap("Held target");
+  expect(screen.getByText("Advantage and disadvantage cancel")).toBeTruthy();
+  tap("My grappler");
+  expect(screen.getByText(/Advantage: Grappler/)).toBeTruthy();
+  tap("Roll to hit");
+  const entry = JSON.parse(localStorage.getItem(prefix + "roll-log")!)[0];
+  expect(entry.faces).toEqual([
+    { sides: 20, value: 14 },
+    { sides: 20, value: 14, dropped: true },
+  ]);
+  expect(saved().swings[0]).toMatchObject({ targetHeld: true, targetGrappler: true });
+  tap("Miss");
+  tap("Next strike");
+  expect(button("Other").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText(/Disadvantage: Grappled/)).toBeTruthy();
+});
+
+it("ignores only the grappler penalty and keeps disadvantage from Poisoned", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, conditions: { poisoned: true, grappled: true } }),
+  );
+  await mountTool();
+  tap(/^Attack \+9 Disadvantage/);
+  tap("My grappler");
+  expect(screen.getByText("Disadvantage: Poisoned")).toBeTruthy();
+  vi.mocked(rollDie).mockReturnValueOnce(8).mockReturnValueOnce(12);
+  tap("Roll to hit");
+  expect(saved().swings[0]?.roll).toMatchObject({ total: 17 });
+});
+
+it("lets active effects be removed independently while unconscious at zero HP", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({
+      ...DEFAULT_SHEET,
+      hp: 0,
+      exhaustion: 2,
+      buffs: [makeBuff("bless")],
+      conditions: { poisoned: true },
+    }),
+  );
+  await mountTool(base + "/status");
+  fireEvent.click(await screen.findByRole("button", { name: /^Active effects/ }));
+  tap("Remove Poisoned");
+  tap("Remove a level of exhaustion");
+  tap(/^Remove Bless/);
+  expect(saved()).toMatchObject({
+    hp: 0,
+    exhaustion: 1,
+    buffs: [],
+    conditions: { poisoned: false },
+  });
+  expect(screen.queryByRole("button", { name: "Remove Unconscious" })).toBeNull();
+  expect(
+    within(screen.getByRole("dialog", { name: "Active effects" })).getByText("At 0 HP"),
+  ).toBeTruthy();
+});

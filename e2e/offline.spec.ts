@@ -258,3 +258,73 @@ test("enabling Gary before the service worker installs also works offline", asyn
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await verifyOfflineViewer(page);
 });
+
+function diceFiles(page: Page) {
+  return page.evaluate(async () => {
+    const entries = await Promise.all(
+      (await caches.keys()).map(async (name) => {
+        const keys = await (await caches.open(name)).keys();
+        return keys
+          .filter(({ url }) => /\/(?:DiceBox|three)-[^/]+\.js$/.test(url))
+          .map(() => name);
+      }),
+    );
+    return entries.flat().sort();
+  });
+}
+test("motion off keeps the dice modules out of the install, enabling it prepares both for offline play", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(sheet);
+  const offline = page.getByRole("status", { name: "Offline play" });
+  await expect(offline).toHaveText("Ready offline");
+  expect(await diceFiles(page)).toEqual([]);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Show dice off" }).click();
+  await settings.getByRole("button", { name: "Close" }).click();
+  await expect.poll(() => diceFiles(page)).toEqual(["animated-dice", "animated-dice"]);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(offline).toHaveText("Ready offline");
+  await page.getByRole("button", { name: /^Roll initiative/ }).click();
+  await expect(page.locator("[data-dice-show] canvas")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Current initiative" })).toHaveText(
+    /^\d+$/,
+  );
+});
+
+test("missing optional dice settle offline on both displays and animate again after reconnect", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(sheet);
+  await expect.poll(() => diceFiles(page)).toEqual(["animated-dice", "animated-dice"]);
+  await context.setOffline(true);
+  await page.evaluate(async () => {
+    await caches.delete("animated-dice");
+  });
+  await page.reload();
+  await expect(page.getByRole("status", { name: "Offline play" })).toHaveText(
+    "Ready offline",
+  );
+  const display = await context.newPage();
+  await display.goto(sheet.replace("/play", "/display"));
+  const latest = display.getByRole("region", { name: "Latest roll" });
+  await expect(latest).toContainText("Waiting for a roll");
+  await page.bringToFront();
+  const initiative = page.getByRole("button", { name: /^Roll initiative/ });
+  await initiative.click();
+  const total = page.getByRole("status", { name: "Current initiative" });
+  await expect(total).toHaveText(/^\d+$/, { timeout: 1000 });
+  await expect(latest.getByText(await total.innerText(), { exact: true })).toBeVisible();
+  await expect(page.locator("[data-dice-show]")).toHaveCount(0);
+  await context.setOffline(false);
+  await expect.poll(() => diceFiles(page)).toEqual(["animated-dice", "animated-dice"]);
+  await page.getByRole("button", { name: "Clear initiative" }).click();
+  await initiative.click();
+  await expect(page.locator("[data-dice-show] canvas")).toBeVisible();
+});

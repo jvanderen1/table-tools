@@ -1,7 +1,7 @@
 import {
   useLayoutEffect,
   useRef,
-  type ButtonHTMLAttributes,
+  type ComponentPropsWithRef,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -223,7 +223,7 @@ export function Button({
   className,
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentPropsWithRef<"button"> & {
   variant?: keyof typeof BUTTON_VARIANTS;
   icon?: LucideIcon;
   size?: "sm" | "md";

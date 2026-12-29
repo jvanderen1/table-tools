@@ -32,6 +32,13 @@ export const tabFor = {
 export type Page = keyof typeof tabFor;
 export const TAB_KEY = `table-tools:${meta.id}:tab`;
 
+export const ROLL_PAGE_KEY = `table-tools:${meta.id}:roll-page`;
+
+export function rollPage(): Page {
+  const page: unknown = saved(ROLL_PAGE_KEY);
+  return page === "roll/checks" || page === "roll/skills" ? page : "roll";
+}
+
 function saved(key: string) {
   try {
     return JSON.parse(storeGet(key) ?? "null");

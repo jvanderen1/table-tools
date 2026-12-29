@@ -130,3 +130,31 @@ it("keeps a count for physical rolls and never invents their damage", () => {
   expect(result.session).toMatchObject({ dealt: 0, manual: 1 });
   expect(noteMove(DEFAULT_SHEET, "Attack")).toBe(DEFAULT_SHEET);
 });
+
+it("keeps corrections out of later sessions and rejects invalid physical damage", () => {
+  const attack: Swing = {
+    id: "one",
+    choiceId: "attack",
+    call: "hit",
+    part: "action",
+    spends: true,
+    damage: "table",
+    tableTotal: 14,
+    tableSession: 10,
+  };
+  const before = {
+    ...DEFAULT_SHEET,
+    session: beginSession("Next game", 20),
+    swings: [attack],
+  };
+  const corrected = trackAction(before, {
+    ...before,
+    swings: [{ ...attack, tableTotal: 8 }],
+  });
+  expect(turnDamage(corrected)).toEqual({ dealt: 8, manual: 0 });
+  expect(corrected.session).toMatchObject({ manual: 0, dealt: 0 });
+  for (const tableTotal of [-1, 1.4, Infinity, 10000]) {
+    const sheet = normalizeSheet({ ...before, swings: [{ ...attack, tableTotal }] });
+    expect(turnDamage(sheet)).toEqual({ dealt: 0, manual: 1 });
+  }
+});

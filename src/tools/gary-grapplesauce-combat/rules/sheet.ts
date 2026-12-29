@@ -224,9 +224,11 @@ export function hasTurnActivity({ turn, swings, crit }: Sheet) {
 export function turnDamage({ turn, swings }: Sheet) {
   let dealt = turn.extraDamage ?? 0;
   let manual = 0;
-  for (const { damage } of swings) {
-    if (damage === "table") manual++;
-    else if (damage) dealt += Math.max(0, damage.total);
+  for (const { damage, tableTotal } of swings) {
+    if (damage === "table") {
+      if (tableTotal == null) manual++;
+      else dealt += tableTotal;
+    } else if (damage) dealt += Math.max(0, damage.total);
   }
   return { dealt, manual };
 }
@@ -315,6 +317,14 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
           swing.damage === "table" ? "Damage at table" : `Damage ${swing.damage.total}`,
         );
         keys.push(`damage:${swing.id}`);
+      }
+      if (swing.tableTotal !== before?.tableTotal) {
+        parts.push(
+          swing.tableTotal == null
+            ? "Table total cleared"
+            : `Table damage ${swing.tableTotal}`,
+        );
+        keys.push(`table-total:${swing.id}`);
       }
       if (swing.shoved && !before?.shoved) {
         parts.push("Shove");

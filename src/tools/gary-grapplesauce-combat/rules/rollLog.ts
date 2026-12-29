@@ -8,6 +8,10 @@ export type RollEdge = "normal" | "advantage" | "disadvantage";
 export type RollLogEntry = {
   id: string;
   at: number;
+  /** Transient. Save the result immediately, but let other displays wait for the dice. */
+  revealing?: true;
+  /** A natural 1 or 20 on an attack can cue Gary on the table display. */
+  attack?: true;
   /** What was rolled, e.g. "Athletics" or "Unarmed damage" */
   label: string;
   /** Dice notation, e.g. "1d20 + 13" */
@@ -31,7 +35,15 @@ export function dieFaces(sides: number, values: number[], kept?: number): DieFac
   }));
 }
 
-export type NewRoll = Omit<RollLogEntry, "id" | "at">;
+export type NewRoll = Omit<RollLogEntry, "id" | "at" | "revealing">;
+
+export function revealRoll(log: RollLogEntry[], id: string) {
+  const index = log.findIndex((row) => row.id === id && row.revealing);
+  if (index === -1) return log;
+  const row = { ...log[index]! };
+  delete row.revealing;
+  return log.with(index, row);
+}
 
 export const ROLL_LOG_MAX = 50;
 

@@ -90,14 +90,24 @@ export function saveEntries(rows: JournalEntry[]) {
 function stamp(title: string) {
   return { id: crypto.randomUUID(), title: title.slice(0, 120), at: Date.now() };
 }
-export function checkpoint(title: string, data = readLocal()) {
-  const saved: Checkpoint = {
+function copy(title: string, data: Save): Checkpoint {
+  return {
     ...stamp(title.trim() || "Manual save"),
     kind: "save",
     data,
   };
+}
+export function checkpoint(title: string, data = readLocal()) {
+  const saved = copy(title, data);
   saveEntries([saved, ...entries()]);
   return saved;
+}
+
+export function saveConflict(local: Save, cloud: Save) {
+  const copies = [copy("Conflict · this device", local), copy("Conflict · cloud", cloud)];
+  // One journal write, so even an interrupted save cannot persist half the pair.
+  saveEntries([...copies, ...entries()]);
+  return copies;
 }
 export function saveRecap(stats: SessionStats) {
   // Ending the same session after an undo replaces the earlier recap locally.

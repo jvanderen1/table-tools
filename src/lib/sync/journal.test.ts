@@ -71,7 +71,7 @@ it("keeps just the latest recap when an undone session ends again", () => {
   const newer = saveRecap({ ...first, spent: 1 });
   expect(entries()).toEqual([newer]);
 });
-it("preserves both original versions before resolving a conflict", () => {
+it("preserves both original versions before resolving a conflict", async () => {
   const remote = {
     revision: 4,
     data: {
@@ -79,7 +79,9 @@ it("preserves both original versions before resolving a conflict", () => {
       sheet: JSON.stringify({ ...JSON.parse(defaults.sheet), hp: 44 }),
     },
   };
-  localDevice("gary").protect?.({ keys: ["sheet"], local: defaults, remote });
+  expect(
+    await localDevice("gary").protect?.({ keys: ["sheet"], local: defaults, remote }),
+  ).toBe(true);
   expect(entries().map((e) => e.data)).toEqual(
     expect.arrayContaining([defaults, remote.data]),
   );

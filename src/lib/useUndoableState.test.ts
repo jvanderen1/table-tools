@@ -44,6 +44,23 @@ describe("useUndoableState", () => {
     expect(result.current.value).toBe(0);
   });
 
+  it("does not re-encode unchanged history on mount and keeps immediate Undo", () => {
+    const key = "table-tools:restored-history";
+    const step = { id: "a", label: "Previous", at: 1, key: "qty", state: 3 };
+    const raw = JSON.stringify({ past: [step], future: [] }, null, 2);
+    localStorage.setItem(key, raw);
+    const { result, unmount } = renderHook(() =>
+      useUndoableState("restored", 4, { describe: () => ({ label: "Qty" }) }),
+    );
+    expect(localStorage.getItem(key)).toBe(raw);
+    act(() => result.current.undo());
+    expect(result.current.value).toBe(3);
+    expect(JSON.parse(localStorage.getItem(key)!).future[0].state).toBe(4);
+    act(() => result.current.redo());
+    expect(result.current.value).toBe(4);
+    unmount();
+  });
+
   it("reopens a bounded history after a multi-step undo and a new edit", () => {
     const open = () =>
       renderHook(() =>

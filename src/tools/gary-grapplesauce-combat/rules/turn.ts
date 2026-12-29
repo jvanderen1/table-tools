@@ -104,6 +104,10 @@ export type Swing = {
   /** Keep the current strike readable even when the dice log is cleared. */
   roll?: StrikeResult | "table";
   damage?: StrikeResult | "table";
+  /** Optional final damage from physical dice. Zero is a recorded result. */
+  tableTotal?: number;
+  /** Only adjust the recording that counted the original roll. */
+  tableSession?: number;
   haymaker?: boolean;
   critical?: boolean;
   shoved?: boolean;
@@ -117,6 +121,13 @@ export type Swing = {
 export function swingMax(choiceId: string) {
   return abilityById(choiceId)?.swings ?? 1;
 }
+
+export const STRIKE_STEP = {
+  rolling: "Rolling…",
+  call: "Call hit or miss",
+  damage: "Damage due",
+  next: "Next strike",
+};
 
 /** Finish calls and damage before suggesting any paid move's remaining swing. */
 export function nextStrike(swings: Swing[], pendingId: string | null) {
@@ -140,6 +151,10 @@ export function nextStrike(swings: Swing[], pendingId: string | null) {
   return remaining ? { swing: remaining, step: "next" as const } : null;
 }
 
+export function validTableTotal(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 9999;
+}
+
 export function normalizeSwings(raw: unknown): Swing[] {
   if (!Array.isArray(raw)) return [];
   const swings: Swing[] = [];
@@ -161,6 +176,10 @@ export function normalizeSwings(raw: unknown): Swing[] {
       spends: row.spends === true,
       ...(roll && { roll }),
       ...(damage && { damage }),
+      ...(damage === "table" &&
+        validTableTotal(row.tableTotal) && { tableTotal: row.tableTotal }),
+      ...(damage === "table" &&
+        hasTally(row.tableSession) && { tableSession: row.tableSession }),
       ...(row.haymaker === true && { haymaker: true }),
       ...(typeof row.critical === "boolean" && { critical: row.critical }),
       ...(row.shoved === true && { shoved: true }),

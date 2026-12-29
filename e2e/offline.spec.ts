@@ -32,6 +32,19 @@ test("a first visit to Home caches unopened pages for offline play", async ({
   ).toBeVisible();
   await page.getByRole("tab", { name: "Play", exact: true }).click();
   await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
+  await page.getByRole("button", { name: "Reference", exact: true }).click();
+  await page.getByRole("tab", { name: "Glossary" }).click();
+  await page.getByRole("searchbox", { name: "Search rules" }).fill("poisoned");
+  const reference = page.getByRole("dialog", { name: "Reference" });
+  await expect(
+    reference.locator("summary").filter({ hasText: "Poisoned" }),
+  ).toBeVisible();
+  await reference.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Find a move" }).click();
+  await page.getByRole("button", { name: "Manage moves and playbooks" }).click();
+  const editor = page.getByRole("dialog", { name: "Actions" });
+  await expect(editor.getByText("Add an action")).toBeVisible();
+  await editor.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("tab", { name: "Gear", exact: true }).click();
   await page.getByRole("button", { name: "Add item" }).click();
   await page.getByRole("searchbox", { name: "Search items" }).fill("rope");

@@ -102,6 +102,7 @@ export function resolveD20(input: {
     bonusNote,
     entry: {
       label: input.label,
+      ...(attack && { attack: true as const }),
       expression,
       breakdown,
       total: kept + input.bonus + extra,

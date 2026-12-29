@@ -6,6 +6,7 @@ import { meta } from "../meta";
 import { usePortraitMode } from "../portraitMode";
 import { stanceLabel } from "../rules/reactions";
 import type { Sheet } from "../rules/sheet";
+import type { Cue } from "../useReaction";
 import type { CompanionProps } from "./GaryCompanion";
 import "./avatar.css";
 
@@ -69,7 +70,7 @@ type AvatarProps = {
   bloodiedAt: number;
 } & (
   | { table?: false; portraitHost?: HTMLElement | null; history: Undoable<Sheet> }
-  | { table: true; animated: boolean; painting: ReactNode }
+  | { table: true; animated: boolean; painting: ReactNode; cue?: Cue | null }
 );
 
 // Keep the trigger mounted across the first import so the drawer can return
@@ -133,6 +134,7 @@ export function GaryAvatar(props: AvatarProps) {
             sheet={sheet}
             bloodiedAt={bloodiedAt}
             history={props.table ? undefined : props.history}
+            tableCue={props.table ? props.cue : null}
             fallback={fallback}
           />
         </Suspense>

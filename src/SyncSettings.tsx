@@ -103,8 +103,8 @@ function ResolveConflict({ conflict }: { conflict: Conflict }) {
   return (
     <div className="flex flex-col gap-3">
       <p role="alert" className="text-sm">
-        Both copies changed. Choose what to keep for each section. Other changes will
-        merge automatically.
+        Both copies changed. Choose which version of each section to keep on both devices.
+        Before applying your choices, the app saves both originals in History → Saves.
       </p>
       {conflict.keys.map((key) => {
         const rows = compare(key, conflict.local[key], conflict.remote.data[key]);
@@ -190,7 +190,8 @@ export function SyncSettings() {
       ) : (
         <Text tone="secondary">
           Sign in on both devices to sync Gary’s sheet, gear, biography, custom moves and
-          rolls, plus shared favorites. You can keep playing offline.
+          rolls, plus shared favorites. A new device loads your cloud save. If both copies
+          changed the same section, you can review the differences before syncing.
         </Text>
       )}
       {state.status === "conflict" && <ResolveConflict conflict={state.conflict} />}

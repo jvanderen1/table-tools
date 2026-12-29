@@ -140,7 +140,15 @@ function combineRolls(base: string, device: string, cloud: string) {
   const before: RollLogEntry[] = JSON.parse(base);
   const left: RollLogEntry[] = JSON.parse(device);
   const right: RollLogEntry[] = JSON.parse(cloud);
-  if (!left.length || !right.length) return null;
+  // A reveal changes no roll data. A simultaneous deliberate clear still wins.
+  if (!left.length || !right.length) {
+    const settled = before.map((entry) => {
+      const roll = { ...entry };
+      delete roll.revealing;
+      return roll;
+    });
+    return JSON.stringify(settled) === (left.length ? device : cloud) ? "[]" : null;
+  }
   for (const log of [left, right]) {
     if (
       log.length < ROLL_LOG_MAX &&
@@ -148,7 +156,11 @@ function combineRolls(base: string, device: string, cloud: string) {
     )
       return null;
   }
-  const byId = new Map([...left, ...right].map((roll) => [roll.id, roll]));
+  const byId = new Map(left.map((roll) => [roll.id, roll]));
+  for (const roll of right) {
+    // Never re-hide a roll that has already settled on one device.
+    if (!roll.revealing || !byId.has(roll.id)) byId.set(roll.id, roll);
+  }
   return JSON.stringify(
     [...byId.values()]
       .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))

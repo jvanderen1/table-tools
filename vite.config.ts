@@ -46,7 +46,7 @@ export default defineConfig({
           if (!root) throw new Error(`Missing entry for size check: ${entry}`);
           include(root.fileName);
         }
-        budget("Play JavaScript (gzip)", total, 205);
+        budget("Play JavaScript (gzip)", total, 200);
       },
     },
     VitePWA({

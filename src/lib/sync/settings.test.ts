@@ -45,10 +45,15 @@ afterEach(async () => {
 
 it("waits for opt-in, lets the player resolve conflicts, and protects the local save across account changes", async () => {
   vi.stubEnv("VITE_FIREBASE_CONFIG", "{}");
+  const disk = new Map<string, string>();
   resetStoreForTests({
-    readAll: async () => [],
-    put: async () => {},
-    remove: async () => {},
+    readAll: async () => [...disk],
+    put: async (key, value) => {
+      disk.set(key, value);
+    },
+    remove: async (key) => {
+      disk.delete(key);
+    },
   });
   await loadStore();
   const sheet = JSON.stringify({ ...JSON.parse(defaults.sheet), hp: 62 });
@@ -75,6 +80,8 @@ it("waits for opt-in, lets the player resolve conflicts, and protects the local 
   fireEvent.click(confirm);
   await screen.findByText("Synced");
   expect(commit).toHaveBeenCalledWith(1, { ...defaults, sheet });
+  const copies: { data: Save }[] = JSON.parse(disk.get(prefix + "journal")!);
+  expect(copies.map((row) => JSON.parse(row.data.sheet).hp).sort()).toEqual([21, 62]);
   expect(storeGet("table-tools-sync:enabled")).toBe("1");
   fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
   await waitFor(() => expect(logout).toHaveBeenCalledOnce());

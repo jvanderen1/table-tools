@@ -28,7 +28,11 @@ The bottom bar keeps Undo, Redo, History and the latest roll in reach. Tap the r
 
 For a different set of shortcuts on your phone, tap the star in the bottom bar, choose **Edit favorites** and turn on **Customize on this device**. The first time, the app copies your shared list. Turn the setting off to return to the shared list. The phone remembers both lists.
 
-Play offline as usual. When you reconnect, edits to different sections merge. If both devices changed the same section, tap **Conflict** at the top of the screen to compare the changes and choose a version for each conflict. Restoring a backup pauses sync until you sign in again.
+On a new device, sign in to load the cloud save. If you’ve already played on that device, save a copy with **Backup → Save backup file** first. Sync keeps changes made on just one side and merges edits to different sections, such as gear and HP.
+
+When both devices change the same section, tap **Conflict** to compare the two versions. HP and Moxie belong to the same combat sheet. Choose **Keep device** or **Keep cloud** for each conflict. The app saves both originals in **History → Saves** before applying your choices. If it can’t save both, sync pauses. History keeps the ten most recent checkpoints.
+
+You can keep playing offline. Sync resumes when you reconnect. Restoring a backup pauses sync until you sign in again.
 
 For a second screen, open [Table display](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/display) on the laptop after signing in. Use your phone to play. The display shows combat stats, turn availability, conditions, buffs and the latest roll. Exit returns to the last tab on that device.
 

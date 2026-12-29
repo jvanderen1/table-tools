@@ -310,6 +310,88 @@ test.describe("production routes", () => {
       ).toBeDisabled();
       await expect(portrait.locator("img")).toBeVisible();
     });
+    test("Play works before optional drawers load and prefetches each on intent", async ({
+      page,
+    }) => {
+      const requested = new Set<string>();
+      page.on("request", (request) => {
+        const name = new URL(request.url()).pathname.match(
+          /\/assets\/(\w+)-[^/]+\.js$/,
+        )?.[1];
+        if (name) requested.add(name);
+      });
+      await page.goto(gary + "/play");
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      await expect(button("Guided plans")).toBeEnabled();
+      const prepare = async (name: string, chunk: string) => {
+        expect(requested.has(chunk)).toBe(false);
+        await button(name).focus();
+        await expect.poll(() => requested.has(chunk)).toBe(true);
+        await button(name).click();
+      };
+      await prepare("Reference", "Reference");
+      await expect(tab(page, "Cheat sheet")).toBeVisible();
+      await tab(page, "Glossary").click();
+      const reference = page.getByRole("dialog", { name: "Reference" });
+      const search = reference.getByRole("searchbox");
+      await search.fill("unbowed");
+      await expect(
+        reference.locator("summary").filter({ hasText: "Bloodied But Unbowed" }),
+      ).toBeVisible();
+      await expect(
+        reference.getByRole("link", { name: "Pugilist class on D&D Beyond" }),
+      ).toHaveAttribute("href", /dndbeyond/);
+      await search.fill("xyzzy");
+      await expect(reference.getByRole("status")).toHaveText(/No matching/);
+      await reference.getByRole("button", { name: "Close" }).click();
+      await expect(reference).toBeHidden();
+      await prepare("Find a move", "MoveBrowser");
+      await prepare("Manage moves and playbooks", "Catalog");
+      await expect(
+        page
+          .getByRole("dialog", { name: "Actions" })
+          .getByPlaceholder("Name", { exact: true }),
+      ).toBeVisible();
+    });
+
+    test("a stalled 3D download cannot block the first initiative roll or expose it early on Table display", async ({
+      page,
+      context,
+    }) => {
+      const display = await context.newPage();
+      await display.goto(gary + "/display");
+      const latest = display.getByRole("region", { name: "Latest roll" });
+      await expect(latest).toContainText("Waiting for a roll");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.bringToFront();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(/\/assets\/DiceBox-[^/]+\.js$/, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      try {
+        await page.goto(gary + "/play");
+        const initiative = page.getByRole("button", { name: /^Roll initiative/ });
+        await expect(initiative).toBeEnabled();
+        await initiative.click();
+        await expect(
+          page.getByRole("button", { name: /^Dice, latest rolling/ }),
+        ).toBeVisible();
+        await expect(latest).toContainText("Rolling…");
+        const result = page.getByRole("status", { name: "Current initiative" });
+        await expect(result).toHaveText(/^\d+$/, { timeout: 2500 });
+        const number = await result.innerText();
+        await expect(latest.getByText(number, { exact: true })).toBeVisible();
+        await expect(latest).toContainText("Initiative");
+        expect(await page.locator("#dice-box-stage canvas").count()).toBe(0);
+      } finally {
+        release();
+      }
+    });
+
     test("prepares dice on intent without creating a renderer for an instant pool", async ({
       page,
     }) => {
@@ -446,6 +528,9 @@ test.describe("production routes", () => {
         "Favorites",
         "SettingsDrawer",
         "BackupDrawer",
+        "MoveBrowser",
+        "Catalog",
+        "Reference",
       ]) {
         expect([...requested]).not.toContain(name);
       }

@@ -1054,6 +1054,27 @@ async function openMutualGrapple(page: Page) {
   return button;
 }
 
+test("Other strikes clears the phone toolbar and stays put after a hit", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(
+    isMobile ? { width: 320, height: 667 } : { width: 390, height: 664 },
+  );
+  const button = await openMutualGrapple(page);
+  const other = button("Other strikes");
+  const toolbar = page.locator("[data-combat-toolbar]");
+  const before = (await other.boundingBox())!;
+  expect(before.height).toBeGreaterThanOrEqual(44);
+  expect(before.y + before.height).toBeLessThanOrEqual((await toolbar.boundingBox())!.y);
+  await button("Use my dice").click();
+  await button("Hit").click();
+  await expect(page.getByLabel("Total damage including modifiers")).toBeVisible();
+  expect(await other.boundingBox()).toEqual(before);
+  await other.click();
+  await expect(page.getByRole("dialog", { name: "Choose a strike" })).toBeVisible();
+});
+
 test("check a mutual grapple, undo table damage and wake on a physical twenty", async ({
   page,
   isMobile,

@@ -235,7 +235,7 @@ export function Strike({
       aria-label={choice.label}
       className="@container flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
     >
-      <div className="flex h-12 items-center gap-1.5">
+      <div className="flex h-11 items-center gap-1.5 sm:h-12">
         {onMenu && (
           <button
             type="button"

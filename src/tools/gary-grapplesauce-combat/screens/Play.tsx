@@ -1,4 +1,11 @@
-import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -760,28 +767,32 @@ export function Play({
     );
   });
   const showingStrike = phase === "result" && !!strike;
+  const otherStrikes = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (hidden) return;
     const root = document.getElementById("root");
     if (!root) return;
-    // On short screens scroll just enough chrome away when entering a strike.
-    // Subsequent rolls keep every target in the same place.
     const panel = showingStrike && root.querySelector("[data-strike]");
-    const top = panel
-      ? root.scrollTop +
-        panel.getBoundingClientRect().bottom -
-        root.getBoundingClientRect().bottom +
-        8
-      : 0;
-    // A small overflow would cut through the mobile portrait. Align to
-    // the top of the stats instead when the strike needs more room.
+    if (!panel) {
+      root.scrollTop = 0;
+      return;
+    }
+    // On entry, make room for Other strikes by scrolling the phone header
+    // away. Only the primary controls can scroll the stats further up.
+    const viewport = root.getBoundingClientRect();
+    const overflow = (el: Element) =>
+      root.scrollTop + el.getBoundingClientRect().bottom - viewport.bottom + 8;
     const header = root.querySelector("header");
-    const headerEnd = header?.offsetHeight
-      ? root.scrollTop +
+    let top = Math.max(0, overflow(panel));
+    if (header?.offsetHeight && overflow(otherStrikes.current ?? panel) > 0) {
+      const statsTop =
+        root.scrollTop +
         header.getBoundingClientRect().bottom -
-        root.getBoundingClientRect().top
-      : 0;
-    root.scrollTo({ top: top > 0 ? Math.max(top, headerEnd) : 0 });
+        viewport.top +
+        parseFloat(getComputedStyle(header).marginBottom);
+      top = Math.max(top, statsTop);
+    }
+    root.scrollTop = top;
   }, [phase, hidden, strikeId, showingStrike]);
 
   useEffect(() => {
@@ -1017,6 +1028,7 @@ export function Play({
             />
             {canSwitch && (
               <Button
+                ref={otherStrikes}
                 variant="secondary"
                 className="justify-between!"
                 onClick={() => setShowStrikes(true)}

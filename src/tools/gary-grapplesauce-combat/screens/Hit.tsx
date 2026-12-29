@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { usePersistentState } from "../../../lib/usePersistentState";
 import { cx } from "../../../lib/cx";
-import { Button, Callout, Segmented, Stack, fieldClass } from "../../../ui";
+import { Button, Callout, Drawer, Segmented, Stack, fieldClass } from "../../../ui";
 import {
   DAMAGE_TYPES,
   autoResistReason,
@@ -33,7 +33,7 @@ import {
   type DamageType,
   type Effectiveness,
 } from "../rules/damage";
-import { takeBuffs } from "../rules/buffs";
+import { takeBuffs, bonusDice, buffName, type ActiveBuff } from "../rules/buffs";
 import { rollDie } from "../rules/d20";
 import { dieFaces, useRollLog } from "../rules/rollLog";
 import { UNBOWED } from "../rules/plan";
@@ -108,6 +108,105 @@ function DeathPips({ filled, tone }: { filled: number; tone: "good" | "bad" }) {
   );
 }
 
+type PhysicalSave = { face: number; dice: Map<string, number> };
+
+function TableDeathSave({
+  buffs,
+  onSave,
+}: {
+  buffs: ActiveBuff[];
+  onSave: (roll: PhysicalSave) => void;
+}) {
+  const [raw, setRaw] = useState("");
+  const [bonuses, setBonuses] = useState<Record<string, string>>({});
+  const face = Number(raw);
+  const special = face === 1 || face === 20;
+  const available = bonusDice(buffs, "save");
+  const dice = new Map<string, number>();
+  function inRange(input: string, sides: number) {
+    return /^\d{1,2}$/.test(input) && Number(input) >= 1 && Number(input) <= sides;
+  }
+  const ready = inRange(raw, 20);
+  let valid = ready;
+  let total = face;
+  for (const buff of available) {
+    const value = bonuses[buff.id];
+    if (!value || special) continue;
+    if (!inRange(value, buff.die)) valid = false;
+    else {
+      dice.set(buff.id, Number(value));
+      total += Number(value);
+    }
+  }
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) onSave({ face, dice });
+      }}
+    >
+      <label className="flex items-center justify-between gap-2 font-medium">
+        Kept d20
+        <input
+          className={cx(fieldClass, "w-24! tabular-nums")}
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          placeholder="1–20"
+          inputMode="numeric"
+          aria-invalid={!!raw && !ready}
+        />
+      </label>
+      {available.length > 0 && (
+        <>
+          <p className="min-h-10 text-sm text-muted">
+            {special && ready
+              ? "A natural 1 or 20 leaves all bonus dice unused."
+              : "Enter only the bonus dice you used. Leave the rest blank."}
+          </p>
+          {available.map((b) => {
+            const value = bonuses[b.id] ?? "";
+            return (
+              <label
+                key={b.id}
+                className="flex items-center justify-between gap-2 text-sm"
+              >
+                <span>
+                  {buffName(b)}
+                  {b.duration === "once" && (
+                    <span className="block text-xs text-muted">One use</span>
+                  )}
+                </span>
+                <input
+                  className={cx(fieldClass, "w-24! tabular-nums disabled:opacity-50")}
+                  value={special ? "" : value}
+                  disabled={special}
+                  onChange={(e) => setBonuses({ ...bonuses, [b.id]: e.target.value })}
+                  placeholder={`1–${b.die}`}
+                  inputMode="numeric"
+                  aria-invalid={!special && !!value && !inRange(value, b.die)}
+                />
+              </label>
+            );
+          })}
+        </>
+      )}
+      <p role="status" className="min-h-10 text-sm text-muted">
+        {!valid
+          ? "Enter the face you kept, before bonuses."
+          : face === 20
+            ? "Natural 20 · Wake at 1 HP"
+            : face === 1
+              ? "Natural 1 · Two failures"
+              : `${total} · ${total >= 10 ? "Success" : "Failure"}`}
+      </p>
+      <Button type="submit" variant="primary" disabled={!valid}>
+        Record death save
+      </Button>
+    </form>
+  );
+}
+
 function DeathSaves({
   sheet,
   setSheet,
@@ -127,11 +226,12 @@ function DeathSaves({
   const dead = sheet.deathFailures >= 3;
   const canRoll = sheet.hp <= 0 && !dead && !sheet.stable;
 
-  function roll() {
+  const [manual, setManual] = useState(false);
+  function roll(physical?: PhysicalSave) {
     if (!canRoll) return;
     const edge = edgeFor("death");
-    const first = rollDie(20);
-    const second = edge === "normal" ? null : rollDie(20);
+    const first = physical?.face ?? rollDie(20);
+    const second = physical || edge === "normal" ? null : rollDie(20);
     const face =
       second == null
         ? first
@@ -144,14 +244,22 @@ function DeathSaves({
     const special = face === 1 || face === 20;
     const taken = special
       ? { dice: [], next: sheet.buffs ?? [] }
-      : takeBuffs(sheet.buffs ?? [], "save", undefined, rollDie);
+      : takeBuffs(
+          sheet.buffs ?? [],
+          "save",
+          undefined,
+          physical ? (_, id) => physical.dice.get(id) : rollDie,
+        );
     const extra = taken.dice.reduce((sum, die) => sum + die.face, 0);
     const total = face + extra;
     const bonusNote = taken.dice.map((die) => `${die.label} ${die.face}`).join(", ");
-    const faces = [
-      ...dieFaces(20, rolled, rolled.length > 1 ? face : undefined),
-      ...taken.dice.map((die) => ({ sides: die.sides, value: die.face })),
-    ];
+    const label = physical ? "Death save · Table" : "Death save";
+    const faces = physical
+      ? undefined
+      : [
+          ...dieFaces(20, rolled, rolled.length > 1 ? face : undefined),
+          ...taken.dice.map((die) => ({ sides: die.sides, value: die.face })),
+        ];
     const expression = [
       rolled.length > 1 ? "2d20" : "1d20",
       ...taken.dice.map((die) => `1d${die.sides}`),
@@ -159,7 +267,7 @@ function DeathSaves({
     if (face === 20) {
       setSheet((s) => wake({ ...s, buffs: taken.next }, Math.max(s.hp, 1)));
       const rollId = record({
-        label: "Death save",
+        label,
         expression,
         breakdown: rolled.length > 1 ? `d20 (${rolled.join(" & ")} → 20)` : "d20 (20)",
         total: 20,
@@ -188,7 +296,7 @@ function DeathSaves({
       conditions: { ...s.conditions, unconscious: true },
     }));
     const rollId = record({
-      label: "Death save",
+      label,
       expression,
       breakdown: [
         rolled.length > 1 ? `d20 (${rolled.join(" & ")} → ${face})` : `d20 (${face})`,
@@ -266,15 +374,40 @@ function DeathSaves({
           <div className="flex items-center justify-between px-1 text-sm text-muted">
             Death save <EdgeSwitch id="death" label="Death save" />
           </div>
-          <Button
-            variant={amount > 0 ? "secondary" : "primary"}
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              variant={amount > 0 ? "secondary" : "primary"}
+              icon={Skull}
+              aria-label="Roll death save"
+              className="min-w-0 px-1! text-sm! leading-4"
+              disabled={!canRoll}
+              onClick={() => roll()}
+            >
+              Roll save
+            </Button>
+            <Button
+              className="min-w-0 px-1! text-sm! leading-4"
+              disabled={!canRoll}
+              aria-haspopup="dialog"
+              onClick={() => setManual(true)}
+            >
+              Use my dice
+            </Button>
+          </div>
+          <Drawer
+            open={manual && canRoll}
+            onClose={() => setManual(false)}
+            title="Death save at table"
             icon={Skull}
-            className="w-full"
-            disabled={!canRoll}
-            onClick={roll}
           >
-            Roll death save
-          </Button>
+            <TableDeathSave
+              buffs={sheet.buffs}
+              onSave={(value) => {
+                setManual(false);
+                roll(value);
+              }}
+            />
+          </Drawer>
         </div>
       )}
       <div

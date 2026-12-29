@@ -331,7 +331,7 @@ function boundaryStep(tracks: Track[], direction: "past" | "future") {
       (!selected ||
         (direction === "past" ? step.at > selected.at : step.at < selected.at))
     )
-      selected = { ...step, track };
+      selected = { id: step.id, at: step.at, label: step.label, track };
   }
   return selected;
 }

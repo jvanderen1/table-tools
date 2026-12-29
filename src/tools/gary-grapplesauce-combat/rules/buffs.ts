@@ -226,7 +226,8 @@ export function bonusDice(buffs: ActiveBuff[], kind: RollKind, ability?: Ability
 }
 
 /**
- * Roll every matching bonus die.
+ * Roll each matching bonus die, or read its physical face by ID. Returning
+ * undefined leaves that bonus unused.
  * Once-buffs that were used leave the list. Pass `skipOnce` for a natural 1 or
  * natural 20 on an attack: those hit or miss on their own, so a one-shot die stays.
  */
@@ -234,18 +235,20 @@ export function takeBuffs(
   buffs: ActiveBuff[],
   kind: RollKind,
   ability: Ability | undefined,
-  roll: (sides: number) => number,
+  roll: (sides: number, id: string) => number | undefined,
   skipOnce = false,
 ): { dice: BonusDie[]; next: ActiveBuff[] } {
   const dice: BonusDie[] = [];
   const used = new Set<string>();
   for (const buff of bonusDice(buffs, kind, ability)) {
     if (buff.duration === "once" && skipOnce) continue;
+    const face = roll(buff.die, buff.id);
+    if (face === undefined) continue;
     dice.push({
       buffId: buff.id,
       label: buffName(buff),
       sides: buff.die,
-      face: roll(buff.die),
+      face,
     });
     if (buff.duration === "once") used.add(buff.id);
   }

@@ -71,6 +71,7 @@ export type GaryStats = {
   level: number;
   scores: Record<Ability, number>;
   mods: Record<Ability, number>;
+  proficiency: number;
   attack: number;
   grappleDC: number;
   damage: string;
@@ -183,6 +184,7 @@ export function computeGary(items: InventoryItem[]): GaryStats {
     level: BASE.level,
     scores,
     mods,
+    proficiency: prof,
     attack: mods.str + prof + bonus.attack,
     grappleDC: 8 + mods.str + prof,
     damage: `${diceText(BASE.fisticuffsDie, fisticuffsBonus)} bludgeoning`,

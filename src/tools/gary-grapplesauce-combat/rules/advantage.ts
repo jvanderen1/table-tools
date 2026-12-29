@@ -4,6 +4,11 @@ import { withEdge } from "./d20";
 import { reasonText } from "./format";
 import type { RollEdge } from "./rollLog";
 
+/** Only the visible Strike knows which creature and one-roll modifiers apply.
+ * null means the roll is already committed, undefined means no active strike. */
+export type StrikePreview =
+  { mode: RollEffect["roll"]; bonus: number; extra: string } | null | undefined;
+
 export function edgeFrame(edge: RollEdge) {
   if (edge === "advantage") {
     return "border-verdant bg-verdant/15 text-verdant shadow-[0_0_18px_-6px_var(--color-verdant)]";

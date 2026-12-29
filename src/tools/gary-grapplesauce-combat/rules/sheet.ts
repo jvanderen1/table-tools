@@ -314,7 +314,7 @@ export function describeSheetChange(prev: Sheet, next: Sheet): Change {
   if (prevSwings.length === nextSwings.length) {
     for (const [i, swing] of nextSwings.entries()) {
       const before = prevSwings[i];
-      if (swing.damage && !before?.damage) {
+      if (swing.damage && !before?.damage && swing.tableTotal == null) {
         parts.push(
           swing.damage === "table" ? "Damage at table" : `Damage ${swing.damage.total}`,
         );

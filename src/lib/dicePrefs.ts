@@ -52,11 +52,11 @@ export function readDicePrefs(): DicePrefs {
   const motion = readJson(MOTION_KEY);
   return {
     mode:
-      motion === "quick"
-        ? "quick"
-        : (typeof motion === "boolean" ? motion : !motionPreference()?.matches)
-          ? "cinematic"
-          : "instant",
+      motion === true
+        ? "cinematic"
+        : motion === false || (motion !== "quick" && motionPreference()?.matches)
+          ? "instant"
+          : "quick",
     sound: readBool(SOUND_KEY, true),
     hold: readHold(HOLD_KEY),
   };

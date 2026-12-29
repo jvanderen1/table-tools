@@ -1,5 +1,11 @@
-import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { GLOSSARY } from "../rules/glossary";
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,73 +13,38 @@ import {
   Pencil,
   ChevronRight,
   Grab,
-  Hand,
   ListOrdered,
   RotateCcw,
-  Sparkles,
-  Sword,
   Swords,
   Zap,
-  type LucideIcon,
-  Lightbulb,
-  Droplet,
-  Footprints,
-  Target,
   CircleCheck,
   CircleMinus,
   Ban,
-  Flame,
   TriangleAlert,
-  Check,
-  Lock,
-  ScrollText,
-  WandSparkles,
 } from "lucide-react";
 import { usePersistentState } from "../../../lib/usePersistentState";
 import { noteMove } from "../rules/sessionStats";
 import { useShortcut, type Shortcut } from "../rules/shortcut";
 import { cx } from "../../../lib/cx";
-import {
-  Button,
-  Callout,
-  Card,
-  CardBody,
-  CardHeader,
-  Drawer,
-  Stack,
-  Text,
-  Row,
-  Divider,
-} from "../../../ui";
+import { Button, Callout, Drawer, Stack, Text } from "../../../ui";
 import {
   ACTIONS,
   PART_LABEL,
   actionCue,
-  cueHeading,
-  cueHint,
   type CustomAction,
   type GameAction,
-  ruleBits,
 } from "../rules/actions";
 import { recordMove, resolveSwagger, moveAvailability } from "../rules/spend";
 import { PLAYBOOKS, type CustomPlaybook } from "../rules/playbooks";
 import { rollDie } from "../rules/d20";
-import { modeNote, shownMode } from "../rules/advantage";
+import { modeNote, shownMode, type StrikePreview } from "../rules/advantage";
 import { bonusDice } from "../rules/buffs";
 import { dieFaces, useRollLog } from "../rules/rollLog";
-import { withModifier, reasonText, signed } from "../rules/format";
+import { withModifier, signed } from "../rules/format";
 import { EXHAUSTION_DEATH } from "../rules/conditions";
-import { actionChips } from "../rules/cost";
-import { CostChips } from "./CostChips";
-import { Explain, RuleChips, Tip } from "./Tip";
+import { Explain } from "./Tip";
 import { lazyPage, onIntent } from "../../../lib/pages";
-import {
-  reactionPlan,
-  type Plan,
-  type PlanChoice,
-  type PlanPart,
-  type ReactionKind,
-} from "../rules/plan";
+import { type Plan, type PlanChoice } from "../rules/plan";
 import {
   MOXIE_MAX,
   effectsFor,
@@ -82,7 +53,7 @@ import {
   turnDamage,
   type Sheet,
 } from "../rules/sheet";
-import { diceText, useGary } from "../rules/stats";
+import { useGary } from "../rules/stats";
 import {
   FRESH_TURN,
   STRIKE_STEP,
@@ -93,9 +64,10 @@ import {
   useTurn,
   type Economy,
 } from "../rules/turn";
-import { RollHold } from "./Dice";
 import { Strike, TableTotal } from "./Strike";
 
+const GuidedPlans = lazyPage(() => import("./GuidedPlans").then((m) => m.GuidedPlans));
+const PlanDetails = lazyPage(() => import("./PlanDetails").then((m) => m.PlanDetails));
 const ActionBrowser = lazyPage(() =>
   import("./MoveBrowser").then((m) => m.ActionBrowser),
 );
@@ -105,75 +77,6 @@ type Phase = "timing" | "reaction" | "goal" | "result";
 type Timing = "turn" | "reaction" | "check-fail";
 
 type HeldRoll = { id: string; hold: string } | null;
-
-function PlanTips({ plan }: { plan: Plan }) {
-  const ids: (keyof typeof GLOSSARY)[] = [];
-  const blob = `${plan.title} ${plan.action} ${plan.bonus} ${plan.reaction ?? ""}`;
-  if (/Dig Deep/i.test(blob)) ids.push("dig-deep");
-  if (/Brace Up/i.test(blob)) ids.push("brace-up");
-  if (/Bloodied But Unbowed|Bloodied/i.test(blob)) ids.push("bloodied-but-unbowed");
-  if (/One-Two/i.test(blob)) ids.push("one-two");
-  if (/Stick and Move/i.test(blob)) ids.push("stick-and-move");
-  if (/Heavy Hitter/i.test(blob)) ids.push("heavy-hitter");
-  if (/Fisticuffs/i.test(blob)) ids.push("fisticuffs");
-  if (/Stop and Drop/i.test(blob)) ids.push("stop-and-drop");
-  if (/Inescapable/i.test(blob)) ids.push("inescapable");
-  if (/Compression Lock/i.test(blob)) ids.push("compression-lock");
-  if (/Swagger/i.test(blob)) ids.push("swagger-streak");
-  if (/Moxie/i.test(blob)) ids.push("moxie");
-
-  const unique = [...new Set(ids)];
-  if (unique.length === 0) return null;
-
-  return (
-    <Row gap={8} wrap>
-      <span className="inline-flex items-center gap-1 text-[0.85rem] text-faint">
-        <Lightbulb className="size-3.5 text-gold/80" aria-hidden />
-        Tips:
-      </span>
-      {unique.map((id) => {
-        const entry = GLOSSARY[id];
-        if (!entry) return null;
-        return (
-          <Tip key={id} id={id}>
-            {entry.label}
-          </Tip>
-        );
-      })}
-    </Row>
-  );
-}
-
-function planSections(plan: Plan) {
-  const free = (plan.choices ?? []).filter((choice) => choice.part === "No action");
-  const sections: {
-    heading: PlanPart;
-    text: string;
-    cue?: "open" | "on-hit" | "prompted";
-  }[] = [];
-  const hasCue = (cue: "open" | "on-hit" | "prompted") =>
-    free.some((choice) => (choice.cue ?? "open") === cue);
-  if (hasCue("open")) {
-    sections.push({ heading: "No action", text: "", cue: "open" });
-  }
-  sections.push(
-    { heading: "Action", text: plan.action },
-    { heading: "Bonus Action", text: plan.bonus },
-  );
-  if (plan.reaction || plan.choices?.some((choice) => choice.part === "Reaction")) {
-    sections.push({
-      heading: "Reaction",
-      text: plan.reaction ?? "",
-    });
-  }
-  if (hasCue("on-hit")) {
-    sections.push({ heading: "No action", text: "", cue: "on-hit" });
-  }
-  if (hasCue("prompted")) {
-    sections.push({ heading: "No action", text: "", cue: "prompted" });
-  }
-  return sections;
-}
 
 function planChoiceFrom(action: GameAction | CustomAction): PlanChoice {
   return {
@@ -191,51 +94,6 @@ function planChoiceFrom(action: GameAction | CustomAction): PlanChoice {
 }
 
 const HAYMAKER = planChoiceFrom(ACTIONS.find((action) => action.id === "haymaker")!);
-
-function moveLine(ids: string[], custom: { id: string; name: string }[]) {
-  return ids
-    .map(
-      (id) =>
-        ACTIONS.find((action) => action.id === id)?.name ??
-        custom.find((action) => action.id === id)?.name ??
-        id,
-    )
-    .join(" · ");
-}
-
-function PlayPick({
-  title,
-  detail,
-  moves,
-  variant = "secondary",
-  icon: Icon,
-  disabled,
-  onClick,
-}: {
-  title: string;
-  detail: string;
-  moves?: string;
-  variant?: "primary" | "secondary" | "ghost";
-  icon: LucideIcon;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  const text = [detail, moves].filter(Boolean).join(" ");
-  return (
-    <div className="flex items-center gap-1">
-      <Button
-        variant={variant}
-        icon={Icon}
-        disabled={disabled}
-        onClick={onClick}
-        className="min-h-11 min-w-0 flex-1"
-      >
-        {title}
-      </Button>
-      {text ? <Explain label={title} text={text} size="md" iconOnly /> : null}
-    </div>
-  );
-}
 
 function PendingMoves({
   sheet,
@@ -366,7 +224,11 @@ function TurnStrip({
     };
   });
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="This turn">
+    <div
+      className="@container flex items-center gap-1"
+      role="group"
+      aria-label="This turn"
+    >
       <button
         type="button"
         className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-lg hover:bg-raised/60"
@@ -376,14 +238,21 @@ function TurnStrip({
       >
         {fields.map(({ id, label, used, state, Icon }) => (
           <span key={id} className="flex flex-1 flex-col text-[0.8125rem] font-medium">
-            {label}
+            {id === "reaction" ? (
+              <>
+                <span className="@max-[17rem]:hidden">Reaction</span>
+                <span className="@min-[17rem]:hidden">React</span>
+              </>
+            ) : (
+              label
+            )}
             <span
               className={cx(
                 "inline-flex items-center justify-center gap-0.5 text-xs",
                 used ? "text-muted" : canAct ? "text-verdant" : "text-crimson-soft",
               )}
             >
-              <Icon className="size-3 shrink-0" aria-hidden />
+              <Icon className="size-3 shrink-0 @max-[17rem]:hidden" aria-hidden />
               {state}
             </span>
           </span>
@@ -394,17 +263,22 @@ function TurnStrip({
             aria-label="Unfinished moves"
           />
         ) : (
-          <Pencil className="mr-1 size-3.5 shrink-0 text-muted" aria-hidden />
+          <Pencil
+            className="mr-1 size-3.5 shrink-0 text-muted @max-[17rem]:hidden"
+            aria-hidden
+          />
         )}
       </button>
       <Button
         variant="secondary"
-        className="px-2! text-[0.8125rem]!"
+        className="px-2! text-[0.8125rem]! @max-[17rem]:px-1!"
         disabled={!hasTurnActivity(sheet) || rolling}
         aria-haspopup={needsReview ? "dialog" : undefined}
         onClick={() => (needsReview ? setConfirming(true) : onNewTurn())}
       >
-        Next turn
+        <span>
+          Next<span className="@max-[17rem]:sr-only"> turn</span>
+        </span>
       </Button>
       <Drawer
         open={confirming}
@@ -552,14 +426,8 @@ function CombatRecap({ sheet, inDrawer = false }: { sheet: Sheet; inDrawer?: boo
   );
 }
 
-const SECTION_ICONS: Record<string, LucideIcon> = {
-  Action: Swords,
-  "Bonus Action": Zap,
-  Reaction: Hand,
-  "No action": Sparkles,
-};
-
 export function Play({
+  onPreview,
   shortcut,
   sheet,
   setSheet,
@@ -571,6 +439,7 @@ export function Play({
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet), label?: string) => void;
   hidden: boolean;
   initiative: ReactNode;
+  onPreview: (value: StrikePreview) => void;
   onBind: (api: { reset: () => void; onUndo: () => void }) => void;
   shortcut?: Shortcut;
 }) {
@@ -649,8 +518,10 @@ export function Play({
     clearPlayReceipt();
   }
 
+  const hasParent = phase === "result" && (timing === "turn" || timing === "reaction");
+  const directStrike = phase === "result" && !!strike && !hasParent;
   function goBack() {
-    if (phase === "result" && (timing === "turn" || timing === "reaction")) {
+    if (hasParent) {
       setPhase(timing === "turn" ? "goal" : "reaction");
       setPlaybookId(null);
       setStaticPlan(null);
@@ -709,11 +580,6 @@ export function Play({
   function pickPlaybook(id: string) {
     setStrikeId(null);
     setPlaybookId(id);
-    setPhase("result");
-  }
-
-  function pickReaction(kind: ReactionKind) {
-    setStaticPlan(reactionPlan(kind, gary));
     setPhase("result");
   }
 
@@ -900,27 +766,33 @@ export function Play({
       (last.call === "hit" && !last.damage)
     );
   });
-  const bloodiedBlockedReason = cantAct
-    ? `Can’t take Reactions (${reasonText(effects.cantAct)})`
-    : !sheet.bloodiedUnbowed
-      ? "Already used this short rest"
-      : null;
-
   const showingStrike = phase === "result" && !!strike;
+  const otherStrikes = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (hidden) return;
     const root = document.getElementById("root");
     if (!root) return;
-    // On short screens scroll just enough chrome away when entering a strike.
-    // Subsequent rolls keep every target in the same place.
     const panel = showingStrike && root.querySelector("[data-strike]");
-    const top = panel
-      ? root.scrollTop +
-        panel.getBoundingClientRect().bottom -
-        root.getBoundingClientRect().bottom +
-        8
-      : 0;
-    root.scrollTo({ top: Math.max(0, top) });
+    if (!panel) {
+      root.scrollTop = 0;
+      return;
+    }
+    // On entry, make room for Other strikes by scrolling the phone header
+    // away. Only the primary controls can scroll the stats further up.
+    const viewport = root.getBoundingClientRect();
+    const overflow = (el: Element) =>
+      root.scrollTop + el.getBoundingClientRect().bottom - viewport.bottom + 8;
+    const header = root.querySelector("header");
+    let top = Math.max(0, overflow(panel));
+    if (header?.offsetHeight && overflow(otherStrikes.current ?? panel) > 0) {
+      const statsTop =
+        root.scrollTop +
+        header.getBoundingClientRect().bottom -
+        viewport.top +
+        parseFloat(getComputedStyle(header).marginBottom);
+      top = Math.max(top, statsTop);
+    }
+    root.scrollTop = top;
   }, [phase, hidden, strikeId, showingStrike]);
 
   useEffect(() => {
@@ -971,7 +843,7 @@ export function Play({
             }}
           />
         ) : null}
-        {!effects.dead && phase !== "timing" && (
+        {!effects.dead && phase !== "timing" && !directStrike && (
           <div className="flex h-11 items-center justify-between gap-1">
             <Button
               variant="ghost"
@@ -979,14 +851,14 @@ export function Play({
               className="px-1! text-sm!"
               onClick={goBack}
             >
-              Back
+              {phase === "result" && !hasParent ? "Play menu" : "Back"}
             </Button>
             {strike && activePlaybook && (
               <span className="min-w-0 truncate text-sm font-medium text-muted">
                 {activePlaybook.title}
               </span>
             )}
-            {phase === "result" && (
+            {hasParent && (
               <Button variant="ghost" className="px-1! text-sm!" onClick={resetDecision}>
                 Play menu
               </Button>
@@ -1000,6 +872,7 @@ export function Play({
                 <Button
                   variant={promptLock ? "primary" : "secondary"}
                   icon={Grab}
+                  {...onIntent(PlanDetails.preload)}
                   className="px-2! text-[0.8125rem]! sm:text-sm!"
                   onClick={() => {
                     pickTiming("turn");
@@ -1068,6 +941,7 @@ export function Play({
                 disabled={cantAct}
                 className="col-span-2 sm:col-span-1"
                 icon={ListOrdered}
+                {...onIntent(GuidedPlans.preload)}
                 onClick={() => pickTiming("turn")}
               >
                 Guided plans
@@ -1077,6 +951,7 @@ export function Play({
                 icon={Zap}
                 disabled={cantAct}
                 className="gap-1! px-1! text-[0.8125rem]!"
+                {...onIntent(GuidedPlans.preload)}
                 onClick={() => pickTiming("reaction")}
               >
                 Reaction options
@@ -1085,6 +960,7 @@ export function Play({
                 variant="secondary"
                 icon={RotateCcw}
                 className="gap-1! px-1! text-[0.8125rem]!"
+                {...onIntent(PlanDetails.preload)}
                 onClick={() => pickTiming("check-fail")}
               >
                 Failed check
@@ -1115,203 +991,30 @@ export function Play({
           </Suspense>
         </Drawer>
 
-        {!effects.dead && phase === "reaction" && (
-          <Card className="animate-fade-in">
-            <CardHeader icon={Zap}>Reaction</CardHeader>
-            <CardBody>
-              <Stack gap={12}>
-                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-                  {(
-                    [
-                      {
-                        id: "react-bloodied",
-                        title: "Took damage",
-                        icon: Droplet,
-                        variant:
-                          !cantAct &&
-                          !sheet.turn.reaction &&
-                          sheet.bloodiedUnbowed &&
-                          (sheet.moxie < MOXIE_MAX ||
-                            (isBloodied(sheet.hp, gary) && sheet.tempHp < 36))
-                            ? "primary"
-                            : "secondary",
-                        disabled: cantAct || !sheet.bloodiedUnbowed,
-                      },
-                      {
-                        id: "react-meat-shield",
-                        title: "Meat Shield",
-                        icon: Grab,
-                        variant: "secondary" as const,
-                        disabled: cantAct || !sheet.grappleCount,
-                      },
-                      {
-                        id: "react-mage",
-                        title: "Spell within 5 ft",
-                        icon: WandSparkles,
-                        variant: "secondary" as const,
-                        disabled: false,
-                      },
-                      {
-                        id: "react-opportunity",
-                        title: "Left my reach",
-                        icon: Footprints,
-                        variant: "secondary" as const,
-                        disabled: cantAct,
-                      },
-                    ] as const
-                  ).map((item) => {
-                    const book = PLAYBOOKS.find((entry) => entry.id === item.id);
-                    return (
-                      <PlayPick
-                        key={item.id}
-                        title={item.title}
-                        detail={book?.blurb ?? ""}
-                        moves={book ? moveLine(book.actionIds, customActions) : undefined}
-                        variant={item.variant}
-                        icon={item.icon}
-                        disabled={item.disabled}
-                        onClick={() => pickPlaybook(item.id)}
-                      />
-                    );
-                  })}
-                  <PlayPick
-                    title="Hold reaction"
-                    detail="Keep the reaction for Bloodied But Unbowed or Mage Slayer unless an opportunity attack is clearly better."
-                    variant="ghost"
-                    icon={Hand}
-                    onClick={() => pickReaction("other")}
-                  />
-                </div>
-                {bloodiedBlockedReason ? (
-                  <Text tone="tertiary" className="inline-flex items-center gap-1.5">
-                    <Lock className="size-3.5 shrink-0" aria-hidden />
-                    Bloodied locked: {bloodiedBlockedReason}
-                  </Text>
-                ) : null}
-              </Stack>
-            </CardBody>
-          </Card>
-        )}
-
-        {!effects.dead && phase === "goal" && (
-          <Card className="animate-fade-in">
-            <CardHeader icon={Target}>What are you trying to do?</CardHeader>
-            <CardBody>
-              <Stack gap={14}>
-                {sheet.grappleCount ? (
-                  <div className="flex flex-col gap-2 rounded-lg border border-gold/50 bg-gold/10 p-3">
-                    <Text>
-                      {sheet.grappleCount === 2
-                        ? "Both hands are full."
-                        : "Holding one enemy."}{" "}
-                      You have Advantage against anyone you hold.
-                    </Text>
-                    <PlayPick
-                      title="While you have them"
-                      detail="Compression Lock damages each enemy you hold at the start of your turn. Use Inescapable when one tries to escape."
-                      moves={moveLine(
-                        ["compression-lock", "inescapable", "stop-and-drop"],
-                        customActions,
-                      )}
-                      variant={cantAct ? "secondary" : "primary"}
-                      icon={Grab}
-                      onClick={() => pickPlaybook("while-grappling")}
-                    />
-                  </div>
-                ) : null}
-                <PlayPick
-                  title="Before you swing"
-                  detail="Nothing has to hit first. Haymaker as you attack, and Dig Deep whenever you want it."
-                  moves={moveLine(
-                    ["haymaker", "dig-deep", "dig-deep-again"],
-                    customActions,
-                  )}
-                  variant="secondary"
-                  icon={Sparkles}
-                  onClick={() => pickPlaybook("before-swing")}
-                />
-                {(
-                  [
-                    {
-                      title: "Hurt them",
-                      prompt: "The swing, plus a bonus punch if you have one.",
-                      ids: ["deal-damage", "shut-down-caster"],
-                    },
-                    {
-                      title: "Hold them",
-                      prompt: "Get the grapple, then keep it.",
-                      ids: ["lock-down", "meat-shield"],
-                    },
-                    {
-                      title: "Move or stay up",
-                      prompt: "Close in, or spend the turn not going down.",
-                      ids: ["close-gap", "stay-standing", "comeback", "default-loop"],
-                    },
-                  ] as const
-                ).map((group) => (
-                  <Stack key={group.title} gap={6}>
-                    <div>
-                      <h3 className="text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
-                        {group.title}
-                      </h3>
-                      <Text tone="tertiary">{group.prompt}</Text>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-                      {group.ids.map((id) => {
-                        const book = PLAYBOOKS.find((entry) => entry.id === id);
-                        if (!book) return null;
-                        return (
-                          <PlayPick
-                            key={book.id}
-                            title={book.title}
-                            detail={book.blurb}
-                            moves={moveLine(book.actionIds, customActions)}
-                            variant={
-                              !cantAct && !sheet.grappleCount && book.id === "deal-damage"
-                                ? "primary"
-                                : "secondary"
-                            }
-                            icon={Target}
-                            onClick={() => pickPlaybook(book.id)}
-                          />
-                        );
-                      })}
-                    </div>
-                  </Stack>
-                ))}
-                {customPlaybooks.some((book) => book.when === "turn") ? (
-                  <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-                    {customPlaybooks
-                      .filter((book) => book.when === "turn")
-                      .map((book) => (
-                        <PlayPick
-                          key={book.id}
-                          title={book.title}
-                          detail={book.blurb}
-                          moves={moveLine(book.actionIds, customActions)}
-                          icon={Target}
-                          onClick={() => pickPlaybook(book.id)}
-                        />
-                      ))}
-                  </div>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  icon={BookOpen}
-                  className="w-fit"
-                  {...onIntent(ActionCatalog.preload)}
-                  onClick={() => setCatalogOpen(true)}
-                >
-                  Manage moves
-                </Button>
-              </Stack>
-            </CardBody>
-          </Card>
+        {!effects.dead && (phase === "goal" || phase === "reaction") && (
+          <Suspense fallback={<p role="status">Opening plans…</p>}>
+            <GuidedPlans
+              phase={phase}
+              sheet={sheet}
+              customActions={customActions}
+              customPlaybooks={customPlaybooks}
+              prepareDetails={PlanDetails.preload}
+              pickPlaybook={pickPlaybook}
+              onPlan={(plan) => {
+                setStaticPlan(plan);
+                setPhase("result");
+              }}
+              prepareEditor={ActionCatalog.preload}
+              openEditor={() => setCatalogOpen(true)}
+            />
+          </Suspense>
         )}
 
         {!effects.dead && phase === "result" && strike && strikeStatus && (
           <>
             <Strike
+              onPreview={onPreview}
+              onMenu={directStrike ? resetDecision : undefined}
               key={`${strike.id}-${historyVersion}-${resumeAfter ?? ""}`}
               resumeAfter={resumeAfter}
               choice={strike}
@@ -1325,6 +1028,7 @@ export function Play({
             />
             {canSwitch && (
               <Button
+                ref={otherStrikes}
                 variant="secondary"
                 className="justify-between!"
                 onClick={() => setShowStrikes(true)}
@@ -1382,174 +1086,23 @@ export function Play({
           plan &&
           supportingPlan &&
           (!strike || !!otherChoices?.length) && (
-            <Card className="animate-fade-in">
-              <CardHeader icon={ScrollText}>{plan.title}</CardHeader>
-              <CardBody>
-                <Stack gap={14}>
-                  {planSections(supportingPlan).map((section, index) => {
-                    const singleMove = plan.choices?.length === 1 && !activePlaybook;
-                    const Icon = SECTION_ICONS[section.heading] ?? Swords;
-                    const choices = (supportingPlan.choices ?? []).filter((choice) => {
-                      if (choice.part !== section.heading) return false;
-                      if (section.heading !== "No action") return true;
-                      return (choice.cue ?? "open") === section.cue;
-                    });
-                    if (!section.text && choices.length === 0) {
-                      return null;
-                    }
-                    return (
-                      <Stack key={`${section.heading}-${section.cue ?? ""}`} gap={6}>
-                        {!singleMove && index > 0 ? <Divider /> : null}
-                        {!singleMove && (
-                          <h3 className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
-                            <Icon className="size-3.5 text-gold" aria-hidden />
-                            {section.heading === "No action" && section.cue
-                              ? cueHeading(section.cue)
-                              : section.heading}
-                          </h3>
-                        )}
-                        {section.heading === "No action" && section.cue ? (
-                          <Text tone="tertiary">{cueHint(section.cue)}</Text>
-                        ) : null}
-                        {section.text ? <Text>{section.text}</Text> : null}
-                        {choices.map((choice) => {
-                          const { paid, pending, tracked, blocked } =
-                            availability(choice);
-                          const label =
-                            choice.auto === "brace"
-                              ? "Roll Brace Up"
-                              : choice.auto === "swagger"
-                                ? "Roll Swagger"
-                                : choice.cost > 0
-                                  ? `Use ${choice.label}`
-                                  : `Mark ${choice.label} used`;
-                          return (
-                            <div
-                              key={choice.id}
-                              className="flex min-w-0 flex-col gap-2 border-t border-line py-2 first:border-0"
-                            >
-                              {(plan.choices?.length ?? 0) > 1 && (
-                                <h4 className="font-semibold text-ink">{choice.label}</h4>
-                              )}
-                              <CostChips
-                                labels={actionChips(
-                                  {
-                                    id: choice.id,
-                                    part: choice.part,
-                                    moxie: choice.cost,
-                                    apply: choice.apply,
-                                  },
-                                  sheet,
-                                )}
-                              />
-                              {choice.id === "compression-lock" && (
-                                <CompressionLockRoll
-                                  result={turn.lockRoll}
-                                  onDamage={(lockRoll) =>
-                                    setSheet((current) =>
-                                      current.turn.lockRoll
-                                        ? current
-                                        : noteMove(
-                                            {
-                                              ...current,
-                                              turn: { ...current.turn, lockRoll },
-                                            },
-                                            "Compression Lock",
-                                            lockRoll.total * lockRoll.count,
-                                          ),
-                                    )
-                                  }
-                                  count={sheet.grappleCount}
-                                />
-                              )}
-                              {tracked && (
-                                <Button
-                                  variant="secondary"
-                                  icon={
-                                    paid || pending
-                                      ? CircleCheck
-                                      : choice.cost
-                                        ? Flame
-                                        : Check
-                                  }
-                                  disabled={!!blocked}
-                                  onClick={() => commitChoice(choice)}
-                                >
-                                  {label}
-                                  {choice.cost ? ` · ${choice.cost} Moxie` : ""}
-                                </Button>
-                              )}
-                              {choice.id === "haymaker" && (
-                                <div className="grid grid-cols-2 gap-2">
-                                  <Button
-                                    aria-label="Haymaker hit"
-                                    disabled={!turn.haymaker}
-                                    onClick={() => settleHaymaker(true)}
-                                  >
-                                    Hit
-                                  </Button>
-                                  <Button
-                                    aria-label="Haymaker miss"
-                                    disabled={!turn.haymaker}
-                                    onClick={() => settleHaymaker(false)}
-                                  >
-                                    Miss
-                                  </Button>
-                                </div>
-                              )}
-                              {choice.id === "swagger" && (
-                                <div className="grid grid-cols-2 gap-2">
-                                  <Button
-                                    disabled={!turn.swagger}
-                                    onClick={() => settleSwagger("failed")}
-                                  >
-                                    Still failed
-                                  </Button>
-                                  <Button
-                                    disabled={!turn.swagger}
-                                    onClick={() => settleSwagger("succeeded")}
-                                  >
-                                    Succeeded
-                                  </Button>
-                                </div>
-                              )}
-                              {tracked && (
-                                <div
-                                  aria-live="polite"
-                                  className="h-12 overflow-y-auto text-sm leading-5 text-muted"
-                                >
-                                  {receiptFor === choice.id && receipt ? (
-                                    <RollHold
-                                      rollId={receiptRoll?.id}
-                                      hold={receiptRoll?.hold ?? receipt}
-                                    >
-                                      {receipt}
-                                    </RollHold>
-                                  ) : (
-                                    (blocked ?? choice.detail)
-                                  )}
-                                </div>
-                              )}
-                              <RuleChips
-                                bits={ruleBits({
-                                  id: choice.id,
-                                  name: choice.label,
-                                  summary: choice.detail,
-                                })}
-                              />
-                            </div>
-                          );
-                        })}
-                      </Stack>
-                    );
-                  })}
-                  {!strike && plan.gym && (
-                    <div className="py-2 text-sm text-gold-soft italic">{plan.gym}</div>
-                  )}
-                  <PlanTips plan={plan} />
-                </Stack>
-              </CardBody>
-            </Card>
+            <Suspense fallback={<p role="status">Opening moves…</p>}>
+              <PlanDetails
+                plan={plan}
+                supportingPlan={supportingPlan}
+                activePlaybook={!!activePlaybook}
+                strike={!!strike}
+                sheet={sheet}
+                setSheet={setSheet}
+                availability={availability}
+                commitChoice={commitChoice}
+                settleHaymaker={settleHaymaker}
+                settleSwagger={settleSwagger}
+                receipt={receipt}
+                receiptFor={receiptFor}
+                receiptRoll={receiptRoll}
+              />
+            </Suspense>
           )}
 
         {!effects.dead && !cantAct && sheet.exhaustion === EXHAUSTION_DEATH - 1 ? (
@@ -1588,62 +1141,6 @@ export function Play({
           />
         </Suspense>
       )}
-    </div>
-  );
-}
-
-/** Roll once for all held creatures. This is not an attack or a critical hit. */
-function CompressionLockRoll({
-  count,
-  onDamage,
-  result,
-}: {
-  count: number;
-  result: Sheet["turn"]["lockRoll"];
-  onDamage: (result: NonNullable<Sheet["turn"]["lockRoll"]>) => void;
-}) {
-  const gary = useGary();
-  const { record } = useRollLog();
-  const die = gary.fisticuffsDie;
-  const bonus = gary.mods.str;
-  const expression = diceText(die, bonus);
-  function roll() {
-    const face = rollDie(die);
-    const total = Math.max(0, face + bonus);
-    const id = record({
-      label: count > 1 ? "Compression Lock · per enemy" : "Compression Lock",
-      expression,
-      breakdown: withModifier(`d${die} (${face})`, bonus),
-      total,
-      faces: dieFaces(die, [face]),
-    });
-    onDamage({ id, total, count });
-  }
-  return (
-    <div className="grid grid-cols-[1fr_4rem] items-center gap-2">
-      <Button
-        icon={Sword}
-        disabled={count === 0 || !!result}
-        onClick={roll}
-        className="h-12 px-1! text-sm!"
-      >
-        {result
-          ? "Rolled this turn"
-          : count
-            ? `Roll ${expression}${count > 1 ? " for both" : ""}`
-            : "Grapple first"}
-      </Button>
-      <span
-        aria-live="polite"
-        className="text-center text-2xl font-bold leading-6 tabular-nums"
-      >
-        <RollHold rollId={result?.id} hold="…">
-          {result?.total ?? "—"}
-          {(result?.count ?? count) > 1 && (
-            <span className="block text-xs font-medium text-muted">each</span>
-          )}
-        </RollHold>
-      </span>
     </div>
   );
 }

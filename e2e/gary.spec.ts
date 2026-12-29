@@ -1,5 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { toggleFavorites } from "./history";
+
+async function cinematic(page: Page) {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Settings" });
+  await panel.getByRole("tab", { name: "Cinematic" }).click();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toBeHidden();
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto("./#/tools/gary-grapplesauce-combat");
@@ -144,6 +152,7 @@ test("switching motion preferences clears a preview and keeps keyboard focus", a
 });
 
 test("the dice tray rolls a die into the log", async ({ page }) => {
+  await cinematic(page);
   await page.getByRole("button", { name: "Dice", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Dice" });
   await expect(page.locator("#dice-box-stage canvas")).toHaveCount(0);
@@ -166,6 +175,7 @@ test("dice can be turned off from Settings without losing the log", async ({ pag
 });
 
 test("clicks pass through the dice", async ({ page }) => {
+  await cinematic(page);
   await page.getByRole("button", { name: "Dice", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Dice" });
   await tray.getByRole("button", { name: "Roll 1d20" }).click();
@@ -178,6 +188,7 @@ test("clicks pass through the dice", async ({ page }) => {
 });
 
 test("the dashboard initiative tile rolls into the dice tray", async ({ page }) => {
+  await cinematic(page);
   await page.getByRole("button", { name: /Roll initiative/ }).click();
   await expect(page.locator("[data-dice-show]")).toBeVisible();
   await page.getByRole("button", { name: /^Dice/ }).click();
@@ -221,6 +232,7 @@ test("a narrow phone can start combat and set Moxie to zero without scrolling", 
 test("the attack shortcut spends only on a roll and restores a turn with Undo", async ({
   page,
 }) => {
+  await cinematic(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const usage = page.getByRole("button", { name: /^Edit turn usage/ });
   await page.getByRole("button", { name: /^Attack \+9/ }).click();

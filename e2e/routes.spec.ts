@@ -324,11 +324,18 @@ test.describe("production routes", () => {
       const button = (name: string) => page.getByRole("button", { name, exact: true });
       await expect(button("Guided plans")).toBeEnabled();
       const prepare = async (name: string, chunk: string) => {
-        expect(requested.has(chunk)).toBe(false);
+        expect(requested.has(chunk), chunk + " loaded before focus").toBe(false);
         await button(name).focus();
         await expect.poll(() => requested.has(chunk)).toBe(true);
-        await button(name).click();
+        // A stationary mouse can hover the next plan as it replaces this button.
+        // Keep the keyboard test independent of the pointer's position.
+        await button(name).press("Enter");
       };
+      await prepare("Guided plans", "GuidedPlans");
+      await expect(button("Deal damage")).toBeVisible();
+      await button("Back").press("Enter");
+      await prepare("Failed check", "PlanDetails");
+      await button("Play menu").click();
       await prepare("Reference", "Reference");
       await expect(tab(page, "Cheat sheet")).toBeVisible();
       await tab(page, "Glossary").click();
@@ -363,6 +370,9 @@ test.describe("production routes", () => {
       const latest = display.getByRole("region", { name: "Latest roll" });
       await expect(latest).toContainText("Waiting for a roll");
       await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.addInitScript(() =>
+        localStorage.setItem("table-tools:gary-grapplesauce-combat:dice-motion", "true"),
+      );
       await page.bringToFront();
       let release!: () => void;
       const gate = new Promise<void>((resolve) => {
@@ -395,6 +405,9 @@ test.describe("production routes", () => {
     test("prepares dice on intent without creating a renderer for an instant pool", async ({
       page,
     }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem("table-tools:gary-grapplesauce-combat:dice-motion", "true"),
+      );
       const requests: string[] = [];
       page.on("request", (request) => {
         if (/\/assets\/DiceBox-[^/]+\.js$/.test(request.url()))
@@ -534,6 +547,10 @@ test.describe("production routes", () => {
         "UndoSteps",
         "SyncSettings",
         "MoveBrowser",
+        "GuidedPlans",
+        "PlanDetails",
+        "AttackBreakdown",
+        "Outcome",
         "Catalog",
         "Reference",
       ]) {

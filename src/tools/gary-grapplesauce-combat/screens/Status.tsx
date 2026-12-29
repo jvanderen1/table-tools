@@ -33,6 +33,7 @@ import {
   MOXIE_MAX,
 } from "../rules/sheet";
 import { useGary, type GaryStats } from "../rules/stats";
+import type { StrikePreview } from "../rules/advantage";
 import { Tip } from "./Tip";
 
 const ROLL_SHORT = {
@@ -41,11 +42,12 @@ const ROLL_SHORT = {
   normal: "",
 } as const;
 
-type EffectChip = { text: string; short?: string; tone: "bad" | "good" };
+type EffectChip = { text: string; short?: string; tone: "bad" | "good" | "normal" };
 
 function effectChips(
   e: ConditionEffects,
   gary: GaryStats,
+  preview: StrikePreview,
   deadLabel = "Exhaustion 6 — Gary is dead",
 ): EffectChip[] {
   if (e.dead) return [{ text: deadLabel, tone: "bad" }];
@@ -57,7 +59,27 @@ function effectChips(
     chips.push({ text: "Can’t act or react", tone: "bad" });
   }
   const atk = gary.attack - e.d20Penalty;
-  if (e.cantAct.length === 0 && (e.d20Penalty > 0 || e.attack.roll !== "normal")) {
+  if (preview && !e.cantAct.length) {
+    chips.push({
+      text: [
+        `Strike ${signed(preview.bonus)}`,
+        preview.extra,
+        ROLL_SHORT[preview.mode] || "Normal",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      tone:
+        preview.mode === "normal"
+          ? "normal"
+          : preview.mode === "advantage"
+            ? "good"
+            : "bad",
+    });
+  } else if (
+    preview === undefined &&
+    e.cantAct.length === 0 &&
+    (e.d20Penalty > 0 || e.attack.roll !== "normal")
+  ) {
     const mode = ROLL_SHORT[e.attack.roll];
     chips.push({
       text: `Attack ${signed(atk)}${mode ? ` ${mode}` : ""}`,
@@ -174,29 +196,37 @@ function StatusSection({
   );
 }
 
-function statusEffects(sheet: Sheet, gary: GaryStats): EffectChip[] {
+function statusEffects(
+  sheet: Sheet,
+  gary: GaryStats,
+  preview: StrikePreview,
+): EffectChip[] {
   const live = effectsFor(sheet, gary);
-  const effects: EffectChip[] = [
+  const passive: EffectChip[] = [
     ...(sheet.grappleCount > 0 ? [{ text: "Half cover +2", tone: "good" as const }] : []),
     ...(sheet.digDeepActive &&
     (sheet.exhaustion ?? 0) > 0 &&
     (sheet.exhaustion ?? 0) < EXHAUSTION_DEATH
       ? [{ text: "Exhaustion ignored", tone: "good" as const }]
       : []),
-    ...effectChips(
-      live,
-      gary,
-      diedOf(sheet) === "saves"
-        ? "Death saves — Gary is dead"
-        : "Exhaustion 6 — Gary is dead",
-    ),
   ];
+  const rolls = effectChips(
+    live,
+    gary,
+    preview,
+    diedOf(sheet) === "saves"
+      ? "Death saves — Gary is dead"
+      : "Exhaustion 6 — Gary is dead",
+  );
+  // During a strike, reserve a visible slot for its actual modifier.
+  const effects = preview ? [...rolls, ...passive] : [...passive, ...rolls];
   if (live.dead) return effects;
   if (sheet.conditions.deafened)
     effects.push({ text: "Hearing checks fail", tone: "bad" });
   if (sheet.conditions.charmed)
     effects.push({ text: "Can’t attack the charmer", tone: "bad" });
   if (
+    preview === undefined &&
     sheet.conditions.poisoned &&
     !sheet.conditions.petrified &&
     !live.cantAct.length &&
@@ -215,7 +245,15 @@ function statusEffects(sheet: Sheet, gary: GaryStats): EffectChip[] {
   return effects;
 }
 
-function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => void }) {
+function StatusPanels({
+  sheet,
+  onDetails,
+  preview,
+}: {
+  sheet: Sheet;
+  preview: StrikePreview;
+  onDetails: () => void;
+}) {
   const gary = useGary();
   const now: ReactNode[] = [];
   if (isBloodied(sheet.hp, gary)) {
@@ -253,7 +291,7 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
     );
   }
 
-  const effects = statusEffects(sheet, gary);
+  const effects = statusEffects(sheet, gary, preview);
   const digDeep: ReadyState = sheet.digDeepActive
     ? "on"
     : sheet.digDeep
@@ -309,7 +347,11 @@ function StatusPanels({ sheet, onDetails }: { sheet: Sheet; onDetails: () => voi
                   key={effect.text}
                   className={cx(
                     "min-w-0 truncate",
-                    effect.tone === "bad" ? "text-crimson-soft" : "text-verdant",
+                    effect.tone === "bad"
+                      ? "text-crimson-soft"
+                      : effect.tone === "normal"
+                        ? "text-ink"
+                        : "text-verdant",
                   )}
                 >
                   {effect.text}
@@ -497,12 +539,14 @@ function MoxiePicker({
 
 export function CompactStatus({
   sheet,
+  preview,
   initiativeRolling,
   onHp,
   onSummary,
   onMoxie,
 }: {
   sheet: Sheet;
+  preview: StrikePreview;
   initiativeRolling: boolean;
   onHp: () => void;
   onSummary: (page: "status" | "rest") => void;
@@ -537,7 +581,9 @@ export function CompactStatus({
     active.slice(0, 2).join(" · ").length > (sheet.initiative ? 20 : 26) ? 1 : 2,
   );
   const effect =
-    issues.length && active.length === 1 ? statusEffects(sheet, gary)[0] : undefined;
+    issues.length && active.length === 1
+      ? statusEffects(sheet, gary, preview)[0]
+      : undefined;
   const consequence = effect?.short ?? effect?.text;
   const more = active.length - visible.length;
   const label = active.length
@@ -545,7 +591,10 @@ export function CompactStatus({
     : ready.join(" · ") || "No limited uses ready";
   const Icon = issues.length ? Activity : active.length ? Sparkles : CircleCheck;
   return (
-    <section className="mobile-stats rounded-xl bg-well" aria-label="Gary’s stats">
+    <section
+      className="mobile-stats @container rounded-xl bg-well"
+      aria-label="Gary’s stats"
+    >
       <div className="grid h-[4.25rem] grid-cols-[1.15fr_1.1fr_0.95fr] divide-x divide-line py-1 text-center">
         <button
           type="button"
@@ -561,9 +610,18 @@ export function CompactStatus({
               <span className="text-gold-soft"> +{sheet.tempHp} temp</span>
             )}
           </span>
-          <span className={cx(STAT_VALUE, bloodied && "text-crimson-soft")}>
+          <span
+            className={cx(
+              STAT_VALUE,
+              "whitespace-nowrap @max-[17rem]:text-base",
+              bloodied && "text-crimson-soft",
+            )}
+          >
             {sheet.hp}
-            <span className="text-sm font-medium text-muted"> / {gary.hpMax}</span>
+            <span className="text-sm font-medium text-muted @max-[17rem]:text-xs">
+              {" "}
+              / {gary.hpMax}
+            </span>
           </span>
           <span
             role="meter"
@@ -630,10 +688,12 @@ export function CompactStatus({
 
 export function StatusBar({
   sheet,
+  preview,
   setSheet,
   onEffectsDetails,
   onReview,
 }: {
+  preview: StrikePreview;
   onReview: () => void;
   onEffectsDetails: () => void;
   sheet: Sheet;
@@ -710,7 +770,7 @@ export function StatusBar({
         <BuffControl sheet={sheet} setSheet={setSheet} />
       </div>
       <div className="hidden flex-col gap-2 border-t border-line/80 px-3 pt-2 pb-3 lg:flex">
-        <StatusPanels sheet={sheet} onDetails={onReview} />
+        <StatusPanels preview={preview} sheet={sheet} onDetails={onReview} />
       </div>
     </Card>
   );

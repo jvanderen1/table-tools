@@ -1,5 +1,28 @@
-import { describe, expect, it } from "vitest";
-import { clampHoldSeconds, parseDiceHold } from "./dicePrefs";
+import { describe, expect, it, vi } from "vitest";
+import { storeGet } from "./kv";
+import { clampHoldSeconds, parseDiceHold, readDicePrefs } from "./dicePrefs";
+
+vi.mock("./kv", () => ({ storeGet: vi.fn() }));
+
+it("defaults to Quick or reduced motion and honors every saved dice mode", () => {
+  try {
+    let reduced = false;
+    vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+    expect(readDicePrefs().mode).toBe("quick");
+    reduced = true;
+    expect(readDicePrefs().mode).toBe("instant");
+    for (const [stored, mode] of [
+      [true, "cinematic"],
+      ["quick", "quick"],
+      [false, "instant"],
+    ] as const) {
+      vi.mocked(storeGet).mockReturnValueOnce(JSON.stringify(stored));
+      expect(readDicePrefs().mode).toBe(mode);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe("dice hold", () => {
   it("keeps a typed duration and defaults to a one-second minimum", () => {

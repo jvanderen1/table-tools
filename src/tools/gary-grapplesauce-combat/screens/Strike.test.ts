@@ -279,7 +279,7 @@ describe("a guided strike", () => {
   it("calls each hit, rolls damage once, and resumes after the roll log is cleared", async () => {
     const tool = await mountTool();
     tap("Guided plans");
-    tap("Deal damage");
+    fireEvent.click(await screen.findByRole("button", { name: "Deal damage" }));
     tap("Roll to hit");
     expect(
       within(screen.getByRole("region", { name: "Attack" })).getByText("23"),
@@ -340,7 +340,7 @@ describe("a guided strike", () => {
     );
     await mountTool();
     tap("Guided plans");
-    tap("Deal damage");
+    fireEvent.click(await screen.findByRole("button", { name: "Deal damage" }));
     tap("Other strikes");
     tap(/^One-Two Punch Bonus/);
     expect(button(/^Use Haymaker/).hasAttribute("disabled")).toBe(true);
@@ -358,6 +358,7 @@ describe("a guided strike", () => {
     tap("Undo");
     expect(saved().swings.at(-1)?.damage).toBeUndefined();
     tap(/On-hit options/);
+    await screen.findByRole("button", { name: "Shove" });
     tap("Grapple");
     tap("Shove");
     tap("Done");
@@ -374,6 +375,7 @@ describe("a guided strike", () => {
     tap("Use my dice");
     tap("Hit");
     tap(/On-hit options/);
+    await screen.findByRole("button", { name: "Shove" });
     expect(screen.getByText(/DC 17 STR or DEX/)).toBeTruthy();
     tap("Grapple");
     expect(button("Grappled").hasAttribute("disabled")).toBe(true);
@@ -383,6 +385,7 @@ describe("a guided strike", () => {
     tap("Use my dice");
     tap("Hit");
     tap(/On-hit options/);
+    await screen.findByRole("button", { name: "Shove" });
     tap("Grapple second");
     expect(button("Hands full").hasAttribute("disabled")).toBe(true);
     tap("Done");
@@ -399,6 +402,7 @@ describe("a guided strike", () => {
     expect(saved().grappleCount).toBe(1);
     tap(/^Damage due.*Attack/);
     tap(/On-hit options/);
+    await screen.findByRole("button", { name: "Shove" });
     expect(button("Grappled").hasAttribute("disabled")).toBe(true);
     tap("Done");
     tap("Release one grapple");
@@ -415,6 +419,7 @@ describe("a guided strike", () => {
     tap("Use my dice");
     tap("Hit");
     tap(/On-hit options/);
+    await screen.findByRole("button", { name: "Shove" });
     expect(button("Hands full").hasAttribute("disabled")).toBe(true);
     tap("Done");
     tap("Next turn");
@@ -423,7 +428,7 @@ describe("a guided strike", () => {
     expect(saved().swings).toEqual([]);
     tap(/^Compression Lock/);
     vi.mocked(rollDie).mockReturnValueOnce(1);
-    tap("Roll 1d10+5 for both");
+    fireEvent.click(await screen.findByRole("button", { name: "Roll 1d10+5 for both" }));
     const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
     expect(log[0]).toMatchObject({
       label: expect.stringContaining("Compression Lock"),
@@ -775,6 +780,142 @@ it.each([
   tap("Take 24 damage");
   expect(screen.queryByRole("button", { name: /^Use Unbowed/ })).toBeNull();
 });
+
+it("shows the active target, penalty and roll sources without changing the sheet", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({
+      ...DEFAULT_SHEET,
+      grappleCount: 1,
+      exhaustion: 1,
+      conditions: { grappled: true, poisoned: true },
+    }),
+  );
+  await mountTool();
+  tap(/^Attack \+7/);
+  const effects = screen.getByRole("region", { name: "Active effects" });
+  expect(effects.textContent).toContain("Strike +7 Dis");
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  tap("Mutual grapple");
+  expect(effects.textContent).toContain("Strike +7 Normal");
+  expect(effects.textContent).not.toContain("Attack +7 Dis");
+  tap(/To hit \+7 .*Show calculation/);
+  const panel = screen.getByRole("dialog", { name: "Attack roll" });
+  await within(panel).findByText("Strength");
+  for (const source of [
+    "+5",
+    "Proficiency",
+    "+4",
+    "Exhaustion",
+    "−2",
+    "Grappler",
+    "Poisoned",
+    "cancel",
+  ])
+    expect(panel.textContent).toContain(source);
+  fireEvent.click(within(panel).getByRole("button", { name: "Close" }));
+  tap("My grappler");
+  expect(effects.textContent).toContain("Strike +7 Dis");
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Attack" })).getByRole("button", {
+      name: "Add advantage",
+    }),
+  );
+  expect(effects.textContent).toContain("Strike +7 Normal");
+  tap("Play menu");
+  expect(effects.textContent).toContain("Attack +7 Dis");
+  expect(saved().swings).toHaveLength(0);
+  expect(rollDie).not.toHaveBeenCalled();
+});
+
+it("records a physical total and spends only confirmed inspiration, with separate Undo steps", async () => {
+  const buffs = [makeBuff("bardic"), makeBuff("bless"), makeBuff("resistance")];
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, buffs, session: beginSession("Dungeon") }),
+  );
+  await mountTool();
+  tap(/^Attack \+9/);
+  tap("Use my dice");
+  fireEvent.click(screen.getByRole("checkbox", { name: /Used Bardic/ }));
+  tap("Hit");
+  expect(saved().buffs.map((b) => b.kind)).toEqual(["bless", "resistance"]);
+  const input = screen.getByLabelText("Total damage including modifiers");
+  fireEvent.change(input, { target: { value: "10000" } });
+  expect(button("Enter 0–9999 damage").hasAttribute("disabled")).toBe(true);
+  expect(saved().swings[0]?.damage).toBeUndefined();
+  fireEvent.change(input, { target: { value: "12" } });
+  tap("Save 12 damage");
+  expect(saved().session).toMatchObject({ dealt: 12, manual: 0 });
+  expect(saved().swings[0]).toMatchObject({ tableTotal: 12, damage: "table" });
+  tap("Undo");
+  expect(saved().session).toMatchObject({ dealt: 0, manual: 0 });
+  expect(saved().swings[0]?.damage).toBeUndefined();
+  tap("Undo");
+  expect(saved().buffs).toHaveLength(3);
+  tap("Hit");
+  expect(saved().buffs).toHaveLength(3);
+  fireEvent.change(screen.getByLabelText("Total damage including modifiers"), {
+    target: { value: "0" },
+  });
+  tap("Save 0 damage");
+  expect(saved().swings[0]?.tableTotal).toBe(0);
+  expect(rollDie).not.toHaveBeenCalled();
+});
+
+it.each([
+  [1, 0, 2],
+  [20, 1, 0],
+  [8, 0, 0],
+])(
+  "uses a physical death save of %i, its chosen bonuses, and Undo",
+  async (face, hp, failures) => {
+    const buffs = [makeBuff("resistance"), makeBuff("bless"), makeBuff("bardic")];
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({
+        ...DEFAULT_SHEET,
+        hp: 0,
+        buffs,
+        conditions: { unconscious: true },
+      }),
+    );
+    await mountTool(base + "/hp");
+    fireEvent.click(await screen.findByRole("button", { name: "Use my dice" }));
+    const input = screen.getByLabelText("Kept d20");
+    const save = button("Record death save");
+    fireEvent.change(input, { target: { value: "21" } });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Resistance.*One use/), {
+      target: { value: "5" },
+    });
+    fireEvent.change(input, { target: { value: "8" } });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Resistance.*One use/), {
+      target: { value: "2" },
+    });
+    fireEvent.change(input, { target: { value: String(face) } });
+    fireEvent.click(save);
+    expect(saved()).toMatchObject({
+      hp,
+      deathFailures: failures,
+      deathSuccesses: face === 8 ? 1 : 0,
+    });
+    expect(saved().buffs.map((b) => b.kind)).toEqual(
+      face === 8 ? ["bless", "bardic"] : ["resistance", "bless", "bardic"],
+    );
+    expect(rollDie).not.toHaveBeenCalled();
+    const log = JSON.parse(localStorage.getItem(prefix + "roll-log")!);
+    expect(log[0]).toMatchObject({
+      label: "Death save · Table",
+      total: face === 8 ? 10 : face,
+    });
+    expect(log[0].faces).toBeUndefined();
+    tap("Undo");
+    expect(saved()).toMatchObject({ hp: 0, deathFailures: 0, deathSuccesses: 0 });
+    expect(saved().buffs).toHaveLength(3);
+  },
+);
 
 it("counts a physical total once and corrects it after reload without inventing a roll", async () => {
   localStorage.setItem(

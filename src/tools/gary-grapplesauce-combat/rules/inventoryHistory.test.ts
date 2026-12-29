@@ -1,6 +1,9 @@
 /** @vitest-environment happy-dom */
-import { act, renderHook } from "@testing-library/react";
-import { it, expect } from "vitest";
+import { createElement } from "react";
+import { UndoBar } from "../../../ui/History";
+import { UndoSteps } from "../../../ui/UndoSteps";
+import { act, renderHook, render } from "@testing-library/react";
+import { it, expect, vi } from "vitest";
 import { useUndoableState } from "../../../lib/useUndoableState";
 import {
   DEFAULT_INVENTORY,
@@ -20,14 +23,15 @@ const gear = () =>
     }),
   );
 
+const items = Array.from({ length: 180 }, (_, i) => ({
+  ...original.items[0]!,
+  id: String(i),
+  name: "Campaign item " + i,
+  note: "Session notes. ".repeat(10),
+}));
+const at = (gp: number) => ({ items, coins: { ...original.coins, gp } });
+
 it("keeps 40 legacy Gear steps, reopens compact Undo and Redo and handles item edits", () => {
-  const items = Array.from({ length: 180 }, (_, i) => ({
-    ...original.items[0]!,
-    id: String(i),
-    name: "Campaign item " + i,
-    note: "Session notes. ".repeat(10),
-  }));
-  const at = (gp: number) => ({ items, coins: { ...original.coins, gp } });
   const past = Array.from({ length: 40 }, (_, i) => ({
     id: String(i),
     label: "Gold",
@@ -60,6 +64,46 @@ it("keeps 40 legacy Gear steps, reopens compact Undo and Redo and handles item e
   act(() => third.result.current.redo());
   expect(third.result.current.value).toEqual(edited);
   third.unmount();
+});
+
+it("lists and re-encodes a large timeline without reading Gear snapshots", () => {
+  const steps = Array.from({ length: 40 }, (_, i) => ({
+    id: String(i),
+    label: "Gear change " + i,
+    at: i,
+    key: "gp",
+    state: at(i),
+  }));
+  const decoded = inventoryHistory.decode(
+    inventoryHistory.encode(steps.slice(0, 39), steps.slice(39)),
+  );
+  const reads = [...decoded.past, ...decoded.future].map((step) =>
+    vi.spyOn(step, "state", "get"),
+  );
+  const tracks = [
+    {
+      name: "Gear",
+      timeline: { ...decoded, undo: vi.fn(), redo: vi.fn(), clear: vi.fn() },
+    },
+  ];
+  const bar = render(createElement(UndoBar, { tracks }));
+  const view = render(
+    createElement(UndoSteps, {
+      tracks,
+      goBackTo: vi.fn(),
+      redoTo: vi.fn(),
+      clearHistory: vi.fn(),
+    }),
+  );
+  expect(view.getAllByText(/^Gear change/)).toHaveLength(40);
+  expect(inventoryHistory.encode(decoded.past, decoded.future)).toEqual(
+    inventoryHistory.encode(steps.slice(0, 39), steps.slice(39)),
+  );
+  expect(reads.every((read) => !read.mock.calls.length)).toBe(true);
+  expect(decoded.future[0]!.state).toEqual(at(39));
+  expect(reads.flatMap((read) => read.mock.calls)).toHaveLength(1);
+  bar.unmount();
+  view.unmount();
 });
 
 it("rejects out-of-range item references instead of loading a partial step", () => {

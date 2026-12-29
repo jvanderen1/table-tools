@@ -1,11 +1,22 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronRight, Dices, Flame, Grab, Star } from "lucide-react";
+import { Suspense, useLayoutEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Info,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Dices,
+  Flame,
+  Grab,
+  Star,
+} from "lucide-react";
 import { diceIntent } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
 import { Button, Drawer, fieldClass } from "../../../ui";
 import { resolveD20, rollDie, withEdge } from "../rules/d20";
-import { modeNote } from "../rules/advantage";
-import { bonusDice } from "../rules/buffs";
+import { modeNote, shownMode, type StrikePreview } from "../rules/advantage";
+import { lazyPage, onIntent } from "../../../lib/pages";
+import { bonusDice, buffName, removeBuff } from "../rules/buffs";
 import { signed } from "../rules/format";
 import { type PlanChoice } from "../rules/plan";
 import { dieFaces, rollId, useRollLog } from "../rules/rollLog";
@@ -17,7 +28,10 @@ import { noteMove } from "../rules/sessionStats";
 import { economyKey, swingMax, validTableTotal, type Swing } from "../rules/turn";
 import { EdgeSwitch } from "./advantage";
 import { RollHold } from "./Dice";
-import { HitFollowup } from "./Outcome";
+const HitFollowup = lazyPage(() => import("./Outcome").then((m) => m.HitFollowup));
+const AttackBreakdown = lazyPage(() =>
+  import("./AttackBreakdown").then((m) => m.AttackBreakdown),
+);
 import { Explain } from "./Tip";
 
 type Update = (next: (current: Sheet) => Sheet) => void;
@@ -28,6 +42,8 @@ const OPTION =
 
 /** A single active strike. Only opening the next step or a drawer is local UI state. */
 export function Strike({
+  onMenu,
+  onPreview,
   choice,
   sheet,
   setSheet,
@@ -38,6 +54,8 @@ export function Strike({
   finishLabel,
   resumeAfter,
 }: {
+  onMenu?: () => void;
+  onPreview: (value: StrikePreview) => void;
   choice: PlanChoice;
   sheet: Sheet;
   setSheet: Update;
@@ -51,6 +69,9 @@ export function Strike({
   const gary = useGary();
   const { record, edgeFor, setEdge, pendingId, log } = useRollLog();
   const [advancedFrom, advance] = useState<string | null>(resumeAfter ?? null);
+  const [breakdown, showBreakdown] = useState(false);
+  const [usedBuff, setUsedBuff] = useState<string>();
+  const [tableInput, setTableInput] = useState("");
   const [options, showOptions] = useState(false);
   const [knocks, setKnocks] = useState<{
     id: string;
@@ -84,10 +105,21 @@ export function Strike({
     if (extra > 0) root.scrollTop += extra;
   }, [targetable, current, number]);
   const effect = effectsFor(sheet, gary, { held, grappler });
-  const note = modeNote(effect.attack, edgeFor(choice.id));
+  const edge = edgeFor(choice.id);
+  const note = modeNote(effect.attack, edge);
+  const mode = shownMode(effect.attack, edge);
   const locked = effect.cantAct.length > 0 || (!spent && !!blocked);
   const bonus = gary.attack - effect.d20Penalty;
   const extraDice = bonusDice(sheet.buffs, "attack");
+  const extra = extraDice.map((b) => `+d${b.die}`).join(" ");
+  const inspiration = extraDice.find((b) => b.duration === "once");
+  // Share only the active preview. The general attack penalty no longer
+  // describes this target, and a committed swing has its own result.
+  const committed = !!current;
+  useLayoutEffect(() => {
+    onPreview(committed ? null : { mode, bonus, extra });
+    return () => onPreview(undefined);
+  }, [onPreview, committed, mode, bonus, extra]);
   const armed = sheet.turn.haymaker;
   const canAdd = !locked && !armed && sheet.moxie > (spent ? 0 : choice.cost);
   const roll = current?.roll ?? log.find((entry) => entry.id === current?.id);
@@ -102,6 +134,8 @@ export function Strike({
   const damageDice = diceText(gary.fisticuffsDie, gary.fisticuffsBonus, critical ? 2 : 1);
   const cost = choice.cost ? ` + ${choice.cost} Moxie` : "";
 
+  const entering = tableInput !== "";
+  const validInput = /^\d{1,4}$/.test(tableInput) && validTableTotal(Number(tableInput));
   function start(manual: boolean) {
     if (locked || current || attempts.length >= max) return;
     const built = manual
@@ -118,6 +152,8 @@ export function Strike({
     if (edgeFor(choice.id) !== "normal") setEdge(choice.id, "normal");
     setHeld(false);
     setGrappler(false);
+    setUsedBuff(undefined);
+    setTableInput("");
     const id = built ? record(built.entry) : rollId();
     const swing: Swing = {
       id,
@@ -148,15 +184,17 @@ export function Strike({
     }));
   }
 
-  function damage(manual: boolean) {
+  function damage(manual: boolean, total?: number) {
     if (!hit || done || locked) return;
     const entry = manual ? null : unarmedDamage(gary, critical, current?.haymaker);
     const result = entry
       ? { id: record(entry), total: entry.total, breakdown: entry.breakdown }
       : "table";
+    setTableInput("");
     updateSwing(
       {
         damage: result,
+        ...(total != null && { tableTotal: total }),
         ...(manual && sheet.session && { tableSession: sheet.session.started }),
         critical,
       },
@@ -167,7 +205,7 @@ export function Strike({
   function strikeNote() {
     if (locked) return blocked ?? "Gary can’t act right now.";
     if (!current) {
-      if (targetable) {
+      if (targetable || note) {
         const why =
           note || (grappler ? "No penalty against your grappler" : "Normal attack");
         return <span className="block max-h-10 overflow-auto">{why}</span>;
@@ -177,8 +215,8 @@ export function Strike({
     }
     if (rolling) return "The result appears when the dice land.";
     if (!current.call)
-      return table
-        ? "Call the result of your own roll."
+      return table && inspiration
+        ? "Leave the bonus off on a natural 1 or 20."
         : "Compare your total with the target’s AC.";
     if (current.haymaker)
       return hit ? "Haymaker hit · Moxie refunded" : "Haymaker missed · Moxie spent";
@@ -197,15 +235,28 @@ export function Strike({
       aria-label={choice.label}
       className="@container flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
     >
-      <div className="flex h-10 items-center justify-between gap-2">
-        <h2 className="truncate text-lg font-semibold text-ink">{choice.label}</h2>
-        <div className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-medium text-ink">
+      <div className="flex h-12 items-center gap-1.5">
+        {onMenu && (
+          <button
+            type="button"
+            aria-label="Play menu"
+            title="Play menu"
+            onClick={onMenu}
+            className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+          >
+            <ArrowLeft className="size-5" aria-hidden />
+          </button>
+        )}
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-ink @max-[16rem]:text-base">
+          {choice.label}
+        </h2>
+        <div className="flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums text-gold-soft @max-[16rem]:text-xs">
           {Array.from({ length: max }, (_, i) => (
             <i
               key={i}
               aria-hidden
               className={cx(
-                "h-3 w-2 -skew-x-12 rounded-xs border",
+                "h-3 w-2 -skew-x-12 rounded-xs border @max-[16rem]:hidden",
                 i + 1 === number && (!done || rolling)
                   ? "border-gold-soft bg-gold"
                   : i < number
@@ -273,19 +324,44 @@ export function Strike({
       >
         {!current ? (
           <>
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+            <button
+              type="button"
+              aria-label={`To hit ${signed(bonus)}${extra ? ` ${extra}` : ""} · ${mode} · Show calculation`}
+              aria-haspopup="dialog"
+              className="-ml-1 flex h-14 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 text-left hover:bg-raised"
+              {...onIntent(AttackBreakdown.preload)}
+              onClick={() => showBreakdown(true)}
+            >
               <strong className="text-[2.5rem] leading-none tracking-tight tabular-nums">
                 {signed(bonus)}
               </strong>
               <span className="text-sm font-medium leading-4">
                 To hit
                 {extraDice.length > 0 && (
-                  <span className="block text-xs text-gold-soft">
-                    {extraDice.map((b) => `+d${b.die}`).join(" ")}
-                  </span>
+                  <span className="block text-xs text-gold-soft">{extra}</span>
                 )}
               </span>
-            </div>
+              <Info
+                className="size-4 shrink-0 text-gold @max-[16rem]:hidden"
+                aria-hidden
+              />
+            </button>
+            <Drawer
+              open={breakdown}
+              onClose={() => showBreakdown(false)}
+              title="Attack roll"
+              icon={Dices}
+            >
+              <Suspense fallback={<p role="status">Calculating…</p>}>
+                <AttackBreakdown
+                  effect={withEdge(effect.attack, edge)}
+                  mode={mode}
+                  penalty={effect.d20Penalty}
+                  dice={extraDice}
+                  grappler={grappler}
+                />
+              </Suspense>
+            </Drawer>
             <EdgeSwitch id={choice.id} label="To hit" effect={effect.attack} />
           </>
         ) : rolling ? (
@@ -311,7 +387,11 @@ export function Strike({
             <div className="min-w-0 flex-1">
               <div className="font-medium">{current.damage ? "Damage" : "To hit"}</div>
               <div className="max-h-10 overflow-y-auto text-[0.8125rem] leading-5 tabular-nums text-muted">
-                {table ? "Rolled at the table" : (result?.breakdown ?? "Previous roll")}
+                {table
+                  ? damageDue && current.grappled
+                    ? strikeNote()
+                    : "Rolled at the table"
+                  : (result?.breakdown ?? "Previous roll")}
               </div>
             </div>
             {current.call && (
@@ -357,10 +437,11 @@ export function Strike({
           </>
         ) : hit && !rolling ? (
           <button
-            className={OPTION}
+            className={cx(OPTION, "min-w-0 text-left leading-4")}
             type="button"
             disabled={locked}
             aria-haspopup="dialog"
+            {...onIntent(HitFollowup.preload)}
             onClick={() => showOptions(true)}
           >
             On-hit options{" "}
@@ -376,6 +457,16 @@ export function Strike({
               <ChevronRight aria-hidden className="size-4" />
             </span>
           </button>
+        ) : !current.call && table && inspiration ? (
+          <label className="flex h-11 cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-gold"
+              checked={usedBuff === inspiration.id}
+              onChange={(e) => setUsedBuff(e.target.checked ? inspiration.id : undefined)}
+            />
+            Used {buffName(inspiration)}
+          </label>
         ) : (
           <span className="flex h-11 items-center text-sm text-muted">
             {rolling
@@ -388,7 +479,7 @@ export function Strike({
         {damageDue && (
           <Button
             className={cx(
-              "w-24 shrink-0 px-1! text-sm!",
+              "w-24 shrink-0 px-1! text-sm! @max-[16rem]:w-auto @max-[16rem]:gap-1!",
               critical && "bg-gold/10! text-gold-soft!",
             )}
             variant="ghost"
@@ -404,13 +495,35 @@ export function Strike({
       </div>
       <div className="flex h-12 items-center justify-between gap-1">
         <div className="text-[0.8125rem] leading-4 text-muted" aria-live="polite">
-          {strikeNote()}
+          {damageDue && !current.haymaker ? (
+            <label className="flex h-11 cursor-text items-center gap-1.5">
+              <span className="leading-4 @max-[16rem]:sr-only">At table</span>
+              <input
+                aria-label="Total damage including modifiers"
+                inputMode="numeric"
+                placeholder="Total"
+                className={cx(
+                  fieldClass,
+                  "h-11 w-20! shrink-0 px-1! text-center tabular-nums placeholder:text-sm @max-[16rem]:w-16!",
+                )}
+                value={tableInput}
+                disabled={locked}
+                aria-invalid={entering && !validInput}
+                onChange={(event) => setTableInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && validInput)
+                    damage(true, Number(tableInput));
+                }}
+              />
+            </label>
+          ) : (
+            strikeNote()
+          )}
         </div>
         {damageDue ? (
           <Button
-            className="shrink-0 px-1! text-[0.8125rem]!"
-            variant="ghost"
-            disabled={locked}
+            className="shrink-0 px-2! text-[0.8125rem]! @max-[16rem]:px-1!"
+            disabled={locked || entering}
             onClick={() => damage(!preferTable)}
           >
             {preferTable ? "Roll damage" : "Damage at table"}
@@ -421,7 +534,7 @@ export function Strike({
           <Explain label={choice.label + " rules"} text={choice.detail} iconOnly />
         )}
       </div>
-      <div className="mb-2 flex h-12 gap-2 [&>button]:flex-1">
+      <div className="mb-2 flex h-12 gap-2 [&>button]:flex-1 @max-[16rem]:[&>button]:gap-1!">
         {!current ? (
           <>
             <Button
@@ -448,7 +561,15 @@ export function Strike({
               key={call}
               className={ACTION}
               disabled={locked}
-              onClick={() => setSheet((s) => callStrike(s, current.id, call))}
+              onClick={() => {
+                setUsedBuff(undefined);
+                setSheet((s) => {
+                  const next = callStrike(s, current.id, call);
+                  return next !== s && table && usedBuff && inspiration?.id === usedBuff
+                    ? { ...next, buffs: removeBuff(next.buffs, usedBuff) }
+                    : next;
+                });
+              }}
             >
               {call === "hit" ? "Hit" : "Miss"}
             </Button>
@@ -465,17 +586,25 @@ export function Strike({
         ) : (
           <Button
             variant={locked ? "secondary" : "primary"}
-            icon={current.haymaker ? Flame : preferTable ? Check : Dices}
+            icon={
+              entering ? Check : current.haymaker ? Flame : preferTable ? Check : Dices
+            }
             className={ACTION}
-            disabled={locked}
-            onClick={() => damage(preferTable)}
+            disabled={locked || (entering && !validInput)}
+            onClick={() =>
+              entering ? damage(true, Number(tableInput)) : damage(preferTable)
+            }
           >
-            {current.haymaker
-              ? "Max damage"
-              : preferTable
-                ? "Damage at table"
-                : "Roll damage"}{" "}
-            <span className="font-medium">{damageDice}</span>
+            {entering
+              ? validInput
+                ? `Save ${Number(tableInput)} damage`
+                : "Enter 0–9999 damage"
+              : current.haymaker
+                ? "Max damage"
+                : preferTable
+                  ? "Damage at table"
+                  : "Roll damage"}{" "}
+            {!entering && <span className="font-medium">{damageDice}</span>}
           </Button>
         )}
       </div>
@@ -507,40 +636,42 @@ export function Strike({
               `${sheet.grappleCount ? "1 held. " : ""}Grapple on a failed DC ${gary.grappleDC} STR or DEX save.`
             )}
           </div>
-          <HitFollowup
-            hardKnocks={sheet.turn.hardKnocks}
-            pushUsed={sheet.turn.push}
-            grappleCount={sheet.grappleCount}
-            grappled={!!current.grappled || !!current.targetHeld}
-            shoved={!!current.shoved}
-            onHardKnocks={() => {
-              const face = rollDie(12);
-              const id = record({
-                label: "School of Hard Knocks",
-                expression: "1d12",
-                breakdown: `d12 (${face})`,
-                total: face,
-                faces: dieFaces(12, [face]),
-              });
-              setKnocks({ id, face, strike: current.id });
-              setSheet((s) =>
-                noteMove(
-                  { ...s, turn: { ...s.turn, hardKnocks: "damage" } },
-                  "School of Hard Knocks",
-                  face,
-                ),
-              );
-            }}
-            onEndanger={() =>
-              setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "endanger" } }))
-            }
-            onProvoke={() =>
-              setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "provoke" } }))
-            }
-            onPush={() => setSheet((s) => ({ ...s, turn: { ...s.turn, push: true } }))}
-            onGrapple={() => setSheet((s) => grappleOnHit(s, current.id))}
-            onShove={() => updateSwing({ shoved: true })}
-          />
+          <Suspense fallback={<p role="status">Opening options…</p>}>
+            <HitFollowup
+              hardKnocks={sheet.turn.hardKnocks}
+              pushUsed={sheet.turn.push}
+              grappleCount={sheet.grappleCount}
+              grappled={!!current.grappled || !!current.targetHeld}
+              shoved={!!current.shoved}
+              onHardKnocks={() => {
+                const face = rollDie(12);
+                const id = record({
+                  label: "School of Hard Knocks",
+                  expression: "1d12",
+                  breakdown: `d12 (${face})`,
+                  total: face,
+                  faces: dieFaces(12, [face]),
+                });
+                setKnocks({ id, face, strike: current.id });
+                setSheet((s) =>
+                  noteMove(
+                    { ...s, turn: { ...s.turn, hardKnocks: "damage" } },
+                    "School of Hard Knocks",
+                    face,
+                  ),
+                );
+              }}
+              onEndanger={() =>
+                setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "endanger" } }))
+              }
+              onProvoke={() =>
+                setSheet((s) => ({ ...s, turn: { ...s.turn, hardKnocks: "provoke" } }))
+              }
+              onPush={() => setSheet((s) => ({ ...s, turn: { ...s.turn, push: true } }))}
+              onGrapple={() => setSheet((s) => grappleOnHit(s, current.id))}
+              onShove={() => updateSwing({ shoved: true })}
+            />
+          </Suspense>
           <Button className="mt-3 w-full" onClick={() => showOptions(false)}>
             Done
           </Button>

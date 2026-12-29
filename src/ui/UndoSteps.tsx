@@ -17,10 +17,14 @@ export function UndoSteps({
 }) {
   const now = useNow(true);
   const past: TaggedStep[] = tracks
-    .flatMap((track) => track.timeline.past.map((e) => ({ ...e, track })))
+    .flatMap((track) =>
+      track.timeline.past.map(({ id, at, label }) => ({ id, at, label, track })),
+    )
     .sort((a, b) => b.at - a.at);
   const future: TaggedStep[] = tracks
-    .flatMap((track) => track.timeline.future.map((e) => ({ ...e, track })))
+    .flatMap((track) =>
+      track.timeline.future.map(({ id, at, label }) => ({ id, at, label, track })),
+    )
     .sort((a, b) => a.at - b.at);
   const showTrack = tracks.length > 1;
 

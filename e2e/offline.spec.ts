@@ -301,6 +301,9 @@ test("missing optional dice settle offline on both displays and animate again af
   context,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() =>
+    localStorage.setItem("table-tools:gary-grapplesauce-combat:dice-motion", "true"),
+  );
   await page.goto(sheet);
   await expect.poll(() => diceFiles(page)).toEqual(["animated-dice", "animated-dice"]);
   await context.setOffline(true);

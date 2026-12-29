@@ -1054,6 +1054,39 @@ async function openMutualGrapple(page: Page) {
   return button;
 }
 
+test("check a mutual grapple, undo table damage and wake on a physical twenty", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 667 });
+  const button = await openMutualGrapple(page);
+  await button(/To hit \+7 .*normal.*Show calculation/).click();
+  const details = page.getByRole("dialog", { name: "Attack roll" });
+  await expect(details).toContainText("Advantage and disadvantage cancel");
+  await expect(details).toContainText("Poisoned");
+  await details.getByRole("button", { name: "Close" }).click();
+  await button("Use my dice").click();
+  await button("Hit").click();
+  const total = page.getByLabel("Total damage including modifiers");
+  await total.fill("12");
+  await button("Save 12 damage").click();
+  await expect(button("Next strike")).toBeVisible();
+  await button("Undo").click();
+  await expect(total).toHaveValue("");
+  await button(/^Open hit points/).click();
+  const health = page.getByRole("dialog", { name: "Hit points" });
+  await health.getByLabel("Damage amount").fill("12");
+  await button("Take 12 damage").click();
+  await health.getByRole("button", { name: "Use my dice" }).click();
+  const save = page.getByRole("dialog", { name: "Death save at table" });
+  await save.getByLabel("Kept d20").fill("20");
+  await expect(save).toContainText("Wake at 1 HP");
+  await save.getByRole("button", { name: "Record death save" }).click();
+  await expect(save).toBeHidden();
+  await expect(health).toContainText("1 / 103");
+  await expect(health).toContainText("Death saves cleared");
+});
+
 test("large text, landscape and tablet layouts keep target choices and death saves reachable", async ({
   page,
 }) => {

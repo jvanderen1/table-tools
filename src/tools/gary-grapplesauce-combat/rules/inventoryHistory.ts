@@ -7,6 +7,11 @@ type Timeline = { past: Step[]; future: Step[] };
 
 // Keep item versions independent of the live inventory. Undo must still work
 // after deletion, a reorder, an attunement swap or a coalesced coin edit.
+// Re-encoding after an edit must not expand the untouched steps, either.
+const packed = new WeakMap<
+  Step,
+  { refs: number[]; items: string[]; coins: Inventory["coins"] }
+>();
 const encoded = new WeakMap<InventoryItem, string>();
 function serialize(item: InventoryItem) {
   let raw = encoded.get(item);
@@ -20,13 +25,17 @@ function serialize(item: InventoryItem) {
 export const inventoryHistory = {
   encode(past: Step[], future: Step[]) {
     const dictionary = new Map<string, number>();
-    function pack({ state, ...step }: Step): Packed {
-      const refs = state.items.map((item) => {
-        const raw = serialize(item);
-        if (!dictionary.has(raw)) dictionary.set(raw, dictionary.size);
-        return dictionary.get(raw)!;
-      });
-      return { ...step, coins: state.coins, refs };
+    function index(raw: string) {
+      if (!dictionary.has(raw)) dictionary.set(raw, dictionary.size);
+      return dictionary.get(raw)!;
+    }
+    function pack(entry: Step): Packed {
+      const { id, at, label, key } = entry;
+      const saved = packed.get(entry);
+      const refs = saved
+        ? saved.refs.map((ref) => index(saved.items[ref]!))
+        : entry.state.items.map((item) => index(serialize(item)));
+      return { id, at, label, key, refs, coins: saved?.coins ?? entry.state.coins };
     }
     const undo = past.map(pack),
       redo = future.map(pack);
@@ -51,12 +60,14 @@ export const inventoryHistory = {
       // The toolbar and History only need labels and timestamps. Parse older
       // item versions on demand and share each immutable object across steps.
       let state: Inventory | undefined;
-      return {
+      const entry = {
         ...step,
         get state() {
           return (state ??= { coins, items: refs.map(itemAt) });
         },
       };
+      packed.set(entry, { refs, items, coins });
+      return entry;
     }
     return { past: data.undo.map(unpack), future: data.redo.map(unpack) };
   },

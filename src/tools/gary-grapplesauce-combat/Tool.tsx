@@ -96,6 +96,7 @@ import {
   type MainTab,
   type Page,
 } from "./pages";
+import type { StrikePreview } from "./rules/advantage";
 import { CompactStatus, StatusBar } from "./screens/Status";
 import {
   ROLL_LOG_MAX,
@@ -273,6 +274,8 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   const page = resolvePage(path);
   const tab = tabFor[page];
   // Leave an active playbook mounted across subroutes without blocking a direct link.
+  const [preview, setPreview] = useState<StrikePreview>();
+  const activeStrike = tab === "play" ? preview : undefined;
   const [played, setPlayed] = useState(tab === "play");
   if (tab === "play" && !played) setPlayed(true);
   useEffect(() => {
@@ -553,6 +556,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   );
   const stats = (
     <CompactStatus
+      preview={activeStrike}
       sheet={sheet}
       initiativeRolling={initiativeRolling}
       onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
@@ -562,6 +566,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   );
   const statusControls = (
     <StatusBar
+      preview={activeStrike}
       sheet={sheet}
       setSheet={setSheet}
       onReview={() => setReviewEffects(true)}
@@ -743,6 +748,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
               )}
               {played && (
                 <Play
+                  onPreview={setPreview}
                   shortcut={
                     page === "play" && request?.page === page
                       ? request.shortcut

@@ -1060,6 +1060,7 @@ test("large text, landscape and tablet layouts keep target choices and death sav
   const button = await openMutualGrapple(page);
   for (const [width, height, font] of [
     [320, 667, 18],
+    [320, 667, 20],
     [844, 390, 16],
     [768, 1024, 20],
     [1180, 820, 18],
@@ -1084,7 +1085,17 @@ test("large text, landscape and tablet layouts keep target choices and death sav
         })
         .map((el) => el.textContent),
     }));
-    expect(overflow, String(width)).toEqual({ page: false, controls: [] });
+    const targets = page.getByRole("group", { name: "Attack target" });
+    const fits = await targets.evaluate((row) => {
+      const bounds = row.getBoundingClientRect();
+      return Array.from(row.querySelectorAll("button")).every((button) => {
+        const rect = button.getBoundingClientRect();
+        return rect.width >= 44 && rect.left >= bounds.left && rect.right <= bounds.right;
+      });
+    });
+    const size = `${width}×${height}, ${font}px text`;
+    expect(overflow, size).toEqual({ page: false, controls: [] });
+    expect(fits, size).toBe(true);
     await button("Roll to hit").click({ trial: true });
   }
   await page.setViewportSize({ width: 844, height: 390 });

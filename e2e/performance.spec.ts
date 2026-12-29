@@ -117,7 +117,16 @@ test("cold Play, first animated roll and tab switches stay responsive with a lar
     "Campaign item 179",
   );
   await search.clear();
-  await expect(page.getByRole("list", { name: "180 items" })).toBeVisible();
+  const inventory = page.getByRole("list", { name: "180 items" });
+  await expect(inventory).toBeVisible();
+  // Rendering previously skipped rows must not move the scrollbar thumb.
+  const height = await inventory.evaluate((list) => list.scrollHeight);
+  const rows = inventory.getByRole("listitem");
+  for (const row of [rows.last(), rows.first()]) {
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport();
+    expect(await inventory.evaluate((list) => list.scrollHeight)).toBe(height);
+  }
   for (const value of ["123", "45", "65", "87"]) await gold.fill(value);
   const timeline = () =>
     page.evaluate(

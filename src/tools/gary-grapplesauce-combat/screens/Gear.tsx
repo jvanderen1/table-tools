@@ -647,7 +647,13 @@ export function InventoryPanel({
                 return (
                   <li
                     key={item.id}
-                    className="flex min-h-14 shrink-0 items-center gap-1 py-1.5 [contain-intrinsic-block-size:auto_56px] [content-visibility:auto]"
+                    className={cx(
+                      "flex min-h-14 shrink-0 items-center gap-1 py-1.5",
+                      // Eight rows fill the list. Estimate only the control height
+                      // for skipped rows. The browser adds the padding and divider.
+                      visible.length > 8 &&
+                        "[contain-intrinsic-block-size:auto_2.75rem] [content-visibility:auto]",
+                    )}
                   >
                     <Quantity item={item} bump={bumpQty} />
                     <button

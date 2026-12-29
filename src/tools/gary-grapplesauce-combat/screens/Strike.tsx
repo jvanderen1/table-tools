@@ -195,7 +195,7 @@ export function Strike({
       ref={panel}
       data-strike=""
       aria-label={choice.label}
-      className="flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
+      className="@container flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
     >
       <div className="flex h-10 items-center justify-between gap-2">
         <h2 className="truncate text-lg font-semibold text-ink">{choice.label}</h2>
@@ -235,7 +235,7 @@ export function Strike({
           <div
             role="group"
             aria-label="Attack target"
-            className="flex h-12 gap-1 border-t border-line pt-1"
+            className="flex h-12 gap-1 border-t border-line pt-1 @max-[16rem]:-mx-1.5 @max-[16rem]:gap-0.5"
           >
             {[
               { name: "Other", hold: false, grab: false },
@@ -258,7 +258,7 @@ export function Strike({
                   setGrappler(grab);
                 }}
                 disabled={locked}
-                className="min-w-0 flex-1 rounded-lg px-0.5 text-[0.8125rem] leading-4 font-medium text-muted hover:bg-raised aria-pressed:bg-raised aria-pressed:text-gold-soft aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-gold/60"
+                className="min-w-min flex-1 rounded-lg px-[3px] text-[0.8125rem] leading-4 font-medium text-muted hover:bg-raised aria-pressed:bg-raised aria-pressed:text-gold-soft aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-gold/60"
               >
                 {name}
               </button>
@@ -267,7 +267,7 @@ export function Strike({
         )
       )}
       <div
-        className="flex h-16 items-center gap-2 border-t border-line sm:gap-3"
+        className="flex h-16 items-center gap-2 border-t border-line @max-[16rem]:[&>label]:w-auto sm:gap-3"
         aria-live="polite"
         aria-busy={!!rolling}
       >
@@ -344,7 +344,7 @@ export function Strike({
                 {armed && <Check className="size-4" aria-hidden />}
                 {armed ? "Haymaker ready" : "Use Haymaker"}
               </span>
-              <span className="text-[0.8125rem] text-muted">
+              <span className="text-[0.8125rem] whitespace-nowrap text-muted">
                 {armed ? "Paid" : "1 Moxie"}
               </span>
             </button>

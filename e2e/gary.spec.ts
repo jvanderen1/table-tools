@@ -156,7 +156,7 @@ test("the dice tray rolls a die into the log", async ({ page }) => {
 test("dice can be turned off from Settings without losing the log", async ({ page }) => {
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
-  await settings.getByRole("button", { name: "Show dice on" }).click();
+  await settings.getByRole("tab", { name: "Instant" }).click();
   await settings.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Dice", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Dice" });
@@ -188,7 +188,9 @@ test("the dashboard initiative tile rolls into the dice tray", async ({ page }) 
   await page.locator("[data-roll-total]").click();
   await expect(tray).toBeHidden();
   await expect(page.locator("[data-dice-show]")).toBeVisible();
-  await page.getByRole("button", { name: "Clear dice", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^(Show result|Clear dice)$/, exact: true })
+    .click();
   await expect(page.locator("[data-dice-show]")).toHaveCount(0);
   await page.locator("[data-roll-total]").click();
   await expect(tray).toBeVisible();
@@ -226,7 +228,9 @@ test("the attack shortcut spends only on a roll and restores a turn with Undo", 
   await page.getByRole("button", { name: "Roll to hit" }).click();
   await expect(usage).toHaveAccessibleName(/Action used/);
   await expect(page.getByRole("button", { name: "Roll to hit" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Clear dice", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^(Show result|Clear dice)$/, exact: true })
+    .click();
   await expect(page.locator("[data-dice-show]")).toHaveCount(0);
   const unfinished = await page
     .getByRole("button", { name: /^(Hit$|Roll damage)/ })

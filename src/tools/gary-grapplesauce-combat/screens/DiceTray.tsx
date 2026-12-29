@@ -298,6 +298,7 @@ export function DiceTray({
         </Button>
 
         <div
+          data-latest-roll
           className={cx(
             "flex h-[6.5rem] shrink-0 flex-col rounded-xl border px-2.5 pt-1.5 pb-2 text-center",
             latest ? "border-gold/45 bg-gold/[0.07]" : "border-line bg-well/50",

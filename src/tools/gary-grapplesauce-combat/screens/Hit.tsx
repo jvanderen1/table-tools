@@ -300,23 +300,62 @@ function DeathSaves({
   );
 }
 
-export function DamageAdjuster({
-  sheet,
-  setSheet,
-  intent,
-  onIntentChange,
-}: {
+type HealthProps = {
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
+};
+type DamageProps = HealthProps & {
   intent: HpIntent;
   onIntentChange: (intent: HpIntent, replace?: boolean) => void;
-}) {
-  const gary = useGary();
-  const { pendingId } = useRollLog();
+};
+export function DamageAdjuster(props: DamageProps) {
   const [ui, setUi] = usePersistentState<DamageUi>(
     "gary-grapplesauce-combat:damage-ui",
     DEFAULT_DAMAGE_UI,
   );
+  return <DamageForm {...props} ui={ui} setUi={setUi} />;
+}
+
+// An adjustment shouldn't erase an amount the player left on the HP page.
+export function QuickHealth(props: HealthProps) {
+  const gary = useGary();
+  const [ui, setUi] = useState(DEFAULT_DAMAGE_UI);
+  const [intent, setIntent] = useState<HpIntent>(props.sheet.hp > 0 ? "hit" : "heal");
+  return (
+    <Stack gap={12}>
+      <div
+        className="flex justify-between text-sm font-semibold tabular-nums text-gold-soft"
+        role="status"
+      >
+        <span>
+          HP {props.sheet.hp} / {gary.hpMax}
+        </span>
+        <span>Temp HP {props.sheet.tempHp}</span>
+      </div>
+      <DamageForm
+        {...props}
+        ui={ui}
+        setUi={setUi}
+        intent={intent}
+        onIntentChange={setIntent}
+      />
+    </Stack>
+  );
+}
+
+function DamageForm({
+  sheet,
+  setSheet,
+  intent,
+  onIntentChange,
+  ui,
+  setUi,
+}: DamageProps & {
+  ui: DamageUi;
+  setUi: (change: DamageUi | ((prev: DamageUi) => DamageUi)) => void;
+}) {
+  const gary = useGary();
+  const { pendingId } = useRollLog();
   const [outcome, setOutcome] = useState<DamageOutcome | null>(null);
   // A new note and its sheet update land together. A later Undo, restore or
   // external replacement must dismiss that note, even when HP stays the same.

@@ -61,7 +61,7 @@ export function useOfflineDice(motion: boolean) {
 
 let prepared = false;
 export function prepareDice() {
-  if (prepared || !readDicePrefs().motion || !canPrefetch()) return;
+  if (prepared || readDicePrefs().mode !== "cinematic" || !canPrefetch()) return;
   prepared = true;
   void loadDiceBox().catch(() => {
     prepared = false;

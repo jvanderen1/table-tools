@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronRight, Dices, Flame, Grab, Star } from "lucide-react";
 import { diceIntent } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
@@ -70,6 +70,19 @@ export function Strike({
   if (!sheet.grappleCount && held) setHeld(false);
   if (!sheet.conditions.grappled && grappler) setGrappler(false);
   const targetable = sheet.grappleCount > 0 || sheet.conditions.grappled;
+  // A first hit can unlock a new target for strike two. The existing Play
+  // screen remains mounted, so reveal that row when advancing on short phones.
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!targetable || current || number === 1) return;
+    const root = document.getElementById("root");
+    if (!root || !panel.current || !panel.current.offsetHeight) return;
+    const extra =
+      panel.current.getBoundingClientRect().bottom -
+      root.getBoundingClientRect().bottom +
+      8;
+    if (extra > 0) root.scrollTop += extra;
+  }, [targetable, current, number]);
   const effect = effectsFor(sheet, gary, { held, grappler });
   const note = modeNote(effect.attack, edgeFor(choice.id));
   const locked = effect.cantAct.length > 0 || (!spent && !!blocked);
@@ -112,6 +125,7 @@ export function Strike({
       choiceId: choice.id,
       ...(held && { targetHeld: true }),
       ...(grappler && { targetGrappler: true }),
+      ...(targetable && !held && !grappler && { targetOther: true }),
       spends: !spent && attempts.length === 0,
       roll: built
         ? { id, total: built.total, breakdown: built.entry.breakdown }
@@ -178,9 +192,10 @@ export function Strike({
 
   return (
     <section
+      ref={panel}
       data-strike=""
       aria-label={choice.label}
-      className="flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
+      className="@container flex min-w-0 animate-fade-in flex-col rounded-xl bg-well px-3 sm:px-4"
     >
       <div className="flex h-10 items-center justify-between gap-2">
         <h2 className="truncate text-lg font-semibold text-ink">{choice.label}</h2>
@@ -202,8 +217,57 @@ export function Strike({
           Strike {number} of {max}
         </div>
       </div>
+      {current &&
+      (current.targetOther || current.targetHeld || current.targetGrappler) ? (
+        <p className="flex h-12 items-center gap-2 border-t border-line text-sm text-muted">
+          <Grab className="size-4 text-gold" aria-hidden />
+          {current.targetHeld && current.targetGrappler
+            ? "Mutual grapple"
+            : current.targetHeld
+              ? "Held target"
+              : current.targetGrappler
+                ? "My grappler"
+                : "Other target"}
+        </p>
+      ) : (
+        !current &&
+        targetable && (
+          <div
+            role="group"
+            aria-label="Attack target"
+            className="flex h-12 gap-1 border-t border-line pt-1 @max-[16rem]:-mx-1.5 @max-[16rem]:gap-0.5"
+          >
+            {[
+              { name: "Other", hold: false, grab: false },
+              ...(sheet.grappleCount
+                ? [{ name: "Held target", hold: true, grab: false }]
+                : []),
+              ...(sheet.conditions.grappled
+                ? [{ name: "My grappler", hold: false, grab: true }]
+                : []),
+              ...(sheet.grappleCount && sheet.conditions.grappled
+                ? [{ name: "Mutual grapple", hold: true, grab: true }]
+                : []),
+            ].map(({ name, hold, grab }) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={held === hold && grappler === grab}
+                onClick={() => {
+                  setHeld(hold);
+                  setGrappler(grab);
+                }}
+                disabled={locked}
+                className="min-w-min flex-1 rounded-lg px-[3px] text-[0.8125rem] leading-4 font-medium text-muted hover:bg-raised aria-pressed:bg-raised aria-pressed:text-gold-soft aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-gold/60"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )
+      )}
       <div
-        className="flex h-16 items-center gap-2 border-t border-line sm:gap-3"
+        className="flex h-16 items-center gap-2 border-t border-line @max-[16rem]:[&>label]:w-auto sm:gap-3"
         aria-live="polite"
         aria-busy={!!rolling}
       >
@@ -267,7 +331,97 @@ export function Strike({
           </>
         )}
       </div>
-      <div className="flex h-12 gap-2 [&>button]:flex-1">
+      <div className="flex h-12 items-center justify-between gap-1 border-b border-line">
+        {!current ? (
+          <>
+            <button
+              className={OPTION}
+              type="button"
+              disabled={!canAdd}
+              onClick={useHaymaker}
+            >
+              <span className={cx("flex items-center gap-1", armed && "text-verdant")}>
+                {armed && <Check className="size-4" aria-hidden />}
+                {armed ? "Haymaker ready" : "Use Haymaker"}
+              </span>
+              <span className="text-[0.8125rem] whitespace-nowrap text-muted">
+                {armed ? "Paid" : "1 Moxie"}
+              </span>
+            </button>
+            <Explain
+              label="Haymaker"
+              text="Spend 1 Moxie before the roll. A hit deals maximum damage and refunds the point. A miss spends it."
+              size="md"
+              iconOnly
+            />
+          </>
+        ) : hit && !rolling ? (
+          <button
+            className={OPTION}
+            type="button"
+            disabled={locked}
+            aria-haspopup="dialog"
+            onClick={() => showOptions(true)}
+          >
+            On-hit options{" "}
+            <span className="flex items-center gap-1 text-[0.8125rem] font-normal text-muted">
+              {current.grappled ? (
+                <span className="flex items-center gap-1 text-verdant">
+                  <Grab className="size-4" aria-hidden />
+                  <span className="hidden sm:inline">Grappled</span>
+                </span>
+              ) : (
+                <span className="hidden sm:inline">Grapple, Shove…</span>
+              )}{" "}
+              <ChevronRight aria-hidden className="size-4" />
+            </span>
+          </button>
+        ) : (
+          <span className="flex h-11 items-center text-sm text-muted">
+            {rolling
+              ? "Waiting for the dice"
+              : current.call === "miss"
+                ? "No damage this time."
+                : "Call hit or miss"}
+          </span>
+        )}
+        {damageDue && (
+          <Button
+            className={cx(
+              "w-24 shrink-0 px-1! text-sm!",
+              critical && "bg-gold/10! text-gold-soft!",
+            )}
+            variant="ghost"
+            aria-label="Critical hit, double the damage dice"
+            aria-pressed={critical}
+            onClick={() => updateSwing({ critical: !critical }, !critical)}
+            disabled={locked}
+            icon={Star}
+          >
+            {critical ? "Crit on" : "Crit off"}
+          </Button>
+        )}
+      </div>
+      <div className="flex h-12 items-center justify-between gap-1">
+        <div className="text-[0.8125rem] leading-4 text-muted" aria-live="polite">
+          {strikeNote()}
+        </div>
+        {damageDue ? (
+          <Button
+            className="shrink-0 px-1! text-[0.8125rem]!"
+            variant="ghost"
+            disabled={locked}
+            onClick={() => damage(!preferTable)}
+          >
+            {preferTable ? "Roll damage" : "Damage at table"}
+          </Button>
+        ) : current?.damage === "table" ? (
+          <TableTotal key={current.id} swing={current} setSheet={setSheet} />
+        ) : (
+          <Explain label={choice.label + " rules"} text={choice.detail} iconOnly />
+        )}
+      </div>
+      <div className="mb-2 flex h-12 gap-2 [&>button]:flex-1">
         {!current ? (
           <>
             <Button
@@ -325,150 +479,6 @@ export function Strike({
           </Button>
         )}
       </div>
-      <div className="flex h-12 items-center justify-between gap-1 border-b border-line">
-        {!current ? (
-          <>
-            <button
-              className={OPTION}
-              type="button"
-              disabled={!canAdd}
-              onClick={useHaymaker}
-            >
-              <span className={cx("flex items-center gap-1", armed && "text-verdant")}>
-                {armed && <Check className="size-4" aria-hidden />}
-                {armed ? "Haymaker ready" : "Use Haymaker"}
-              </span>
-              <span className="text-[0.8125rem] text-muted">
-                {armed ? "Paid" : "1 Moxie"}
-              </span>
-            </button>
-            <Explain
-              label="Haymaker"
-              text="Spend 1 Moxie before the roll. A hit deals maximum damage and refunds the point. A miss spends it."
-              size="md"
-              iconOnly
-            />
-          </>
-        ) : hit && !rolling ? (
-          <button
-            className={OPTION}
-            type="button"
-            disabled={locked}
-            aria-haspopup="dialog"
-            onClick={() => showOptions(true)}
-          >
-            On-hit options{" "}
-            <span className="flex items-center gap-1 text-[0.8125rem] font-normal text-muted">
-              {current.grappled ? (
-                <span className="flex items-center gap-1 text-verdant">
-                  <Grab className="size-4" aria-hidden />
-                  <span className="hidden sm:inline">Grappled</span>
-                </span>
-              ) : (
-                <span className="hidden sm:inline">Grapple, Shove…</span>
-              )}{" "}
-              <ChevronRight aria-hidden className="size-4" />
-            </span>
-          </button>
-        ) : (
-          <span className="flex h-11 items-center text-sm text-muted">
-            {rolling
-              ? "Waiting for the dice"
-              : current.call === "miss"
-                ? "No damage this time."
-                : "Did the strike land?"}
-          </span>
-        )}
-        {damageDue && (
-          <Button
-            className={cx(
-              "w-24 shrink-0 px-1! text-sm!",
-              critical && "bg-gold/10! text-gold-soft!",
-            )}
-            variant="ghost"
-            aria-label="Critical hit, double the damage dice"
-            aria-pressed={critical}
-            onClick={() => updateSwing({ critical: !critical }, !critical)}
-            disabled={locked}
-            icon={Star}
-          >
-            {critical ? "Crit on" : "Crit off"}
-          </Button>
-        )}
-      </div>
-      <div className="flex min-h-11 items-center justify-between gap-1">
-        <div className="text-[0.8125rem] leading-4 text-muted" aria-live="polite">
-          {strikeNote()}
-        </div>
-        {damageDue ? (
-          <Button
-            className="shrink-0 px-1! text-[0.8125rem]!"
-            variant="ghost"
-            disabled={locked}
-            onClick={() => damage(!preferTable)}
-          >
-            {preferTable ? "Roll damage" : "Damage at table"}
-          </Button>
-        ) : current?.damage === "table" ? (
-          <TableTotal key={current.id} swing={current} setSheet={setSheet} />
-        ) : (
-          <Explain label={choice.label + " rules"} text={choice.detail} iconOnly />
-        )}
-      </div>
-      {current && (targetable || current.targetHeld || current.targetGrappler) ? (
-        <p className="flex h-12 items-center gap-2 border-t border-line text-sm text-muted">
-          <Grab className="size-4 text-gold" aria-hidden />
-          {current.targetHeld && current.targetGrappler
-            ? "Mutual grapple"
-            : current.targetHeld
-              ? "Held target"
-              : current.targetGrappler
-                ? "My grappler"
-                : "Other target"}
-        </p>
-      ) : (
-        targetable && (
-          <div
-            role="group"
-            aria-label="Attack target"
-            className="flex h-12 gap-1 border-t border-line pt-1"
-          >
-            {[
-              {
-                name: "Other",
-                on: !held && !grappler,
-                pick: () => {
-                  setHeld(false);
-                  setGrappler(false);
-                },
-              },
-              ...(sheet.grappleCount
-                ? [{ name: "Held target", on: held, pick: () => setHeld(!held) }]
-                : []),
-              ...(sheet.conditions.grappled
-                ? [
-                    {
-                      name: "My grappler",
-                      on: grappler,
-                      pick: () => setGrappler(!grappler),
-                    },
-                  ]
-                : []),
-            ].map(({ name, on, pick }) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={on}
-                onClick={pick}
-                disabled={locked}
-                className="min-w-11 flex-auto rounded-lg px-1 text-[0.8125rem] font-medium text-muted hover:bg-raised aria-pressed:bg-raised aria-pressed:text-gold-soft aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-gold/60"
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        )
-      )}
       {current && hit && !rolling && (
         <Drawer
           open={options}

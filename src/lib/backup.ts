@@ -1,9 +1,8 @@
-import { storeGet, storeKeys, storeRemove, storeSet } from "./kv";
+import { storeGet, storeKeys } from "./kv";
 
-const PREFIX = "table-tools:";
 const LAST_BACKUP_KEY = "table-tools-meta:last-backup";
 
-type BackupFile = {
+export type BackupFile = {
   app: "table-tools";
   version: 1;
   exportedAt: string;
@@ -66,35 +65,4 @@ export function lastBackupAt(): Date | null {
   if (!raw) return null;
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-/** Validates without writing anything. */
-export function parseBackup(text: string): BackupFile {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error("That isn’t valid backup text.");
-  }
-  const file = parsed as Partial<BackupFile>;
-  if (
-    !file ||
-    file.app !== "table-tools" ||
-    typeof file.data !== "object" ||
-    file.data === null
-  ) {
-    throw new Error("That isn’t a Table Tools backup.");
-  }
-  for (const [key, value] of Object.entries(file.data)) {
-    if (!key.startsWith(PREFIX) || typeof value !== "string") {
-      throw new Error(`Unexpected entry in backup: ${key}`);
-    }
-  }
-  return file as BackupFile;
-}
-
-/** Replaces every saved table-tools entry with the backup's contents. */
-export function restoreBackup(file: BackupFile) {
-  for (const key of savedKeys()) storeRemove(key);
-  for (const [key, value] of Object.entries(file.data)) storeSet(key, value);
 }

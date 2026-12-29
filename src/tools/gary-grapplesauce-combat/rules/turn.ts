@@ -111,6 +111,8 @@ export type Swing = {
   /** Remember which grapple modifiers applied even after leaving Play. */
   targetHeld?: true;
   targetGrappler?: true;
+  /** Keep the target row stable when a grapple starts or ends after the roll. */
+  targetOther?: true;
   haymaker?: boolean;
   critical?: boolean;
   shoved?: boolean;
@@ -185,6 +187,7 @@ export function normalizeSwings(raw: unknown): Swing[] {
         hasTally(row.tableSession) && { tableSession: row.tableSession }),
       ...(row.targetHeld === true && { targetHeld: true as const }),
       ...(row.targetGrappler === true && { targetGrappler: true as const }),
+      ...(row.targetOther === true && { targetOther: true as const }),
       ...(row.haymaker === true && { haymaker: true }),
       ...(typeof row.critical === "boolean" && { critical: row.critical }),
       ...(row.shoved === true && { shoved: true }),

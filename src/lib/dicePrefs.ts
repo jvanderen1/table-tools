@@ -11,8 +11,9 @@ export type DiceHold = {
   stay: boolean;
 };
 
+export type DiceMode = "instant" | "quick" | "cinematic";
 export type DicePrefs = {
-  motion: boolean;
+  mode: DiceMode;
   sound: boolean;
   hold: DiceHold;
 };
@@ -48,8 +49,14 @@ export function parseDiceHold(value: unknown): DiceHold | null {
 }
 
 export function readDicePrefs(): DicePrefs {
+  const motion = readJson(MOTION_KEY);
   return {
-    motion: readBool(MOTION_KEY, !motionPreference()?.matches),
+    mode:
+      motion === "quick"
+        ? "quick"
+        : (typeof motion === "boolean" ? motion : !motionPreference()?.matches)
+          ? "cinematic"
+          : "instant",
     sound: readBool(SOUND_KEY, true),
     hold: readHold(HOLD_KEY),
   };
@@ -57,7 +64,8 @@ export function readDicePrefs(): DicePrefs {
 
 export function writeDicePrefs(partial: Partial<DicePrefs>) {
   const next = { ...readDicePrefs(), ...partial };
-  if (partial.motion !== undefined) writeJson(MOTION_KEY, next.motion);
+  if (partial.mode !== undefined)
+    writeJson(MOTION_KEY, next.mode === "quick" ? "quick" : next.mode === "cinematic");
   writeJson(SOUND_KEY, next.sound);
   writeJson(HOLD_KEY, next.hold);
   listeners.forEach((listener) => listener());

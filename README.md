@@ -42,7 +42,13 @@ Open **History → Sessions** to start tracking a game. End the session to save 
 
 - A service worker (`vite-plugin-pwa`, `vite.config.ts`) precaches the app, icons, and fonts, so once opened it loads with no connection. `src/UpdatePrompt.tsx` checks for a new version on launch, whenever the app comes back to the foreground, and every five minutes while it stays open. The timer stops in the background so a long session does not keep the radio awake. If you haven’t tapped anything yet it reloads straight into the new version; otherwise a “New version ready · Reload” banner waits for you, so a reload never lands mid-fight. Saved data survives either way.
 - Fonts are self-hosted (`@fontsource-variable/*`), no Google Fonts call.
-- Tool state lives in IndexedDB under `table-tools:*`. The first open copies anything still in `localStorage` and leaves those old keys in place. The app asks the browser to keep the origin (`navigator.storage.persist()`). If a write fails, a banner stays up until you reload. The **Backup** button in the header saves and restores everything as a JSON file or text. Add the site to the Home Screen on iOS so Safari doesn’t clear it after a week unused.
+- Tool state lives in IndexedDB under `table-tools:*`. The first open copies anything still in `localStorage` and leaves those old keys in place. The app asks the browser to keep the origin (`navigator.storage.persist()`). If a write fails, a banner stays up until you reload. Open **Backup** to save a JSON file or copy the backup as text. Add the site to the Home Screen on iOS so Safari doesn’t clear it after a week unused.
+
+**Restoring a backup**
+
+Open **Backup → Restore from file** or paste the backup text. Compare **Now** with **Backup**, check the sections you want and tap **Restore selected**. Missing and unchecked sections stay as they are. Combat and Gear each bring their own Undo history. A file without that history clears the old steps for the section you replace.
+
+The app saves one local recovery copy of the sections you replace. To reverse the last restore, open **Backup → Review recovery copy**. Save a separate file before restoring again. A restore requires IndexedDB. If the browser can’t save the entire selection and its recovery copy together, the restore stops. Device sync pauses until you sign in again.
 
 ## Develop
 

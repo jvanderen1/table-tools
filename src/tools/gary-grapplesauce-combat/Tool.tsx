@@ -32,6 +32,7 @@ import { lazyPage, onIntent, warmWhenIdle } from "../../lib/pages";
 import { useFavoritePins, useShowFavorites } from "./rules/useFavoritePins";
 import type { Shortcut } from "./rules/shortcut";
 import { storeGet, storeRemove, storeSet } from "../../lib/kv";
+import { inventoryHistory } from "./rules/inventoryHistory";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { checkpoint } from "../../lib/sync/journal";
 import { trackAction } from "./rules/sessionStats";
@@ -212,6 +213,10 @@ function loadSheet(raw: Sheet) {
   });
 }
 
+const QuickHealth = lazyPage(() => import("./screens/Hit").then((m) => m.QuickHealth));
+const ActiveEffects = lazyPage(() =>
+  import("./screens/Conds").then((m) => m.ActiveEffects),
+);
 const ConditionEffectsCard = lazyPage(() =>
   import("./screens/ConditionEffects").then((m) => m.ConditionEffectsCard),
 );
@@ -235,6 +240,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     DEFAULT_INVENTORY,
     {
       normalize: normalizeInventory,
+      history: inventoryHistory,
       describe: describeInventory,
       coalesceMs: 4000,
     },
@@ -278,6 +284,8 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     }
   }, [go, path, page, tab]);
   useEffect(() => warmWhenIdle([Play, DamageAdjuster, RollPanel, ConditionsPanel]), []);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  const [health, setHealth] = useState(false);
   const [reviewEffects, setReviewEffects] = useState(false);
   const focusBreakdown = useRef(false);
   useLayoutEffect(() => {
@@ -308,7 +316,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     });
   }, []);
   const [dicePrefs] = useDicePrefs();
-  useOfflineDice(dicePrefs.motion);
+  useOfflineDice(dicePrefs.mode === "cinematic");
   const [premiere, setPremiere] = useState<RollLogEntry | null>(null);
   const noteSettled = useCallback(
     (id: string) => {
@@ -333,17 +341,22 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     if (premiere) noteSettled(premiere.id);
     setPremiere(null);
   }, [premiere, noteSettled]);
-  const [motionSeen, setMotionSeen] = useState(dicePrefs.motion);
-  if (dicePrefs.motion !== motionSeen) {
-    setMotionSeen(dicePrefs.motion);
-    if (!dicePrefs.motion) dismissDice();
+  const [modeSeen, setModeSeen] = useState(dicePrefs.mode);
+  if (dicePrefs.mode !== modeSeen) {
+    setModeSeen(dicePrefs.mode);
+    dismissDice();
   }
+  useEffect(() => {
+    if (dicePrefs.mode !== "quick" || !premiere) return;
+    const timer = window.setTimeout(dismissDice, 380);
+    return () => window.clearTimeout(timer);
+  }, [premiere, dicePrefs.mode, dismissDice]);
   const rollApi = useMemo<RollLogApi>(
     () => ({
       log: rollLog,
       pendingId,
       record: (roll) => {
-        const shown = dicePrefs.motion ? animatedDice(roll.faces) : 0;
+        const shown = dicePrefs.mode !== "instant" ? animatedDice(roll.faces) : 0;
         const entry: RollLogEntry = {
           ...roll,
           id: rollId(),
@@ -364,7 +377,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
       edgeFor,
       setEdge,
     }),
-    [rollLog, setRollLog, edgeFor, setEdge, dicePrefs.motion, dicePrefs.sound, pendingId],
+    [rollLog, setRollLog, edgeFor, setEdge, dicePrefs.mode, dicePrefs.sound, pendingId],
   );
   const turnTrack = sheet.turn;
   const setTurn = useCallback(
@@ -543,23 +556,15 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
       sheet={sheet}
       initiativeRolling={initiativeRolling}
       onMoxie={(moxie) => setSheet((current) => ({ ...current, moxie }))}
-      onHp={() => navigate("hp")}
-      onSummary={(id) => {
-        setReviewEffects(
-          id === "status" &&
-            (sheet.exhaustion > 0 ||
-              !!sheet.buffs?.length ||
-              sheet.hp <= 0 ||
-              activeConditions(sheet).length > 0),
-        );
-        navigate(id);
-      }}
+      onHp={() => setHealth(true)}
+      onSummary={(id) => (id === "status" ? setReviewEffects(true) : navigate(id))}
     />
   );
   const statusControls = (
     <StatusBar
       sheet={sheet}
       setSheet={setSheet}
+      onReview={() => setReviewEffects(true)}
       onEffectsDetails={() => {
         if (tab === "status") showEffects();
         else {
@@ -575,7 +580,36 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     <GaryContext.Provider value={gary}>
       <RollLogContext.Provider value={rollApi}>
         <TurnContext.Provider value={turnApi}>
-          {dicePrefs.motion && (
+          <Drawer
+            title="Hit points"
+            icon={HeartCrack}
+            open={health}
+            onClose={() => setHealth(false)}
+          >
+            <Suspense fallback={<span role="status">Opening hit points…</span>}>
+              <QuickHealth sheet={sheet} setSheet={setSheet} />
+            </Suspense>
+          </Drawer>
+          <Drawer
+            title="Active effects"
+            icon={Activity}
+            open={reviewEffects}
+            onClose={() => setReviewEffects(false)}
+          >
+            <Suspense fallback={<span role="status">Opening effects…</span>}>
+              <ActiveEffects sheet={sheet} setSheet={setSheet} />
+              <Button
+                className="mt-3 w-full"
+                onClick={() => {
+                  setReviewEffects(false);
+                  navigate("status");
+                }}
+              >
+                Manage conditions
+              </Button>
+            </Suspense>
+          </Drawer>
+          {dicePrefs.mode === "cinematic" && (
             <DiceShow
               holdMs={
                 dicePrefs.hold.stay || !Number.isFinite(dicePrefs.hold.seconds)
@@ -599,7 +633,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
             />
           )}
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
-            <div className="hidden lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-var(--toolbar-height))] lg:overflow-y-auto">
+            <div className="character-rail hidden lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-var(--toolbar-height))] lg:overflow-y-auto">
               <Stack gap={14}>
                 <header className="flex items-center gap-4 px-1.5 py-1">
                   <GaryAvatar
@@ -616,6 +650,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                   </div>
                 </header>
                 {stats}
+                <div ref={setDock} className="dice-dock empty:hidden" />
                 {initiative}
                 {statusControls}
               </Stack>
@@ -899,8 +934,10 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
               onTravel={() => playApi.current.onUndo()}
             >
               <DiceRoller
+                dock={dock}
                 compact={showFavorites}
-                showing={!!premiere}
+                quick={dicePrefs.mode === "quick"}
+                showing={!!premiere && dicePrefs.mode === "cinematic"}
                 onDismiss={dismissDice}
               />
             </UndoBar>

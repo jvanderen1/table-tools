@@ -313,9 +313,18 @@ const SEEDS = new Map(DEFAULT_INVENTORY.items.map((i) => [i.id, i]));
 
 /** Fills fields added after an inventory was first saved. */
 export function normalizeInventory(raw: Inventory): Inventory {
+  if (
+    raw?.items?.every(
+      (item) =>
+        item.equipped != null && item.needsAttunement != null && item.effects != null,
+    ) &&
+    COINS.every((coin) => raw.coins?.[coin] != null)
+  )
+    return raw;
   return {
     coins: { ...DEFAULT_INVENTORY.coins, ...(raw?.coins ?? {}) },
     items: (raw?.items ?? []).map((i) => {
+      if (i.equipped != null && i.needsAttunement != null && i.effects != null) return i;
       const seed = SEEDS.get(i.id);
       const preset = magicItem(i.aka ?? "");
       return {

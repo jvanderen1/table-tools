@@ -11,7 +11,14 @@ import {
 } from "../../tools/gary-grapplesauce-combat/rules/inventoryData";
 import { DEFAULT_BIO } from "../../tools/gary-grapplesauce-combat/rules/bio";
 import { createBackup } from "../backup";
-import { loadStore, resetStoreForTests, storeGet, storeSet, whenStored } from "../kv";
+import {
+  restoreAtomically,
+  loadStore,
+  resetStoreForTests,
+  storeGet,
+  storeSet,
+  whenStored,
+} from "../kv";
 import { usePersistentState } from "../usePersistentState";
 import { useUndoableState } from "../useUndoableState";
 import { useFavoritePins } from "../../tools/gary-grapplesauce-combat/rules/useFavoritePins";
@@ -19,13 +26,21 @@ import { cloudData, defaults, prefix, readRevision, reconcile } from "./data";
 import { BASE_KEY } from "./sections";
 import { compare } from "./compare";
 import { localDevice, OWNER_KEY } from "./device";
-import { pauseForRestore } from "./index";
+import { withSyncPaused } from "./index";
 
 beforeEach(async () => {
   localStorage.clear();
   const bag = new Map<string, string>();
   resetStoreForTests({
     readAll: async () => [...bag],
+    restore: async (changes) => {
+      if (changes.some((c) => (bag.get(c.key) ?? null) !== c.expected)) return false;
+      for (const { key, value } of changes) {
+        if (value === null) bag.delete(key);
+        else bag.set(key, value);
+      }
+      return true;
+    },
     put: async (k, v) => {
       bag.set(k, v);
     },
@@ -42,7 +57,7 @@ afterEach(async () => {
   resetStoreForTests();
 });
 
-it("only syncs player data and leaves account metadata out of backups", () => {
+it("only syncs player data and leaves account metadata out of backups", async () => {
   const client = localDevice("player");
   const listener = vi.fn();
   const unsubscribe = client.subscribe(listener);
@@ -65,7 +80,15 @@ it("only syncs player data and leaves account metadata out of backups", () => {
   expect(listener).toHaveBeenCalledOnce();
   unsubscribe();
   storeSet("table-tools-sync:enabled", "1");
-  pauseForRestore();
+  await withSyncPaused(() =>
+    restoreAtomically([
+      {
+        key: prefix + "bio",
+        expected: defaults.bio,
+        value: JSON.stringify({ ...DEFAULT_BIO, concept: "Restored" }),
+      },
+    ]),
+  );
   expect(client.base()).toBeNull();
   expect(storeGet("table-tools-sync:enabled")).toBeNull();
   expect(storeGet(OWNER_KEY)).toBe("player");

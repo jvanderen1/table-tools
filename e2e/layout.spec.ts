@@ -356,9 +356,7 @@ test("bonus previews spend the right die once and leave roll buttons in place", 
   expect(await skill.boundingBox()).toEqual(position);
 });
 
-test("at large text size a one-use bonus leaves the next skill still and the full result accessible", async ({
-  page,
-}) => {
+async function openWithSkillBonuses(page: Page) {
   await page.setViewportSize({ width: 320, height: 667 });
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -372,6 +370,46 @@ test("at large text size a one-use bonus leaves the next skill still and the ful
     );
   });
   await openSheet(page);
+}
+
+test("trained skills fit beside two classic scrollbars without overlapping roll modes", async ({
+  page,
+}) => {
+  await openWithSkillBonuses(page);
+  // Reproduce both 15px gutters even on systems with overlay scrollbars.
+  await page.addStyleTag({
+    content: `#root, [aria-label="Skill checks"] {
+      scrollbar-width: none;
+      border-inline-end: 15px solid transparent;
+    }`,
+  });
+  await page.getByRole("tab", { name: "Roll", exact: true }).click();
+  await page.getByRole("tab", { name: "Skills", exact: true }).click();
+  const skills = page.getByRole("region", { name: "Skill checks" });
+  const rolls = skills.getByRole("button");
+  await expect(rolls).toHaveCount(5);
+  await expect(rolls.first()).toContainText("+d4 +d12");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await skills.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await expect(rolls.last()).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "20px";
+  });
+  expect(
+    await rolls.evaluateAll((buttons) =>
+      buttons.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent),
+    ),
+  ).toEqual([]);
+  const next = await rolls.nth(1).boundingBox();
+  await rolls.first().click();
+  await expect(rolls.first()).not.toContainText("+d12");
+  expect(await rolls.nth(1).boundingBox()).toEqual(next);
+});
+
+test("at large text size a one-use bonus leaves the next skill still and the full result accessible", async ({
+  page,
+}) => {
+  await openWithSkillBonuses(page);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "20px";
   });

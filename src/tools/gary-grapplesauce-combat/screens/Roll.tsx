@@ -139,8 +139,12 @@ function RollButtons({
           {(spec.skillNote || dice.length > 0) && (
             <span
               className={cx(
-                "flex items-center justify-between gap-1 text-xs",
-                spec.skillNote && "@max-[16rem]/row:min-h-8",
+                "flex flex-wrap items-center justify-between gap-x-1 text-xs",
+                // Keep the training label and two dice on one line at 320px
+                // with classic scrollbars. Below that, keep the second line
+                // after spending the dice so the next skill doesn't jump.
+                spec.skillNote &&
+                  "@max-[16rem]/row:tracking-tight @max-[14.25rem]/row:min-h-8",
               )}
             >
               <span className="font-normal text-muted">{spec.skillNote}</span>

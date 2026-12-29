@@ -13,6 +13,59 @@ function distance(a: number[], b: number[]) {
 const actions = Object.keys(timing) as Reaction[];
 describe("Gary's 3D motion", () => {
   const ready = conditionFor(DEFAULT_SHEET, 51);
+  it("keeps Gary's left fist up and inside his elbow until he rolls with a hit", () => {
+    for (const seconds of [0, 1.6, 3.2, 5.6]) {
+      // Rig sides are screen directions, so Gary's left is on the right.
+      const { left, right } = skeleton(idlePose(ready, seconds));
+      expect(right.fist[0]).toBeLessThan(right.elbow[0]);
+      expect(right.fist[1]).toBeLessThan(left.fist[1]);
+      expect(right.fist[2] - right.elbow[2]).toBeGreaterThan(120);
+      expect(right.orient(1, 0, 0)[1]).toBeLessThan(-0.5);
+    }
+    const hit = skeleton(poseAt("ready", "hurt", timing.hurt.peak));
+    expect(hit.right.fist[1]).toBeLessThan(hit.right.elbow[1]);
+    const recoil = skeleton(poseAt("ready", "hurt", 0.37));
+    expect(recoil.right.fist[1]).toBeGreaterThan(hit.right.fist[1]);
+  });
+
+  it("raises each side of the chest with its own arm, independent of torso rotation", () => {
+    const mesh = new Mesh();
+    const square = { ...idlePose(ready, 0), turn: 0, bank: 0, hips: 0 };
+    // Sample the front surface by painted landmark, independent of ring count.
+    function depth(x: number) {
+      const v = mesh.vertices;
+      let front = -Infinity;
+      for (let i = 0; i < mesh.used * stride; i += stride) {
+        if (Math.abs(v[i + 3]! - x) < 15 && Math.abs(v[i + 4]! - 390) < 15)
+          front = Math.max(front, v[i + 2]!);
+      }
+      expect(Number.isFinite(front)).toBe(true);
+      return front;
+    }
+    mesh.update(square);
+    const left = depth(380),
+      right = depth(540);
+    expect(Math.min(left, right)).toBeGreaterThan(depth(460) + 8);
+    mesh.update({ ...square, lift: 97 });
+    expect(depth(380)).toBeGreaterThan(left + 5);
+    expect(depth(540)).toBeCloseTo(right);
+    mesh.update({ ...square, farLift: 97 });
+    expect(depth(540)).toBeGreaterThan(right + 5);
+    expect(depth(380)).toBeCloseTo(left);
+  });
+
+  it("doesn't whip a lowered arm back into guard when Gary takes a hit", () => {
+    const tired = poseAt("exhausted", null, 1);
+    const wounded = poseAt("bloodied", null, 1);
+    for (const t of [0.095, timing.hurt.peak, 0.37, 0.57, 0.81]) {
+      const recoil = poseAt("exhausted", "hurt", t, tired);
+      expect(recoil.farCurl).toBeLessThanOrEqual(tired.farCurl + 30);
+      expect(poseAt("bloodied", "hurt", t, wounded).curl).toBeLessThanOrEqual(
+        wounded.curl + 30,
+      );
+    }
+  });
+
   it("expands the ribs under the shoulders, with independent blinks and planted feet", () => {
     const rest = idlePose(ready, 0);
     const before = skeleton(rest);

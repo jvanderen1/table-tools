@@ -4,12 +4,13 @@ import type { Pose } from "../rules/poses";
 type V = [number, number, number];
 type Section = [y: number, left: number, right: number, depth: number];
 const rad = Math.PI / 180;
-const sides = 32;
-const circle = Array.from(
-  { length: sides },
-  (_, i) =>
-    [Math.sin((i * 2 * Math.PI) / sides), Math.cos((i * 2 * Math.PI) / sides)] as const,
-);
+const section = (sides: number) =>
+  Array.from(
+    { length: sides },
+    (_, i) =>
+      [Math.sin((i * 2 * Math.PI) / sides), Math.cos((i * 2 * Math.PI) / sides)] as const,
+  );
+const circle = section(32);
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (v: number) => {
   const x = clamp(v);
@@ -37,11 +38,59 @@ function rotate(yaw: number, pitch: number, roll: number) {
 const torso:Section[]=[
   [184,402,505,42],[201,380,527,63],[218,355,547,85],[235,322,576,98],
   [252,293,616,111],[268,258,648,124],[281,240,661,133],
-  [308,284,619,142],[336,292,607,146],[371,287,619,151],[407,284,623,153],
-  [440,286,625,146],[466,278,630,135],[497,291,620,128],[526,280,629,140],
+  [308,284,619,142],[322,288,612,144],[336,292,607,146],[354,289,613,149],
+  [371,287,619,151],[389,285,622,153],[407,284,623,153],[425,284,624,150],
+  [440,286,625,146],[452,282,628,140],[466,278,630,135],[480,283,626,131],
+  [497,291,620,128],[526,280,629,140],
   [555,278,632,151],[579,283,628,151],[590,274,633,147],[627,273,635,151],
   [648,274,635,149],[674,327,594,137],[694,392,540,125],[702,440,486,102]
 ];
+// Broad clavicular attachment, rounded outer edge and a tighter fold
+// above the ribs. The two muscles meet under the knot of Gary's towel.
+function pectoral(x: number, y: number) {
+  const width = Math.abs(x - 460);
+  const across = (17 + 40 * smooth(width / 93)) * smooth((172 - width) / 75);
+  const height = y + 0.13 * (width - 90);
+  return across * smooth((height - 288) / 110) * smooth((470 - height) / 74);
+}
+// Spend the extra samples on the front of the ribcage. Bake the relief
+// and its slopes once in painting coordinates for both renderers.
+const ribCircle = section(64).filter(([, c], i) => c > 0 || i % 2 === 0);
+const body = torso.map(([y, a, b, depth]) =>
+  ribCircle.map(([s, c]) => {
+    const x = (a + b + s * (b - a)) / 2;
+    const relief = (u: number, v: number) => (c > 0.01 ? pectoral(u, v) : 0);
+    const dx = (relief(x + 8, y) - relief(x - 8, y)) / 16;
+    const dy = (relief(x, y + 8) - relief(x, y - 8)) / 16;
+    const right = smooth((x - 399) / 122);
+    // The loose cloth bridges the gap instead of following the valley
+    // between the pecs when Gary turns sharply into a punch.
+    const scarf =
+      smooth((102 - Math.abs(x - 460)) / 90) *
+      smooth((y - 278) / 65) *
+      smooth((516 - y) / 64) *
+      Math.max(0, c);
+    // The towel is pinned at the knot. Its longer tip trails further.
+    const drape =
+      smooth((y - 347) / 144) *
+      smooth((531 - y) / (x > 476 ? 78 : 32)) *
+      smooth((116 - Math.abs(x - 467)) / 73) *
+      Math.max(0, c);
+    return {
+      x,
+      y,
+      s,
+      c,
+      z: c * depth,
+      relief: relief(x, y),
+      dx,
+      dy,
+      right,
+      drape,
+      scarf,
+    };
+  }),
+);
 // prettier-ignore
 const skull:Section[]=[
   [52,452,453,0],[54,437,470,26],[58,426,481,37],[63,418,489,48],[73,403,505,62],[88,394,513,72],
@@ -64,7 +113,8 @@ const leg:Section[]=[
 // prettier-ignore
 const upper=[[-72,11],[-66,32],[-52,48],[-34,61],[-11,66],[12,66],[36,59],[61,56],[97,60],[121,59],[145,53],[170,49],[187,47],[205,42],[223,25],[230,7]] as const;
 // prettier-ignore
-const lower=[[-45,8],[-33,36],[-18,49],[4,55],[33,57],[62,54],[83,49],[97,52],[118,50],[140,47],[163,42],[180,37],[196,25],[207,12]] as const;
+const lower=[[-45,8],[-33,36],[-18,49],[4,55],[33,57],[62,54],[83,49],[97,52],[118,50],[140,47],[163,45],[180,43],[196,38],[207,22]] as const;
+const forearmLength = 219;
 // The second basis vector follows the bone. The other two span its cross
 // section. This keeps the same bone length through a foreshortened punch.
 function limb(origin: V, spread: number, lift: number) {
@@ -92,17 +142,25 @@ function arm(p: Pose, side: number, shoulder: V) {
   const upperAt = limb(shoulder, side * spread, angle);
   const elbow = upperAt(0, 185, 0);
   const forearmAt = limb(elbow, cross, bend);
-  const fist = forearmAt(0, 219, 0);
+  const fist = forearmAt(0, forearmLength, 0);
   // Turn the lowered thumb toward the thigh. Release that roll as the
   // fingers open or the knuckles rise into guard.
   const tuck = (1 - smooth((bend - 28) / 62)) * (1 - p.open);
-  const twist = side * rad * (149 * smooth(bend / 160) - 96 * reach - 30 * tuck);
+  // A bent elbow alone shouldn't turn the fist all the way over. Hold
+  // the thumb up in guard and pronate as the arm extends.
+  const guard = smooth((bend - 70) / 45) * (1 - reach) * (1 - p.open);
+  const twist =
+    side * rad * (149 * smooth(bend / 160) - 96 * reach - 30 * tuck - 34 * guard);
   const co = Math.cos(twist),
     si = Math.sin(twist);
   const wrist = limb([0, 0, 0], cross, bend);
-  const orient = (x: number, y: number, z: number) =>
-    wrist(-side * x * co + z * si, y, z * co + side * x * si);
-  return { upperAt, forearmAt, orient, shoulder, elbow, fist, bend, angle };
+  const roll = (x: number, y: number, z: number): V => [
+    -side * x * co + z * si,
+    y,
+    z * co + side * x * si,
+  ];
+  const orient = (x: number, y: number, z: number) => wrist(...roll(x, y, z));
+  return { upperAt, forearmAt, orient, roll, shoulder, elbow, fist, bend, angle, shrug };
 }
 
 // Two-bone leg IK. Intersect the thigh and shin spheres, then choose the
@@ -181,11 +239,11 @@ export class Mesh {
   private width = 896;
   private height = 1200;
 
-  private ring(first: boolean, build: (sin: number, cos: number) => void) {
+  private ring<T>(first: boolean, samples: readonly T[], build: (sample: T) => void) {
     const base = this.used;
+    const sides = samples.length;
     for (let i = 0; i < sides; i++) {
-      const [x, z] = circle[i]!;
-      build(x, z);
+      build(samples[i]!);
       if (!first) {
         const a = base + i,
           b = base + ((i + 1) % sides);
@@ -228,7 +286,7 @@ export class Mesh {
         const { knee, ankle } = rig.leg(side);
         const neutral = bindKnees[side < 0 ? 0 : 1]!;
         for (const [y, a, b, depth] of leg) {
-          this.ring(y === leg[0]![0], (s, c) => {
+          this.ring(y === leg[0]![0], circle, ([s, c]) => {
             const u =
               side < 0 ? (a + b + s * (b - a)) / 2 : 902 - (a + b - s * (b - a)) / 2;
             const weight = smooth((857 - y) / 200);
@@ -261,44 +319,54 @@ export class Mesh {
         }
       }
     }
-    for (const [y, a, b, depth] of torso) {
-      this.ring(y === torso[0]![0], (s, c) => {
-        const x = (a + b + s * (b - a)) / 2;
-        const z = c * depth;
-        // The towel is pinned at the knot, with the longer tip trailing
-        // further than the short one. The loose cloth lifts as it swings.
-        const drape =
-          smooth((y - 347) / 144) *
-          smooth((531 - y) / (x > 476 ? 78 : 32)) *
-          smooth((116 - Math.abs(x - 467)) / 73) *
-          Math.max(0, c);
-        const pt = rig.chest(x, y, z);
-        pt[0] += drape * p.towel;
-        pt[1] -= drape * Math.abs(p.towel) * 0.27;
-        pt[2] += drape * (9 + 0.4 * Math.abs(p.towel));
-        // Shade the tunic and skin where a gloved hand or elbow passes
-        // between the key light and the body.
-        const shade = ([ax, ay, az]: V) => {
-          const d2 = (pt[0] - ax - 23) ** 2 + (pt[1] - ay - 40) ** 2;
-          return smooth((az - pt[2] + 55) / 95) * smooth(1 - d2 / 24000);
-        };
-        const shadow = Math.max(
-          shade(rig.left.fist),
-          shade(rig.right.fist),
-          shade(rig.left.elbow),
-          shade(rig.right.elbow),
-        );
-        this.point(
-          pt,
-          x,
-          y,
-          1 + 0.002 * p.turn * s - 0.055 * (1 - c) - shadow * 0.38,
-          pt[2] - z,
-        );
-      });
+    // Rotate the overhead key into chest space as the shoulders turn.
+    const lightX = 0.31 * Math.cos(p.turn * rad) - 0.62 * Math.sin(p.turn * rad);
+    for (const row of body) {
+      this.ring(
+        row === body[0],
+        row,
+        ({ x, y, z, s, c, relief, dx, dy, right, drape, scarf }) => {
+          const lift = rig.left.shrug + (rig.right.shrug - rig.left.shrug) * right;
+          const flex = 1 + 0.1 * p.breath + 0.16 * lift;
+          const pt = rig.chest(
+            x,
+            y - relief * lift * 0.22,
+            z + relief * flex + scarf * (4 + Math.abs(p.turn)),
+          );
+          pt[0] += drape * p.towel;
+          pt[1] -= drape * Math.abs(p.towel) * 0.27;
+          pt[2] += drape * (9 + 0.4 * Math.abs(p.towel));
+          // Shade the tunic and skin where a gloved hand or elbow passes
+          // between the key light and the body.
+          const shade = ([ax, ay, az]: V) => {
+            const d2 = (pt[0] - ax - 23) ** 2 + (pt[1] - ay - 40) ** 2;
+            return smooth((az - pt[2] + 55) / 95) * smooth(1 - d2 / 24000);
+          };
+          const shadow = Math.max(
+            shade(rig.left.fist),
+            shade(rig.right.fist),
+            shade(rig.left.elbow),
+            shade(rig.right.elbow),
+          );
+          // The artwork already contains the base light. Only add the
+          // change in light across the raised surface and under its edge.
+          const sculpt = (lightX * dx + 0.64 * dy) * flex;
+          this.point(
+            pt,
+            x,
+            y,
+            1 +
+              0.002 * p.turn * s -
+              0.055 * (1 - c) -
+              shadow * 0.38 +
+              sculpt * (sculpt > 0 ? 0.18 : 0.29),
+            pt[2] - z,
+          );
+        },
+      );
     }
     for (const [y, a, b, depth] of skull) {
-      this.ring(y === skull[0]![0], (s, c) => {
+      this.ring(y === skull[0]![0], circle, ([s, c]) => {
         const x = (a + b + s * (b - a)) / 2;
         const eye =
           smooth((22 - Math.min(Math.abs(x - 426), Math.abs(x - 484))) / 11) *
@@ -355,12 +423,12 @@ export class Mesh {
         [173, 6],
         [183, 3],
       ] as const) {
-        this.ring(y === 138, (s, c) => {
+        this.ring(y === 138, circle, ([s, c]) => {
           const u = 453 + side * 71 + s * r;
           this.point(rig.head(u, y, 18 * c), u, y, 1, chin[2] - 49);
         });
       }
-      const { upperAt, forearmAt, orient, fist, bend, angle } =
+      const { upperAt, forearmAt, orient, roll, fist, bend, angle } =
         side < 0 ? rig.left : rig.right;
       if (portrait && fist[1] > 495) continue;
       const shoulder: V = [451 + side * 190, 354, 0];
@@ -368,7 +436,7 @@ export class Mesh {
       const bindLower = limb(bind(0, 185, 0), side * 13, 0);
       const ringLight = (s: number, c: number) => 1 - 0.11 * (1 - Math.abs(c)) - 0.05 * s;
       for (const [t, r] of upper) {
-        this.ring(t === upper[0][0], (s, c) => {
+        this.ring(t === upper[0][0], circle, ([s, c]) => {
           const bulge =
             1 +
             0.18 *
@@ -384,14 +452,15 @@ export class Mesh {
         });
       }
       for (const [t, r] of lower) {
-        this.ring(t === lower[0][0], (s, c) => {
+        this.ring(t === lower[0][0], circle, ([s, c]) => {
           const pt = forearmAt(s * r, t, c * r);
           const [u, v] = bindLower(s * r * 0.74, Math.max(t, -20), 0);
           this.point(
             pt,
             u + side * 10 * smooth((t - 10) / 105),
             v,
-            ringLight(s, c) * (0.79 + 0.21 * smooth((t + 10) / 65)),
+            ringLight(s, c) *
+              (0.79 + 0.21 * smooth((t + 10) / 65) - 0.14 * smooth((t - 130) / 40)),
             pt[2] - c * r,
           );
         });
@@ -401,16 +470,34 @@ export class Mesh {
       const base = this.used;
       for (const row of hand.vertices) {
         const mix = (i: number) => row[i]! + (row[i + 6]! - row[i]!) * p.open;
-        const pt = add(fist, orient(mix(0), mix(1), mix(2)));
+        const [x, y, z] = roll(mix(0), mix(1), mix(2));
+        const pt = forearmAt(x, forearmLength + y, z);
         const [nx, ny, nz] = orient(mix(3), mix(4), mix(5));
         // Light the curved knuckles from above and keep a soft bounce
         // on the underside of the thumb when the wrist turns over.
         const lambert = -0.004 * nx - 0.0065 * ny + 0.0064 * nz;
         const light =
-          0.55 +
-          0.72 * smooth((lambert + 0.47) / 1.44) +
+          0.64 +
+          0.63 * smooth((lambert + 0.47) / 1.44) +
           0.12 * Math.max(0, lambert) ** 9;
-        this.point(pt, side < 0 ? row[12]! : 910 - row[12]!, row[13]!, light, fist[2]);
+        const u = side < 0 ? row[12]! : 910 - row[12]!,
+          v = row[13]!;
+        // Blend the cuff into the forearm's cloth, light and perspective
+        // so the raised hand doesn't end in a hard seam at the wrist.
+        if (y < -10) {
+          const wrap = smooth((-y - 10) / 25);
+          const [a, b] = bindLower(x * 0.74, y + forearmLength, 0);
+          const shade = ringLight(x / 44, z / 44) * 0.86;
+          this.point(
+            pt,
+            u + (a + side * 10 - u) * wrap,
+            v + (b - v) * wrap,
+            light + (shade - light) * wrap,
+            fist[2] + (pt[2] - z - fist[2]) * wrap,
+          );
+        } else {
+          this.point(pt, u, v, light, fist[2]);
+        }
       }
       for (const face of hand.triangles) {
         this.indices[this.count++] = base + face[0]!;

@@ -69,7 +69,9 @@ def part(name, closed, opened, paint):
 palm = [(0, -72, 0, 37, 36, 0, 0), (0, -43, 0, 45, 43, 0, 0),
         (0, -12, 2, 52, 46, 0, 0), (0, 18, 6, 58, 43, 0, -4),
         (0, 33, 11, 55, 34, 0, -4), (0, 40, 12, 46, 24, 0, -4)]
-part("Wrapped palm", palm, palm, lambda p, q: (131+p.x*.53, 724+p.y*1.02))
+# Follow the cloth around the outside edge too. Projecting only on X
+# stretched a single dark column across the heel of a raised fist.
+part("Wrapped palm", palm, palm, lambda p, q: (136+p.x*.35+p.z*.36, 718+p.y*.94))
 
 for name, x, length, r in [
         ("Little", -38, .82, 13.5), ("Ring", -14, .96, 14.25),
@@ -94,7 +96,7 @@ for name, x, length, r in [
         along = (q.y-22)/(87*length)
         wrap = max(0, min(1, (p.z+2)/22))
         bare = 157+(p.x-x)*.56+x*.04
-        cloth = 131+p.x*.53
+        cloth = 136+p.x*.36+p.z*.24
         edge = min(724+p.y*1.02, 770-p.z*.46)
         return (bare+(cloth-bare)*wrap, edge*wrap+(771+along*14)*(1-wrap))
 

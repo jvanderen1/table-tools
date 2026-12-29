@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
-import { storeGet, storeRemove, storeSet } from "../kv";
+import { onReplacement, storeGet, storeRemove, storeSet } from "../kv";
 import type { Progress, Conflict, Choices, startSession } from "./session";
 import type { firebaseClient } from "./firebase";
-import { BASE_KEY } from "./sections";
+import { ENABLED } from "./sections";
 import type { JournalStatus } from "./journalSync";
 
 const config = import.meta.env["VITE_FIREBASE_CONFIG"] as string | undefined;
-const ENABLED = "table-tools-sync:enabled";
+
 type Client = ReturnType<typeof firebaseClient>;
 type State = (Progress | { status: "local" | "loading" | "ready" | "signing-in" }) & {
   email?: string;
@@ -144,12 +144,20 @@ export function resumeSync() {
   if (storeGet(ENABLED)) void prepareSync();
 }
 
-/** A restored file is a different branch of the save. Compare afresh on opt-in. */
-export function pauseForRestore() {
+function suspend() {
   stop();
-  storeRemove(ENABLED);
-  storeRemove(BASE_KEY);
   publish({ status: "local" });
+}
+onReplacement(ENABLED, suspend);
+
+export async function withSyncPaused(restore: () => Promise<void>) {
+  suspend();
+  try {
+    await restore();
+  } catch (error) {
+    resumeSync();
+    throw error;
+  }
 }
 
 export async function signIn() {

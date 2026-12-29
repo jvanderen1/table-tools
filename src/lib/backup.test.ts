@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createBackup, parseBackup, restoreBackup, savedKeys } from "./backup";
+import { createBackup, savedKeys } from "./backup";
+
+import {
+  parseBackup,
+  previewBackup,
+  previewRecovery,
+  restoreBackup,
+  hasRecovery,
+} from "./restore";
+import { loadStore, resetStoreForTests, storeGet, type StoreDriver } from "./kv";
+import { defaults, prefix } from "./sync/data";
+import { ENABLED, BASE_KEY } from "./sync/sections";
 
 /** Object.keys(localStorage) is how the backup lists saved entries. */
 function storage() {
@@ -25,6 +36,7 @@ function storage() {
 
 beforeEach(() => {
   vi.stubGlobal("localStorage", storage());
+  resetStoreForTests();
 });
 
 describe("backups", () => {
@@ -40,24 +52,159 @@ describe("backups", () => {
   it("rejects a file that is not a backup", () => {
     expect(() => parseBackup("not json")).toThrow(/valid backup text/);
     expect(() => parseBackup('{"app":"other","data":{}}')).toThrow(/Table Tools backup/);
-    expect(() => parseBackup('{"app":"table-tools","data":{"other": "x"}}')).toThrow(
-      /Unexpected entry/,
-    );
+    expect(() => parseBackup(file({ other: "x" }))).toThrow(/Unexpected entry/);
   });
+});
 
-  it("replaces saved keys with the backup and drops ones it does not contain", () => {
-    localStorage.setItem("table-tools:old", "1");
-    const file = parseBackup(
-      JSON.stringify({
-        app: "table-tools",
-        version: 1,
-        exportedAt: "2026-11-09T00:00:00.000Z",
-        data: { "table-tools:kept": "2" },
-      }),
-    );
-    restoreBackup(file);
-    expect(localStorage.getItem("table-tools:old")).toBeNull();
-    expect(localStorage.getItem("table-tools:kept")).toBe("2");
-    expect(localStorage.getItem("table-tools-secret:ai")).toBeNull();
+const sheet = prefix + "sheet",
+  gear = prefix + "inventory",
+  bio = prefix + "bio";
+function file(data: Record<string, string>) {
+  return JSON.stringify({
+    app: "table-tools",
+    version: 1,
+    exportedAt: "2026-11-09T00:00:00.000Z",
+    data,
   });
+}
+const incoming = file({
+  [sheet]: JSON.stringify({ ...JSON.parse(defaults.sheet), hp: 21 }),
+  [bio]: JSON.stringify({ concept: "Champion" }),
+});
+
+async function open(fail = false) {
+  const db = new Map([
+    [sheet, defaults.sheet],
+    [gear, defaults.inventory],
+    [bio, defaults.bio],
+    [ENABLED, "1"],
+    [BASE_KEY, "revision"],
+  ]);
+  const driver: StoreDriver = {
+    readAll: async () => [...db],
+    put: async (k, v) => {
+      db.set(k, v);
+    },
+    remove: async (k) => {
+      db.delete(k);
+    },
+    restore: async (batch) => {
+      if (batch.some((c) => (db.get(c.key) ?? null) !== c.expected)) return false;
+      if (fail) throw new Error("Aborted");
+      for (const c of batch)
+        if (c.value === null) db.delete(c.key);
+        else db.set(c.key, c.value);
+      return true;
+    },
+  };
+  resetStoreForTests(driver);
+  await loadStore();
+  return db;
+}
+
+it("rejects invalid inner data and empty or unsupported files before preview", () => {
+  for (const bad of [
+    {},
+    { [sheet]: "{" },
+    { [gear]: '{"items":[],"coins":{}}' },
+    { [sheet]: '{"hp":27}' },
+    { [sheet]: defaults.sheet, [sheet + "-history"]: '{"past":[{}],"future":[]}' },
+    { [prefix + "journal"]: "[{}]" },
+    { [prefix + "custom-actions"]: '[{"id":"x"}]' },
+    { [prefix + "dice-motion"]: '"unknown"' },
+    { [prefix + "pins"]: "[42]" },
+  ]) {
+    expect(() => previewBackup(file(bad))).toThrow();
+  }
+  expect(() => parseBackup(incoming.replace('"version":1', '"version":2'))).toThrow();
+});
+
+it("keeps the original turn, Gear and Undo when opening a pre-equipment backup", () => {
+  const old = {
+    hp: 38,
+    moxie: 2,
+    tempHp: 0,
+    hitDice: 8,
+    exhaustion: 0,
+    digDeep: true,
+    swagger: false,
+    conditions: {},
+    holdingGrapple: true,
+  };
+  const item = {
+    id: "ring",
+    name: "Lucky ring",
+    aka: "",
+    qty: 1,
+    note: "",
+    attuned: false,
+  };
+  const data = parseBackup(
+    file({
+      [sheet]: JSON.stringify(old),
+      [sheet + "-history"]: JSON.stringify({
+        past: [{ id: "1", key: "hp", at: 1, label: "Damage", state: { ...old, hp: 47 } }],
+        future: [],
+      }),
+      [prefix + "turn"]: JSON.stringify({ action: true, bonus: false, reaction: false }),
+      [prefix + "crit"]: "true",
+      [gear]: JSON.stringify({
+        items: [item],
+        coins: JSON.parse(defaults.inventory).coins,
+      }),
+    }),
+  ).data;
+  expect(JSON.parse(data[sheet]!)).toMatchObject({
+    hp: 38,
+    grappleCount: 1,
+    turn: { action: true },
+    crit: true,
+  });
+  expect(JSON.parse(data[sheet + "-history"]!).past[0].state).toMatchObject({
+    hp: 47,
+    turn: { action: true },
+  });
+  expect(JSON.parse(data[gear]!).items[0]).toMatchObject({ ...item, effects: [] });
+});
+
+it("validates, previews, restores only selected sections, then recovers the original", async () => {
+  const db = await open();
+  const preview = previewBackup(incoming);
+  expect(preview.options[0]?.rows).toContainEqual({
+    label: "HP",
+    local: "103",
+    cloud: "21",
+  });
+  expect(hasRecovery()).toBe(false);
+  await restoreBackup(preview, ["sheet"]);
+  expect(JSON.parse(db.get(sheet)!).hp).toBe(21);
+  expect(db.get(gear)).toBe(defaults.inventory);
+  expect(db.get(bio)).toBe(defaults.bio);
+  expect(db.has(BASE_KEY) || db.has(ENABLED)).toBe(false);
+  expect(createBackup()).not.toContain("before-restore");
+  await restoreBackup(previewRecovery(), ["sheet"]);
+  expect(storeGet(sheet)).toBe(defaults.sheet);
+  expect(db.get(sheet)).toBe(defaults.sheet);
+});
+
+it("preserves a peer edit and the entire save on a stale review or failed write", async () => {
+  for (const fail of [true, false]) {
+    const db = await open(fail);
+    const preview = previewBackup(incoming);
+    if (!fail) db.set(bio, '{"concept":"Newer"}');
+    const before = new Map(db);
+    await expect(restoreBackup(preview, ["sheet", "bio"])).rejects.toThrow();
+    expect(db).toEqual(before);
+    expect(hasRecovery()).toBe(false);
+    expect(storeGet(sheet)).toBe(defaults.sheet);
+  }
+});
+
+it("leaves local storage untouched when transactions are unavailable", async () => {
+  localStorage.setItem(sheet, defaults.sheet);
+  await loadStore();
+  await expect(restoreBackup(previewBackup(incoming), ["sheet"])).rejects.toThrow(
+    /IndexedDB/,
+  );
+  expect(storeGet(sheet)).toBe(defaults.sheet);
 });

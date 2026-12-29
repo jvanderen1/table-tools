@@ -7,7 +7,7 @@
  * renders. Other windows announce commits, never unsaved snapshots.
  */
 
-import { prefix, sections } from "./sync/sections";
+import { ENABLED, BASE_KEY, prefix, sections } from "./sync/sections";
 import { onForeground } from "./foreground";
 
 const PREFIX = "table-tools:";
@@ -31,7 +31,9 @@ const refreshKeys = new Set<string>();
 let announce: ((key: string) => void) | undefined;
 let onConflict: (() => void) | undefined;
 
+export type StoreChange = { key: string; expected: string | null; value: string | null };
 export type StoreDriver = {
+  restore?(changes: StoreChange[]): Promise<boolean>;
   /** Check the previous value and write in one transaction. Return a conflicting value. */
   commit?(job: Job, guard: Guard): Promise<string | null | undefined>;
   readAll(keys?: string[]): Promise<[string, string][]>;
@@ -167,6 +169,31 @@ export function subscribeSaves(listener: () => void) {
 /** Resolves when queued database writes have finished. */
 export function whenStored(): Promise<void> {
   return drainTail;
+}
+
+/** Restore only after the preview still matches both memory and durable storage.
+ * localStorage has no multi-key transaction. Never start a partial replacement. */
+export async function restoreAtomically(changes: StoreChange[]) {
+  await whenStored();
+  if (saveFailed()) throw new Error("Finish saving this device’s changes first.");
+  if (!driver?.restore)
+    throw new Error(
+      "This browser can’t restore safely. Enable IndexedDB or open the file on another device.",
+    );
+  const stale = new Error("Your save changed. Review the backup again.");
+  const batch = [
+    ...changes,
+    ...[ENABLED, BASE_KEY].map((key) => ({ key, expected: storeGet(key), value: null })),
+  ];
+  if (batch.some(({ key, expected }) => storeGet(key) !== expected)) throw stale;
+  if (!(await driver.restore(batch))) throw stale;
+  // Never notify sync subscribers about a partially applied file. The caller
+  // reloads this window, and peers check the opt-in flag before reading changes.
+  for (const { key, value } of batch) {
+    update(cache, key, value);
+    if (sharedKeys.includes(key)) update(committed, key, value);
+  }
+  announce?.(ENABLED);
 }
 
 async function doLoad() {
@@ -349,7 +376,9 @@ export function watchWindows(conflictNotice: () => void) {
   try {
     channel = new BroadcastChannel("table-tools:saved");
     channel.onmessage = ({ data }) => {
-      if (typeof data === "string" && sharedKeys.includes(data)) refreshStore([data]);
+      if (data === ENABLED) refreshStore();
+      else if (typeof data === "string" && sharedKeys.includes(data))
+        refreshStore([data]);
     };
   } catch {
     /* Storage events and focus still work in restricted browsers. */
@@ -388,7 +417,15 @@ export function watchWindows(conflictNotice: () => void) {
 async function refresh() {
   const keys = [...refreshKeys];
   refreshKeys.clear();
-  const values = driver ? new Map(await driver.readAll(keys)) : null;
+  // A restore in another tab resets the sync baseline in the same transaction.
+  const optedIn = driver && storeGet(ENABLED);
+  const values = driver
+    ? new Map(await driver.readAll(optedIn ? [ENABLED, ...keys] : keys))
+    : null;
+  if (optedIn && !values?.has(ENABLED) && !queue.some((j) => j.key === ENABLED)) {
+    receive(ENABLED, null);
+    receive(BASE_KEY, null);
+  }
   for (const key of keys) {
     // A user can still edit while IndexedDB is reading.
     if (unsaved.has(key) || queue.some((job) => job.key === key)) continue;
@@ -462,6 +499,27 @@ function idbDriver(): StoreDriver {
     return dbPromise;
   }
   return {
+    async restore(changes) {
+      const db = await open();
+      let matches = true;
+      await transactionDone(db, (store) => {
+        let remaining = changes.length;
+        for (const change of changes) {
+          const read = store.get(change.key);
+          read.onsuccess = () => {
+            if ((read.result ?? null) !== change.expected) matches = false;
+            if (--remaining || !matches) return;
+            // All requests belong to this readwrite transaction. An error
+            // aborts the checkpoint, sync reset and every restored section.
+            for (const { key, value } of changes) {
+              if (value === null) store.delete(key);
+              else store.put(value, key);
+            }
+          };
+        }
+      });
+      return matches;
+    },
     async commit(job, guard) {
       const db = await open();
       let conflict: string | null | undefined;

@@ -444,3 +444,39 @@ body:has(dialog[open]) #root {
     transition: none;
   }
 }
+
+@keyframes quick-tumble {
+  0% {
+    transform: translateX(-6px) rotate(-135deg) scale(0.75);
+  }
+  55% {
+    transform: translateY(-3px) rotate(16deg) scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quick-dice {
+    animation: quick-tumble 380ms var(--ease-arrive);
+  }
+}
+
+/* On a laptop, trade the portrait and details for the tray. Keep the stat
+   strip and the full width of the active page. Wide monitors have a free gutter. */
+.character-rail:has(.dice-dock:not(:empty)) > div > :is(header, .dice-dock ~ *) {
+  display: none;
+}
+.dice-dock .dice-tray {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: clamp(23rem, calc(100dvh - var(--toolbar-height) - 11.5rem), 38rem);
+  transform-origin: bottom left;
+  box-shadow: none;
+}
+@media (max-height: 51rem) {
+  .dice-dock .dice-tray [data-latest-roll] {
+    display: none;
+  }
+}

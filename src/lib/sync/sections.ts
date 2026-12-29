@@ -22,4 +22,5 @@ export function validPins(value: unknown): value is string[] {
     new Set(value).size === value.length
   );
 }
+export const ENABLED = "table-tools-sync:enabled";
 export const BASE_KEY = "table-tools-sync:baseline";

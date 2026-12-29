@@ -1,4 +1,13 @@
-import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import {
+  useSyncExternalStore,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Dices, Eraser, X, LoaderCircle } from "lucide-react";
 import { prepareDice } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
@@ -36,15 +45,30 @@ const trayIntent = onIntent(() => {
   prepareDice();
 });
 
+const dockQuery = "(min-width: 64rem) and (max-width: 111.999rem)";
+function watchDock(listener: () => void) {
+  const media = window.matchMedia?.(dockQuery);
+  media?.addEventListener?.("change", listener);
+  return () => media?.removeEventListener?.("change", listener);
+}
+function useDockWidth() {
+  return useSyncExternalStore(watchDock, () => !!window.matchMedia?.(dockQuery)?.matches);
+}
+
 export function DiceRoller({
+  dock,
   compact = false,
+  quick,
   showing,
   onDismiss,
 }: {
+  dock: HTMLDivElement | null;
   compact?: boolean;
+  quick: boolean;
   showing: boolean;
   onDismiss: () => void;
 }) {
+  const dockHost = useDockWidth() ? dock : null;
   const [open, setOpen] = useState(false);
   const tray = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -97,6 +121,75 @@ export function DiceRoller({
     };
   }, [open]);
 
+  const panel = present ? (
+    <div
+      ref={tray}
+      onKeyDown={(e) => {
+        if (
+          dockHost &&
+          e.key === "Tab" &&
+          e.shiftKey &&
+          e.target === tray.current?.querySelector("button:enabled")
+        ) {
+          e.preventDefault();
+          trigger.current?.focus({ preventScroll: true });
+        }
+      }}
+      id={trayId}
+      data-dice-tray
+      inert={!open}
+      data-closing={!open || undefined}
+      className="dice-tray fixed inset-x-2 mx-auto sm:left-auto sm:mr-0 lg:right-[max(1rem,calc(50vw-56rem))] bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),38rem)] w-[min(23.5rem,calc(100vw-16px))] flex-col gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
+      role="dialog"
+      aria-label="Dice"
+    >
+      {!entry && (
+        <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 font-display text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">
+            <Dices className="size-4 shrink-0 text-gold" aria-hidden />
+            <span className="truncate">
+              Dice
+              <span className={cx("hidden min-[360px]:inline", showing && "hidden!")}>
+                {" "}
+                tray
+              </span>
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              disabled={!showing}
+              onClick={onDismiss}
+              className={cx(HEADER_BTN, !showing && "invisible")}
+            >
+              <X className="size-3.5" aria-hidden />
+              {rolling ? "Show result" : "Clear dice"}
+            </button>
+            <button
+              type="button"
+              className={HEADER_BTN}
+              disabled={!Object.values(pool).some(Boolean) && modifier === 0}
+              onClick={clearPool}
+            >
+              <Eraser className="size-3.5" aria-hidden />
+              Reset pool
+            </button>
+          </div>
+        </div>
+      )}
+      <Suspense fallback={<p role="status">Opening dice tray…</p>}>
+        <DiceTray
+          open={open}
+          entry={entry}
+          setSelected={setSelected}
+          pool={pool}
+          setPool={setPool}
+          modifier={modifier}
+          setModifier={setModifier}
+        />
+      </Suspense>
+    </div>
+  ) : null;
   return (
     <div
       className={cx(
@@ -109,6 +202,16 @@ export function DiceRoller({
       <button
         type="button"
         ref={trigger}
+        onKeyDown={(e) => {
+          if (open && dockHost && e.key === "Tab" && !e.shiftKey) {
+            const first =
+              tray.current?.querySelector<HTMLButtonElement>("button:enabled");
+            if (first) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        }}
         {...trayIntent}
         className={cx(
           "flex h-12 w-full items-center justify-center gap-1 rounded-lg bg-gold/10 px-1 text-sm font-semibold text-gold-soft tabular-nums transition-colors hover:bg-gold/20 sm:gap-2 sm:px-2 sm:text-base",
@@ -166,7 +269,11 @@ export function DiceRoller({
             )}
           >
             {rolling ? (
-              <LoaderCircle aria-hidden className="size-4 animate-spin" />
+              quick ? (
+                <Dices key={latest.id} aria-hidden className="quick-dice size-5" />
+              ) : (
+                <LoaderCircle aria-hidden className="size-4 animate-spin" />
+              )
             ) : (
               result
             )}
@@ -177,60 +284,7 @@ export function DiceRoller({
           </span>
         )}
       </button>
-      {present ? (
-        <div
-          ref={tray}
-          id={trayId}
-          data-dice-tray
-          inert={!open}
-          data-closing={!open || undefined}
-          className="dice-tray fixed inset-x-2 mx-auto sm:left-auto sm:mr-0 lg:right-[max(1rem,calc(50vw-31rem))] bottom-[calc(var(--toolbar-height)+0.5rem)] flex h-[min(calc(100dvh-var(--toolbar-height)-1rem),38rem)] w-[min(23.5rem,calc(100vw-16px))] flex-col gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-gold/30 bg-surface p-3 shadow-2xl"
-          role="dialog"
-          aria-label="Dice"
-        >
-          {!entry && (
-            <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5 font-display text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">
-                <Dices className="size-4 shrink-0 text-gold" aria-hidden />
-                <span className="truncate">
-                  Dice<span className="hidden min-[360px]:inline"> tray</span>
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  disabled={!showing}
-                  onClick={onDismiss}
-                  className={cx(HEADER_BTN, !showing && "invisible")}
-                >
-                  <X className="size-3.5" aria-hidden />
-                  Clear dice
-                </button>
-                <button
-                  type="button"
-                  className={HEADER_BTN}
-                  disabled={!Object.values(pool).some(Boolean) && modifier === 0}
-                  onClick={clearPool}
-                >
-                  <Eraser className="size-3.5" aria-hidden />
-                  Reset pool
-                </button>
-              </div>
-            </div>
-          )}
-          <Suspense fallback={<p role="status">Opening dice tray…</p>}>
-            <DiceTray
-              open={open}
-              entry={entry}
-              setSelected={setSelected}
-              pool={pool}
-              setPool={setPool}
-              modifier={modifier}
-              setModifier={setModifier}
-            />
-          </Suspense>
-        </div>
-      ) : null}
+      {dockHost && panel ? createPortal(panel, dockHost) : panel}
       {showing && !open && (
         <button
           type="button"
@@ -238,7 +292,7 @@ export function DiceRoller({
           className="absolute right-0 bottom-[calc(100%+0.875rem)] flex h-11 w-max items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm text-ink shadow-lg hover:bg-raised"
         >
           <X className="size-4" aria-hidden />
-          Clear dice
+          {rolling ? "Show result" : "Clear dice"}
         </button>
       )}
     </div>

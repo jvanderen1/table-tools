@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { usePresence } from "./ui/usePresence";
-import { pauseForRestore, syncAvailable } from "./lib/sync";
-import { saveFailed, whenStored } from "./lib/kv";
+import { withSyncPaused, syncAvailable } from "./lib/sync";
+import {
+  hasRecovery,
+  previewBackup,
+  previewRecovery,
+  restoreBackup,
+  type Review,
+} from "./lib/restore";
 import {
   ClipboardCopy,
   ClipboardPaste,
@@ -18,22 +24,130 @@ import {
   isStoragePersisted,
   lastBackupAt,
   markBackedUp,
-  parseBackup,
   requestPersistentStorage,
-  restoreBackup,
   savedKeys,
 } from "./lib/backup";
 import { Button, Callout, Divider, Stack, Text } from "./ui";
 
 type Notice = { tone: "info" | "warning"; title: string; detail: string };
 
-async function finishRestore(file: ReturnType<typeof parseBackup>) {
-  pauseForRestore();
-  restoreBackup(file);
-  await whenStored();
-  if (saveFailed())
-    throw new Error("Couldn’t finish saving the backup. Keep the original file.");
-  window.location.reload();
+function RestoreReview({ review, back }: { review: Review; back: () => void }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  async function apply() {
+    setBusy(true);
+    try {
+      await withSyncPaused(() => restoreBackup(review, selected));
+      window.location.reload();
+    } catch (cause) {
+      setBusy(false);
+      setError(
+        cause instanceof Error && !(cause instanceof DOMException)
+          ? cause.message
+          : "Storage couldn’t finish the restore. Nothing changed. Check available space and try again.",
+      );
+    }
+  }
+  return (
+    <Stack gap={12}>
+      <div>
+        <h3
+          ref={heading}
+          tabIndex={-1}
+          className="font-display font-semibold text-gold-soft outline-none"
+        >
+          {review.recovery ? "Before the last restore" : "Review backup"}
+        </h3>
+        <Text tone="secondary">{new Date(review.exportedAt).toLocaleString()}</Text>
+      </div>
+      {review.options.length ? (
+        <>
+          <Text>Choose what to replace. Everything else stays on this device.</Text>
+          {review.options.map(({ id, label, rows, detail, changes }) => {
+            const checked = selected.includes(id);
+            return (
+              <section
+                key={id}
+                className="rounded-xl border border-line bg-well/50 px-3 pb-2"
+              >
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
+                  <input
+                    className="size-4 shrink-0 accent-gold"
+                    type="checkbox"
+                    disabled={busy}
+                    checked={checked}
+                    onChange={() =>
+                      setSelected(
+                        checked ? selected.filter((k) => k !== id) : [...selected, id],
+                      )
+                    }
+                  />
+                  {label}
+                </label>
+                {rows.length ? (
+                  <div className="max-h-44 overflow-y-auto text-sm [overflow-wrap:anywhere]">
+                    <div className="sticky top-0 grid grid-cols-2 gap-3 bg-well py-1 text-xs text-muted">
+                      <span>Now</span>
+                      <span>{review.recovery ? "Recovery copy" : "Backup"}</span>
+                    </div>
+                    {rows.map(({ label, local, cloud }, i) => (
+                      <div key={i} className="pt-1">
+                        <div className="text-xs text-gold-soft">{label}</div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <span>{local}</span>
+                          <span>{cloud}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  !detail && (
+                    <Text tone="secondary">
+                      {id === "settings"
+                        ? changes
+                            .filter((c) => c.expected !== c.value)
+                            .map((c) => c.key.split(":").at(-1)?.replaceAll("-", " "))
+                            .join(" · ")
+                        : "Saved details differ."}
+                    </Text>
+                  )
+                )}
+                {detail && <Text tone="secondary">{detail}</Text>}
+              </section>
+            );
+          })}
+          <Text tone="secondary">
+            Backup will keep one recovery copy on this device before reloading.
+            {syncAvailable && " Sync pauses until you sign in again."}
+          </Text>
+        </>
+      ) : (
+        <Text>All sections in this copy match your save.</Text>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-gold-soft">
+          {error}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Button disabled={busy} onClick={back}>
+          Back
+        </Button>
+        <Button
+          variant="primary"
+          disabled={busy || !selected.length || !!error}
+          onClick={() => void apply()}
+        >
+          {busy ? "Restoring…" : "Restore selected"}
+        </Button>
+      </div>
+    </Stack>
+  );
 }
 
 export function BackupPanel() {
@@ -113,35 +227,25 @@ export function BackupPanel() {
     }
   }
 
-  async function restore(text: string) {
+  const [review, setReview] = useState<Review>();
+  async function restore(input?: string | File) {
     try {
-      const file = parseBackup(text);
-      const count = Object.keys(file.data).length;
-      const when = new Date(file.exportedAt).toLocaleString();
-      if (
-        !window.confirm(
-          `Replace everything saved on this device with the backup from ${when} (${count} items)?`,
-        )
-      ) {
-        return;
-      }
-      await finishRestore(file);
+      const preview =
+        input === undefined
+          ? previewRecovery()
+          : previewBackup(typeof input === "string" ? input : await input.text());
+      setNotice(null);
+      setReview(preview);
     } catch (err) {
       setNotice({
         tone: "warning",
-        title: "Restore failed",
+        title: "Can’t restore this copy",
         detail: (err as Error).message,
       });
     }
   }
 
-  async function restoreFromFile(fileList: FileList | null) {
-    const file = fileList?.[0];
-    if (!file) return;
-    await restore(await file.text());
-    if (fileRef.current) fileRef.current.value = "";
-  }
-
+  if (review) return <RestoreReview review={review} back={() => setReview(undefined)} />;
   const count = savedKeys().length;
 
   return (
@@ -232,15 +336,24 @@ export function BackupPanel() {
           Restore
         </div>
         <Text tone="tertiary">
-          Restoring replaces what’s on this device, then reloads.
+          Review the differences before choosing sections to restore.
           {syncAvailable && " Sync pauses until you sign in again."}
         </Text>
+        {hasRecovery() && (
+          <Button variant="secondary" onClick={() => void restore()}>
+            Review recovery copy
+          </Button>
+        )}
         <input
           ref={fileRef}
           type="file"
           accept="application/json,.json"
           className="hidden"
-          onChange={(e) => void restoreFromFile(e.target.files)}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void restore(file);
+            e.target.value = "";
+          }}
         />
         <Button
           variant="secondary"

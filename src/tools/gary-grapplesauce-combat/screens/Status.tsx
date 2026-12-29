@@ -552,6 +552,7 @@ export function CompactStatus({
           className={STAT_BUTTON}
           aria-label={`Open hit points, ${sheet.hp} of ${gary.hpMax}${sheet.tempHp ? `, ${sheet.tempHp} temporary` : ""}`}
           {...onIntent(screens.hp.preload)}
+          aria-haspopup="dialog"
           onClick={onHp}
         >
           <span className={STAT_LABEL}>
@@ -597,6 +598,7 @@ export function CompactStatus({
           )}
           {...onIntent(screens[destination].preload)}
           aria-label={`${destination === "rest" ? "Limited uses on Rest" : "Status"}, ${label}${consequence ? ", " + consequence : ""}${more ? `, ${more} more` : ""}`}
+          aria-haspopup={destination === "status" ? "dialog" : undefined}
           onClick={() => onSummary(destination)}
         >
           <Icon className="size-4 shrink-0" aria-hidden />
@@ -630,7 +632,9 @@ export function StatusBar({
   sheet,
   setSheet,
   onEffectsDetails,
+  onReview,
 }: {
+  onReview: () => void;
   onEffectsDetails: () => void;
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
@@ -706,7 +710,7 @@ export function StatusBar({
         <BuffControl sheet={sheet} setSheet={setSheet} />
       </div>
       <div className="hidden flex-col gap-2 border-t border-line/80 px-3 pt-2 pb-3 lg:flex">
-        <StatusPanels sheet={sheet} onDetails={onEffectsDetails} />
+        <StatusPanels sheet={sheet} onDetails={onReview} />
       </div>
     </Card>
   );

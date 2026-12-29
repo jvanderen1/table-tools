@@ -1000,3 +1000,136 @@ test("a reaction during a strike keeps the hit and its physical total on phone a
   await expect(recap).toBeInViewport();
   await expect(button(/^Next strike.*Attack/)).toBeVisible();
 });
+
+test("desktop dice dock keeps the pending strike, health and navigation usable", async ({
+  page,
+}) => {
+  for (const width of [1024, 1280, 1840]) {
+    await page.setViewportSize({ width, height: 720 });
+    await openSheet(page);
+    const button = (name: string | RegExp) =>
+      page.getByRole("button", { name, exact: true });
+    await button(/^Attack \+/).click();
+    const actions = page.locator("[data-strike]");
+    const start = (await actions.boundingBox())!;
+    await dice(page).click();
+    await expect(tray(page).getByRole("button", { name: "Roll 1d20" })).toBeInViewport({
+      ratio: 1,
+    });
+    const dock = (await tray(page).boundingBox())!;
+    expect(dock.x + dock.width <= start.x || start.x + start.width <= dock.x).toBe(true);
+    expect(await actions.boundingBox()).toEqual(start);
+    await expect(button(/^Open hit points/)).toBeInViewport({ ratio: 1 });
+    await button("Use my dice").click();
+    await button("Hit").click();
+    await expect(button(/^Damage at table/)).toBeInViewport({ ratio: 1 });
+    await page.getByRole("tab", { name: "Status", exact: true }).click();
+    await expect(tray(page)).toBeVisible();
+    await dice(page).click();
+    await page.getByRole("tab", { name: "Play", exact: true }).click();
+    await button(/^Damage at table/).click();
+    await button("Next turn").click();
+  }
+});
+
+async function openMutualGrapple(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "table-tools:gary-grapplesauce-combat:sheet",
+      JSON.stringify({
+        hp: 12,
+        moxie: 4,
+        grappleCount: 2,
+        conditions: { grappled: true, poisoned: true },
+        exhaustion: 1,
+      }),
+    );
+  });
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  await openSheet(page);
+  await button(/^Attack \+/).click();
+  await button("Mutual grapple").click();
+  await expect(button("Mutual grapple")).toHaveAttribute("aria-pressed", "true");
+  return button;
+}
+
+test("large text, landscape and tablet layouts keep target choices and death saves reachable", async ({
+  page,
+}) => {
+  const button = await openMutualGrapple(page);
+  for (const [width, height, font] of [
+    [320, 667, 18],
+    [844, 390, 16],
+    [768, 1024, 20],
+    [1180, 820, 18],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(
+      (size) => (document.documentElement.style.fontSize = size + "px"),
+      font,
+    );
+    const overflow = await page.locator("[data-strike]").evaluate((panel) => ({
+      page: document.getElementById("root")!.scrollWidth > innerWidth + 1,
+      controls: Array.from(panel.querySelectorAll("button"))
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width &&
+            (el.scrollWidth > el.clientWidth + 1 ||
+              el.scrollHeight > el.clientHeight + 1 ||
+              r.right > innerWidth + 1 ||
+              r.left < 0)
+          );
+        })
+        .map((el) => el.textContent),
+    }));
+    expect(overflow, String(width)).toEqual({ page: false, controls: [] });
+    await button("Roll to hit").click({ trial: true });
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await button(/^Open hit points/).click();
+  const health = page.getByRole("dialog", { name: "Hit points" });
+  await health.getByLabel("Damage amount").fill("12");
+  await button("Take 12 damage").click();
+  await expect(health).toContainText("Successes 0/3");
+  await expect(health).toContainText("Failures 0/3");
+  await button("Roll death save").click({ trial: true });
+  await expect(health).toContainText("0 / 103");
+});
+
+test("combat snapshots cover mutual grapples, pending damage and death saves", async ({
+  page,
+  isMobile,
+}) => {
+  // The interactions also run locally. Only CI has the reference fonts and header.
+  const snapshots =
+    process.platform === "linux" &&
+    process.env.PLAYWRIGHT_PRODUCTION === "1" &&
+    !!process.env.VITE_FIREBASE_CONFIG;
+  if (isMobile) await page.setViewportSize({ width: 320, height: 667 });
+  const button = await openMutualGrapple(page);
+  if (snapshots) await expect.soft(page).toHaveScreenshot("mutual-grapple.png");
+  await button("Use my dice").click();
+  await button("Hit").click();
+  if (!isMobile) {
+    await dice(page).click();
+    await expect(tray(page).getByRole("button", { name: "Roll 1d20" })).toBeVisible();
+  }
+  await expect(page.locator("[data-strike]")).toContainText("Mutual grapple");
+  await expect(button(/^Damage at table/)).toBeInViewport({ ratio: 0.99 });
+  if (snapshots) {
+    await expect(page.getByRole("status", { name: "Recent action" })).toBeEmpty();
+    await expect.soft(page).toHaveScreenshot("pending-damage.png");
+  }
+  await button(/^Open hit points/).click();
+  const health = page.getByRole("dialog", { name: "Hit points" });
+  await health.getByLabel("Damage amount").fill("12");
+  await button("Take 12 damage").click();
+  await expect(button("Roll death save")).toBeVisible();
+  await expect(health).toContainText("Failures 0/3");
+  if (snapshots)
+    await expect
+      .soft(health.locator(".drawer-sheet"))
+      .toHaveScreenshot("death-saves.png");
+});

@@ -93,7 +93,7 @@ describe("a guided strike", () => {
         const logged = () => JSON.parse(localStorage.getItem(prefix + "roll-log")!)[0];
         expect(logged()).toMatchObject({ revealing: true, total: face + 9 });
         expect(reaction()).toBe("idle");
-        tap("Clear dice");
+        tap("Show result");
         expect(logged().revealing).toBeUndefined();
         expect(container.querySelector(".strike-stamp")?.textContent).toBe(stamp);
         await waitFor(() => expect(reaction()).toBe(action));
@@ -892,7 +892,7 @@ it("applies both sides of a grapple to one strike and marks a tie's dropped die"
   tap(/^Attack \+9/);
   tap("Held target");
   expect(screen.getByText("Advantage and disadvantage cancel")).toBeTruthy();
-  tap("My grappler");
+  tap("Mutual grapple");
   expect(screen.getByText(/Advantage: Grappler/)).toBeTruthy();
   tap("Roll to hit");
   const entry = JSON.parse(localStorage.getItem(prefix + "roll-log")!)[0];
@@ -934,7 +934,7 @@ it("lets active effects be removed independently while unconscious at zero HP", 
   );
   await mountTool(base + "/status");
   fireEvent.click(await screen.findByRole("button", { name: /^Active effects/ }));
-  tap("Remove Poisoned");
+  fireEvent.click(await screen.findByRole("button", { name: "Remove Poisoned" }));
   tap("Remove a level of exhaustion");
   tap(/^Remove Bless/);
   expect(saved()).toMatchObject({

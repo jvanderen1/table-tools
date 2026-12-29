@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useDeferredValue, useRef, useState } from "react";
 import {
   Backpack,
   ArrowRight,
@@ -411,6 +411,18 @@ function Quantity({
   );
 }
 
+const searchIndex = new WeakMap<InventoryItem, string>();
+function searchable(item: InventoryItem) {
+  let text = searchIndex.get(item);
+  if (text === undefined) {
+    text = [item.name, item.aka, item.note, ...item.effects.map(effectLabel)]
+      .join(" ")
+      .toLowerCase();
+    searchIndex.set(item, text);
+  }
+  return text;
+}
+
 export function InventoryPanel({
   inventory,
   setInventory,
@@ -432,14 +444,12 @@ export function InventoryPanel({
   }
   const { items, coins } = inventory;
   const attunedCount = items.filter((i) => i.attuned).length;
-  const words = query.trim().toLowerCase().split(/\s+/);
+  const deferred = useDeferredValue(query);
+  const words = deferred.trim().toLowerCase().split(/\s+/);
   const visible = items.filter((item) => {
     if (editing === item.id) return true;
     if (filter !== "all" && !item[filter]) return false;
-    const text = [item.name, item.aka, item.note, ...item.effects.map(effectLabel)]
-      .join(" ")
-      .toLowerCase();
-    return words.every((word) => text.includes(word));
+    return !words[0] || words.every((word) => searchable(item).includes(word));
   });
 
   function patchItem(id: string, patch: Partial<InventoryItem>) {
@@ -637,7 +647,7 @@ export function InventoryPanel({
                 return (
                   <li
                     key={item.id}
-                    className="flex min-h-14 shrink-0 items-center gap-1 py-1.5"
+                    className="flex min-h-14 shrink-0 items-center gap-1 py-1.5 [contain-intrinsic-block-size:auto_56px] [content-visibility:auto]"
                   >
                     <Quantity item={item} bump={bumpQty} />
                     <button

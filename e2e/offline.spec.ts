@@ -283,7 +283,7 @@ test("motion off keeps the dice modules out of the install, enabling it prepares
   expect(await diceFiles(page)).toEqual([]);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
-  await settings.getByRole("button", { name: "Show dice off" }).click();
+  await settings.getByRole("tab", { name: "Cinematic" }).click();
   await settings.getByRole("button", { name: "Close" }).click();
   await expect.poll(() => diceFiles(page)).toEqual(["animated-dice", "animated-dice"]);
   await context.setOffline(true);

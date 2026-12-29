@@ -108,6 +108,49 @@ test("cold Play, first animated roll and tab switches stay responsive with a lar
   await expect(
     page.getByRole("dialog", { name: "Dice", exact: true }).getByRole("listitem"),
   ).toHaveCount(50);
+  await button(/^Dice, latest/).click();
+  await tab("Gear").click();
+  const search = page.getByRole("searchbox", { name: "Search inventory" });
+  const gold = page.getByLabel("gp coins", { exact: true });
+  await search.fill("179");
+  await expect(page.getByRole("list", { name: "1 item", exact: true })).toContainText(
+    "Campaign item 179",
+  );
+  await search.clear();
+  await expect(page.getByRole("list", { name: "180 items" })).toBeVisible();
+  for (const value of ["123", "45", "65", "87"]) await gold.fill(value);
+  const timeline = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ bytes: number; redo: number }>((resolve, reject) => {
+          const db = indexedDB.open("table-tools");
+          db.onerror = () => reject(db.error);
+          db.onsuccess = () => {
+            const req = db.result
+              .transaction("kv")
+              .objectStore("kv")
+              .get("table-tools:gary-grapplesauce-combat:inventory-history");
+            req.onerror = () => reject(req.error);
+            req.onsuccess = () => {
+              db.result.close();
+              resolve({
+                bytes: new Blob([req.result]).size,
+                redo: JSON.parse(req.result).redo?.length,
+              });
+            };
+          };
+        }),
+    );
+  await expect.poll(async () => (await timeline()).bytes).toBeLessThan(120 * 1024);
+  const historyBytes = (await timeline()).bytes;
+  await button("Undo").click();
+  await expect(gold).toHaveValue("50");
+  await expect.poll(async () => (await timeline()).redo).toBe(1);
+  await page.reload();
+  await expect(gold).toHaveValue("50");
+  await button(/^Redo:/).click();
+  await expect(gold).toHaveValue("87");
+  console.log("Gear history bytes", historyBytes);
   const times = { cold, firstCanvas, firstResult, switches, history };
   console.log("Interaction times in ms", JSON.stringify(times));
   await info.attach("Interaction times in ms", {

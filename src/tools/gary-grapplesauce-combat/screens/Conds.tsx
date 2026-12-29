@@ -12,14 +12,15 @@ import {
 import { GLOSSARY } from "../rules/glossary";
 import { cx } from "../../../lib/cx";
 import { Tip } from "./Tip";
-import { Button, CardHeader, CardBody, Drawer, Stack, Text } from "../../../ui";
+import { Button, CardHeader, CardBody, Stack, Text } from "../../../ui";
 import {
   CONDITION_DEFS,
   conditionHref,
   type ConditionId,
   EXHAUSTION_DEATH,
 } from "../rules/conditions";
-import { emptyConditions, normalizeSheet, type Sheet } from "../rules/sheet";
+import { useGary } from "../rules/stats";
+import { emptyConditions, isBloodied, normalizeSheet, type Sheet } from "../rules/sheet";
 import { buffName, buffRules, removeBuff } from "../rules/buffs";
 import { FieldLabel } from "./fields";
 
@@ -212,16 +213,13 @@ export function ConditionsPanel({
           </Button>
         </Stack>
       </CardBody>
-      <Drawer open={showRules} onClose={() => setShowRules(false)} title="Active effects">
-        <ActiveEffects sheet={sheet} setSheet={setSheet} />
-      </Drawer>
     </>
   );
 }
 
 // Keep removed rows in their original slots until this drawer closes. A second
 // tap must never remove a different effect that moved under the player's finger.
-function ActiveEffects({
+export function ActiveEffects({
   sheet,
   setSheet,
 }: {
@@ -229,6 +227,8 @@ function ActiveEffects({
   setSheet: (next: (current: Sheet) => Sheet) => void;
 }) {
   const [initial] = useState(sheet);
+  const gary = useGary();
+  const bloodied = sheet.hp > 0 && isBloodied(sheet.hp, gary);
   const atZero = sheet.hp <= 0;
   const exhaustion = sheet.exhaustion;
   const conditions = CONDITION_DEFS.filter(
@@ -243,6 +243,9 @@ function ActiveEffects({
   ];
   const any =
     atZero ||
+    bloodied ||
+    sheet.digDeepActive ||
+    sheet.grappleCount > 0 ||
     exhaustion > 0 ||
     activeBuffs.size > 0 ||
     conditions.some((c) => sheet.conditions[c.id]);
@@ -315,6 +318,35 @@ function ActiveEffects({
           </Text>
         </div>
       ))}
+      {bloodied && (
+        <p className="py-3 text-sm">
+          Bloodied · {sheet.hp} of {gary.hpMax} HP
+        </p>
+      )}
+      {sheet.digDeepActive && (
+        <p className="py-3 text-sm">
+          Dig Deep · Resistance to nonmagical bludgeoning, piercing and slashing damage.
+        </p>
+      )}
+      {(sheet.grappleCount > 0 || initial.grappleCount > 0) && (
+        <div className="flex min-h-16 items-center justify-between gap-2 py-2 text-sm">
+          <span>
+            {sheet.grappleCount
+              ? "Holding " + sheet.grappleCount + " · Half cover against others"
+              : "No enemies held"}
+          </span>
+          <Button
+            size="sm"
+            disabled={!sheet.grappleCount}
+            variant="ghost"
+            onClick={() =>
+              setSheet((s) => ({ ...s, grappleCount: Math.max(0, s.grappleCount - 1) }))
+            }
+          >
+            Release one
+          </Button>
+        </div>
+      )}
       {buffs.map((buff) => (
         <div key={buff.id} className="pb-3">
           <div className="flex items-center justify-between gap-2">

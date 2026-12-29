@@ -892,22 +892,34 @@ test("a short phone can review a target and remove an effect from the status sum
   const target = page.getByRole("group", { name: "Attack target" });
   await expect(target).toBeInViewport({ ratio: 1 });
   const position = await button("Roll to hit").boundingBox();
+  await expect(button("Roll to hit")).toBeInViewport({ ratio: 1 });
+  expect((await target.boundingBox())!.y).toBeLessThan(position!.y);
   await button("Held target").click();
   await expect(page.getByText("Advantage and disadvantage cancel")).toBeVisible();
   await button("My grappler").click();
+  await expect(button("Held target")).toHaveAttribute("aria-pressed", "false");
+  await button("Mutual grapple").click();
   await expect(page.getByText(/Advantage: Grappler/)).toBeVisible();
   await button("Use my dice").click();
   const hit = await button("Hit").boundingBox();
   expect(hit).toMatchObject({ x: position!.x, y: position!.y, height: position!.height });
-  await button(/^Status, .*Grappled/).click();
+  // Use the visible point. Locator.click scrolls a sticky control below the
+  // page's scroll-padding before pointerdown, unlike a tap on the phone.
+  const summary = button(/^Status, .*Grappled/);
+  await expect(summary).toBeInViewport({ ratio: 1 });
+  const box = (await summary.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const active = page.getByRole("dialog", { name: "Active effects" });
   await expect(active).toContainText("Speed 0");
   await button("Remove Grappled").click();
-  await expect(active).toContainText("No active effects");
+  await expect(active).toContainText("Half cover");
   await active.getByRole("button", { name: "Close" }).click();
-  await expect(button("Grappled")).toHaveAttribute("aria-pressed", "false");
-  await tab(page, "Play").click();
-  await expect(button("Hit")).toBeVisible();
+  await expect(active).toBeHidden();
+  await expect(tab(page, "Play")).toHaveAttribute("aria-selected", "true");
+  await expect(button("Hit")).toBeInViewport({ ratio: 1 });
+  expect(await button("Hit").boundingBox()).toEqual(hit);
+  await button("Hit").click();
+  await expect(button(/^Damage at table/)).toBeVisible();
 });
 
 test("Roll resumes the last group locally and an explicit saves link wins", async ({
@@ -959,4 +971,182 @@ test("the roll log shows each die and reloads a pool without rolling it", async 
   await expect(tray).toBeHidden();
   await trigger.click();
   await expect(roll).toBeEnabled();
+});
+
+test("quick HP keeps the pending hit, route, and damage draft separate", async ({
+  page,
+}) => {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto(gary + "/hp");
+  await page.getByLabel("Damage amount").fill("33");
+  await tab(page, "Play").click();
+  await button(/^Attack \+9/).click();
+  await button("Use my dice").click();
+  await button(/^Open hit points/).click();
+  const drawer = page.getByRole("dialog", { name: "Hit points" });
+  await expect(drawer.getByLabel("Damage amount")).toHaveValue("0");
+  await drawer.getByLabel("Damage amount").fill("12");
+  await button("Take 12 damage").click();
+  await expect(drawer).toContainText("HP 91 / 103");
+  await drawer.getByRole("tab", { name: "Heal" }).click();
+  await button("Increase amount by 5").click();
+  await button("Heal").click();
+  await expect(drawer).toContainText("HP 96 / 103");
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(button("Hit")).toBeVisible();
+  await tab(page, "HP").click();
+  await expect(page.getByLabel("Damage amount")).toHaveValue("33");
+});
+
+test("Quick dice reveal one result without downloading the 3D engine", async ({
+  page,
+  isMobile,
+}) => {
+  const renderer: string[] = [];
+  page.on("request", (req) => {
+    if (/DiceBox|\/three[-.]/i.test(req.url())) renderer.push(req.url());
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(gary + "/play");
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  if (isMobile) await button("Settings and backup").click();
+  await button("Settings").click();
+  const drawer = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(drawer.getByRole("tab", { name: "Instant" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await drawer.getByRole("tab", { name: "Quick" }).click();
+  await drawer.getByRole("button", { name: "Dice sound" }).click();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).toBeHidden();
+  await page.reload();
+  await button(/^Roll initiative/).click();
+  const total = page.locator("[data-roll-total]");
+  await expect(total.locator(".quick-dice")).toBeAttached();
+  await expect(total).toHaveText(/^\d+$/, { timeout: 1800 });
+  await expect(page.getByRole("status", { name: "Current initiative" })).toHaveText(
+    await total.innerText(),
+  );
+  await total.click();
+  const tray = page.getByRole("dialog", { name: "Dice", exact: true });
+  await expect(tray.getByRole("listitem")).toHaveCount(1);
+  await expect(tray.getByRole("listitem")).toContainText(await total.innerText());
+  expect(renderer).toEqual([]);
+});
+
+test("a file restore is atomic, selective and recoverable after reload", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(gary + "/gear");
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  const drawer = page.getByRole("dialog", { name: "Backup & restore" });
+  const coins = page.getByLabel("gp coins", { exact: true });
+  await coins.fill("41");
+  await tab(page, "HP").click();
+  await page.getByLabel("Damage amount").fill("10");
+  await button("Take 10 damage").click();
+  const hp = page.getByRole("meter", { name: "Hit points" });
+  await expect(hp).toHaveAttribute("aria-valuenow", "93");
+  async function backup() {
+    if (isMobile) await button("Settings and backup").click();
+    await button("Backup").click();
+    await expect(drawer.getByText("Restore from file")).toBeVisible();
+  }
+  await backup();
+  const prefix = "table-tools:gary-grapplesauce-combat:";
+  // Read exactly what this fresh browser has persisted, including its real Gear history.
+  const exported = await page.evaluate(
+    async () =>
+      new Promise<Record<string, string>>((resolve, reject) => {
+        const db = indexedDB.open("table-tools");
+        db.onerror = () => reject(db.error);
+        db.onsuccess = () => {
+          const store = db.result.transaction("kv").objectStore("kv");
+          const data: Record<string, string> = {};
+          const next = store.openCursor();
+          next.onsuccess = () => {
+            const cursor = next.result;
+            if (!cursor) {
+              db.result.close();
+              resolve(data);
+              return;
+            }
+            if (String(cursor.key).startsWith("table-tools:"))
+              data[String(cursor.key)] = cursor.value;
+            cursor.continue();
+          };
+        };
+      }),
+  );
+  const file = (data: Record<string, string>) =>
+    JSON.stringify({
+      app: "table-tools",
+      version: 1,
+      exportedAt: "2026-11-09T00:00:00Z",
+      data,
+    });
+  await drawer.getByRole("textbox").fill(file({}));
+  await button("Restore pasted text").click();
+  await expect(drawer).toContainText("contains no saved data");
+  const item = JSON.parse(exported[prefix + "inventory"]!);
+  item.coins.gp = 3;
+  const incoming = file({
+    ...exported,
+    [prefix + "sheet"]: JSON.stringify({
+      ...JSON.parse(exported[prefix + "sheet"]!),
+      hp: 72,
+    }),
+    [prefix + "inventory"]: JSON.stringify(item),
+  });
+  async function review() {
+    await drawer.locator("input[type=file]").setInputFiles({
+      name: "backup.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(incoming),
+    });
+    await expect(drawer.getByText("93", { exact: true })).toBeVisible();
+    await expect(drawer.getByText("72", { exact: true })).toBeVisible();
+    await expect(button("Restore selected")).toBeDisabled();
+    await drawer.getByRole("checkbox", { name: "Combat sheet" }).check();
+  }
+  await review();
+  await drawer.getByRole("checkbox", { name: "Gear and coins" }).check();
+  // Abort the actual transaction *after* both section writes have been requested.
+  await page.evaluate(() => {
+    const proto = IDBObjectStore.prototype;
+    const put = proto.put;
+    proto.put = function (value, key) {
+      const result = put.call(this, value, key!);
+      if (key === "meta:before-restore") {
+        proto.put = put;
+        this.transaction.abort();
+      }
+      return result;
+    };
+  });
+  await button("Restore selected").click();
+  await expect(drawer.getByRole("alert")).toBeVisible();
+  await page.reload();
+  await expect(hp).toHaveAttribute("aria-valuenow", "93");
+  await backup();
+  await expect(button("Review recovery copy")).toHaveCount(0);
+  await review();
+  await button("Restore selected").click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "72");
+  await page.goto(gary + "/gear");
+  await expect(coins).toHaveValue("41");
+  await backup();
+  await button("Review recovery copy").click();
+  await drawer.getByRole("checkbox", { name: "Combat sheet" }).check();
+  await button("Restore selected").click();
+  await expect(hp).toHaveAttribute("aria-valuenow", "93");
+  await expect(coins).toHaveValue("41");
 });

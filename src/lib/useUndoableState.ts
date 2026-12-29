@@ -34,6 +34,10 @@ type Options<T> = {
   normalize?: (raw: T) => T;
   max?: number;
   coalesceMs?: number;
+  history?: {
+    encode: typeof encodeHistory<T>;
+    decode: (raw: string) => Pick<Store<T>, "past" | "future">;
+  };
 };
 
 export type Undoable<T> = {
@@ -97,7 +101,13 @@ function identity<T>(value: T) {
 export function useUndoableState<T>(
   key: string,
   defaultValue: T,
-  { describe, normalize = identity, max = 40, coalesceMs = 600 }: Options<T>,
+  {
+    describe,
+    normalize = identity,
+    max = 40,
+    coalesceMs = 600,
+    history: codec,
+  }: Options<T>,
 ): Undoable<T> {
   const valueKey = `table-tools:${key}`;
   const historyKey = `${valueKey}-history`;
@@ -163,10 +173,13 @@ export function useUndoableState<T>(
   );
 
   const [store, dispatch] = useReducer(reducer, undefined, (): Store<T> => {
-    const history = read<{ past?: HistoryEntry<T>[]; future?: HistoryEntry<T>[] }>(
-      historyKey,
-      {},
-    );
+    let history: Partial<Store<T>> = {};
+    try {
+      const raw = storeGet(historyKey);
+      if (raw) history = codec ? codec.decode(raw) : JSON.parse(raw);
+    } catch {
+      // A damaged timeline must not block access to the current sheet.
+    }
     return {
       value: normalize(read(valueKey, defaultValue)),
       restored: true,
@@ -189,8 +202,8 @@ export function useUndoableState<T>(
     // The restored history is already on disk. Avoid serializing every snapshot
     // before first paint, even if Strict Mode remounts this effect.
     if (!store.restored && !store.external)
-      storeSet(historyKey, encodeHistory(store.past, store.future));
-  }, [historyKey, store.past, store.future, store.external, store.restored]);
+      storeSet(historyKey, (codec?.encode ?? encodeHistory)(store.past, store.future));
+  }, [historyKey, codec, store.past, store.future, store.external, store.restored]);
 
   const set = useCallback((next: T | ((prev: T) => T), label?: string) => {
     dispatch({

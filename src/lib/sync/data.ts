@@ -36,7 +36,7 @@ export const defaults: Save = {
   pins: JSON.stringify(defaultPins),
 };
 
-function validSection(key: Section, value: ReturnType<typeof JSON.parse>) {
+export function validSection(key: Section, value: ReturnType<typeof JSON.parse>) {
   if (!value || typeof value !== "object") return false;
   switch (key) {
     case "pins":

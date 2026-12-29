@@ -20,7 +20,7 @@ export type Device = {
   apply(local: Save, merged: Save): void;
   base(): Revision | null;
   remember(next: Revision): void;
-  protect?(review: Conflict): void;
+  protect?(review: Conflict): Promise<boolean>;
   subscribe(listener: () => void): () => void;
 };
 
@@ -134,7 +134,29 @@ export function startSession(
           report({ status: "conflict", conflict: review });
           return;
         }
-        device.protect?.(decision.conflict);
+        if (device.protect) {
+          // Do not overwrite either side until the two recovery copies are stored.
+          writing = true;
+          const saved = await device.protect(decision.conflict);
+          writing = false;
+          if (stopped) return;
+          if (!saved || device.blocked?.()) {
+            report({
+              status: "error",
+              message:
+                "Sync paused. Couldn’t save both copies on this device. Neither version was replaced.",
+            });
+            return;
+          }
+          if (!online || cached) return;
+          if (
+            decision.conflict.remote.revision !== remote.revision ||
+            !equal(local, device.read())
+          ) {
+            schedule(0);
+            return;
+          }
+        }
         for (const key of conflicts) {
           if (decision.choices[key] === "cloud") merged[key] = remote.data[key];
         }

@@ -162,7 +162,7 @@ export function planFor(goal: Goal, sheet: Sheet, gary: GaryStats): Plan {
           action: "Attack only if safe. Prefer holding position or Disengaging later.",
           bonus: `The button below spends 1 Moxie, rolls ${braceDice(gary)} temp HP, and applies it.`,
           reaction: sheet.bloodiedUnbowed
-            ? "If bloodied and you take damage: Bloodied But Unbowed still available."
+            ? "After taking damage, use Bloodied But Unbowed to refill Moxie."
             : "Bloodied But Unbowed already used this short rest.",
           cost: 1,
           costLabel: "1 Moxie",
@@ -330,6 +330,16 @@ export function planFor(goal: Goal, sheet: Sheet, gary: GaryStats): Plan {
   }
 }
 
+export const UNBOWED = {
+  id: "unbowed",
+  label: "Bloodied But Unbowed",
+  part: "Reaction",
+  detail:
+    "Regain all expended Moxie. If you are bloodied, also gain 36 temporary hit points until a short rest.",
+  cost: 0,
+  apply: "bloodied-unbowed",
+} as const satisfies PlanChoice;
+
 export function reactionPlan(kind: ReactionKind, gary: GaryStats): Plan {
   switch (kind) {
     case "bloodied":
@@ -339,21 +349,11 @@ export function reactionPlan(kind: ReactionKind, gary: GaryStats): Plan {
         bonus: "—",
         reaction: "This spends the Reaction and the short-rest use.",
         cost: 0,
-        costLabel: "refill + 36 temp",
+        costLabel: "Refill Moxie",
         why: "Reaction when you take damage. Temp HP only if you are bloodied.",
         gym: "Not done. Spot me.",
         apply: "bloodied-unbowed",
-        choices: [
-          {
-            id: "unbowed",
-            label: "Bloodied But Unbowed",
-            part: "Reaction",
-            detail:
-              "Regain all expended Moxie. If you are bloodied, also gain 36 temporary hit points until a short rest.",
-            cost: 0,
-            apply: "bloodied-unbowed",
-          },
-        ],
+        choices: [UNBOWED],
       };
     case "mage-cast":
       return {

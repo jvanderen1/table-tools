@@ -951,3 +951,52 @@ test("the condition summary gives the consequence in place", async ({
     await expect(effects).toContainText("Disadvantage on attacks and checks");
   }
 });
+
+test("a reaction during a strike keeps the hit and its physical total on phone and tablet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await openSheet(page);
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  await button(/^Attack \+9/).click();
+  await button("Use my dice").click();
+  await button("Hit").click();
+  await tab("HP").click();
+  await expect(tab("Play")).toHaveAttribute("aria-description", "Damage due");
+  await page.getByLabel("Damage amount").fill("63");
+  const take = button("Take 63 damage");
+  const top = (await take.boundingBox())!.y;
+  await take.click();
+  const use = button(/^Use Unbowed/);
+  await expect(use).toContainText("Temp HP 0 → 36");
+  const toolbar = page.getByRole("group", { name: "History and dice" });
+  const offer = (await use.boundingBox())!;
+  expect(offer.height).toBeGreaterThanOrEqual(44);
+  expect(offer.y + offer.height).toBeLessThanOrEqual((await toolbar.boundingBox())!.y);
+  expect((await button("Take 0 damage").boundingBox())!.y).toBeCloseTo(top, 0);
+  await use.click();
+  await expect(button(/^Use Unbowed/)).toHaveCount(0);
+  await button("Undo").click();
+  await expect(page.getByRole("meter", { name: "Hit points" })).toHaveAttribute(
+    "aria-valuenow",
+    "40",
+  );
+  await tab("Play").click();
+  await button(/^Damage at table/).click();
+  await button("Enter total").click();
+  await page.getByLabel("Total damage including modifiers").fill("17");
+  await button("Save total").click();
+  await button("Play menu").click();
+  const recap = page.getByRole("region", { name: "Combat recap" });
+  await expect(recap).toBeHidden();
+  await button(/^Edit turn usage/).click();
+  await expect(page.getByRole("dialog").locator("dd")).toHaveText(["17", "0"]);
+  await button("Done").click();
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.reload();
+  await expect(recap.locator("dd")).toHaveText(["17", "0"]);
+  await expect(recap).toBeInViewport();
+  await expect(button(/^Next strike.*Attack/)).toBeVisible();
+});

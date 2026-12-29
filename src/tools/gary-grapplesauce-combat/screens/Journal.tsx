@@ -244,7 +244,7 @@ function Totals({ stats }: { stats: SessionStats }) {
       )}
       {stats.manual > 0 && (
         <Text tone="secondary">
-          Damage excludes {stats.manual} physical dice{" "}
+          Damage excludes {stats.manual} unrecorded physical dice{" "}
           {stats.manual === 1 ? "roll" : "rolls"}.
         </Text>
       )}

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { GLOSSARY } from "../rules/glossary";
 import {
   ArrowLeft,
@@ -6,7 +6,6 @@ import {
   BookOpen,
   Pencil,
   ChevronRight,
-  ExternalLink,
   Grab,
   Hand,
   ListOrdered,
@@ -63,11 +62,11 @@ import { modeNote, shownMode } from "../rules/advantage";
 import { bonusDice } from "../rules/buffs";
 import { dieFaces, useRollLog } from "../rules/rollLog";
 import { withModifier, reasonText, signed } from "../rules/format";
-import { EXHAUSTION_DEATH, PUGILIST_POST_URL } from "../rules/conditions";
+import { EXHAUSTION_DEATH } from "../rules/conditions";
 import { actionChips } from "../rules/cost";
 import { CostChips } from "./CostChips";
-import { Explain, GlossaryList, RuleChips, Tip } from "./Tip";
-import { ActionBrowser, ActionCatalog } from "./Catalog";
+import { Explain, RuleChips, Tip } from "./Tip";
+import { lazyPage, onIntent } from "../../../lib/pages";
 import {
   reactionPlan,
   type Plan,
@@ -86,6 +85,7 @@ import {
 import { diceText, useGary } from "../rules/stats";
 import {
   FRESH_TURN,
+  STRIKE_STEP,
   economyKey,
   swingSpends,
   swingMax,
@@ -94,7 +94,12 @@ import {
   type Economy,
 } from "../rules/turn";
 import { RollHold } from "./Dice";
-import { Strike } from "./Strike";
+import { Strike, TableTotal } from "./Strike";
+
+const ActionBrowser = lazyPage(() =>
+  import("./MoveBrowser").then((m) => m.ActionBrowser),
+);
+const ActionCatalog = lazyPage(() => import("./Catalog").then((m) => m.ActionCatalog));
 
 type Phase = "timing" | "reaction" | "goal" | "result";
 type Timing = "turn" | "reaction" | "check-fail";
@@ -234,11 +239,13 @@ function PlayPick({
 
 function TurnStrip({
   sheet,
+  setSheet,
   canAct,
   pendingId,
   onNewTurn,
 }: {
   sheet: Sheet;
+  setSheet: (next: (current: Sheet) => Sheet) => void;
   canAct: boolean;
   pendingId: string | null;
   onNewTurn: () => void;
@@ -345,6 +352,22 @@ function TurnStrip({
         icon={Pencil}
       >
         <Stack>
+          <CombatRecap sheet={sheet} inDrawer />
+          {sheet.swings.map(
+            (swing, index) =>
+              swing.damage === "table" && (
+                <div
+                  key={swing.id}
+                  className="flex items-center justify-between gap-2 text-sm"
+                >
+                  <span>
+                    Strike {index + 1} ·{" "}
+                    {swing.tableTotal == null ? "At table" : swing.tableTotal + " damage"}
+                  </span>
+                  <TableTotal swing={swing} setSheet={setSheet} />
+                </div>
+              ),
+          )}
           <Text tone="secondary">
             Mark moves you made at the table. Use Undo to restore a move you rolled here.
           </Text>
@@ -367,13 +390,16 @@ function TurnStrip({
   );
 }
 
-function CombatRecap({ sheet }: { sheet: Sheet }) {
+function CombatRecap({ sheet, inDrawer = false }: { sheet: Sheet; inDrawer?: boolean }) {
   const { log, pendingId } = useRollLog();
   const { dealt, manual } = turnDamage(sheet);
   return (
     <section
       aria-label="Combat recap"
-      className="mt-2 hidden grid-cols-[1fr_1.4fr] gap-6 border-y border-line py-3 text-sm tabular-nums lg:grid"
+      className={cx(
+        "border-y border-line py-3 text-sm tabular-nums",
+        inDrawer ? "grid gap-3" : "mt-2 hidden grid-cols-[1fr_1.4fr] gap-6 md:grid",
+      )}
     >
       <div>
         <h3 className="mb-1 text-base font-semibold text-gold-soft">This turn</h3>
@@ -442,13 +468,12 @@ export function Play({
   const rollApi = useRollLog();
   const turn = sheet.turn;
   const [browser, setBrowser] = useState(false);
-  const [reference, setReference] = useState<"cheat" | "glossary" | null>(null);
 
   const [phase, setPhase] = useState<Phase>("timing");
   const [timing, setTiming] = useState<Timing | null>(null);
   const [staticPlan, setStaticPlan] = useState<Plan | null>(null);
   const [playbookId, setPlaybookId] = useState<string | null>(null);
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState<boolean>();
   const [customActions, setCustomActions] = usePersistentState<CustomAction[]>(
     "gary-grapplesauce-combat:custom-actions",
     [],
@@ -606,11 +631,6 @@ export function Play({
     setPhase("result");
   }
 
-  useShortcut(shortcut, (id) => {
-    const entry = [...customActions, ...ACTIONS].find((a) => a.id === id);
-    if (entry && !effects.dead) pickMove(entry);
-  });
-
   function availability(choice: PlanChoice) {
     const part = economyKey(choice.part);
     const target = {
@@ -702,6 +722,20 @@ export function Play({
   const cantAct = effects.cantAct.length > 0;
   const next = nextStrike(sheet.swings, rollApi.pendingId);
   const resume = next && actions.find((action) => action.id === next.swing.choiceId);
+  useShortcut(shortcut, (id) => {
+    if (id === "resume-strike") {
+      if (!resume || !next || cantAct) return;
+      // Keep the original guided plan when the pending move belongs to it.
+      if (strikes.some((item) => item.id === resume.id)) {
+        setStrikeId(resume.id);
+      } else pickMove(resume);
+      setResumeAfter(next.step === "next" ? next.swing.id : undefined);
+      return;
+    }
+    const entry = [...customActions, ...ACTIONS].find((a) => a.id === id);
+    if (entry && !effects.dead) pickMove(entry);
+  });
+
   const attackUsed = turn.action || swingSpends(sheet.swings, "action");
   const hasAttack = sheet.swings.some((swing) => swing.choiceId === "attack");
   const promptLock = !cantAct && !!turn.lockReady && sheet.grappleCount > 0;
@@ -731,12 +765,7 @@ export function Play({
   const strikeLimit = swingMax(move.id);
   const attackLabel =
     resume && next
-      ? {
-          rolling: "Rolling…",
-          call: "Call hit or miss",
-          damage: "Damage due",
-          next: "Next strike",
-        }[next.step]
+      ? STRIKE_STEP[next.step]
       : hasAttack
         ? "Review attack"
         : `Attack ${signed(gary.attack - effects.d20Penalty)}`;
@@ -806,6 +835,7 @@ export function Play({
         {!effects.dead ? (
           <TurnStrip
             sheet={sheet}
+            setSheet={setSheet}
             pendingId={rollApi.pendingId}
             canAct={!cantAct}
             onNewTurn={() => {
@@ -871,6 +901,7 @@ export function Play({
               <button
                 type="button"
                 className="inline-flex min-h-11 items-center shrink-0 gap-1 px-1 text-[0.8125rem] font-semibold text-gold hover:underline sm:px-2 sm:text-sm"
+                {...onIntent(ActionBrowser.preload)}
                 onClick={() => setBrowser(true)}
               >
                 Find a move <ArrowRight className="size-4" aria-hidden />
@@ -954,15 +985,18 @@ export function Play({
           icon={BookOpen}
           onClose={() => setBrowser(false)}
         >
-          <ActionBrowser
-            sheet={sheet}
-            customActions={customActions}
-            onPick={pickMove}
-            onEdit={() => {
-              setBrowser(false);
-              setCatalogOpen(true);
-            }}
-          />
+          <Suspense fallback={<p role="status">Finding moves…</p>}>
+            <ActionBrowser
+              prepareEditor={ActionCatalog.preload}
+              sheet={sheet}
+              customActions={customActions}
+              onPick={pickMove}
+              onEdit={() => {
+                setBrowser(false);
+                setCatalogOpen(true);
+              }}
+            />
+          </Suspense>
         </Drawer>
 
         {!effects.dead && phase === "reaction" && (
@@ -975,13 +1009,14 @@ export function Play({
                     [
                       {
                         id: "react-bloodied",
-                        title: "Bloodied + damage",
+                        title: "Took damage",
                         icon: Droplet,
                         variant:
                           !cantAct &&
                           !sheet.turn.reaction &&
                           sheet.bloodiedUnbowed &&
-                          isBloodied(sheet.hp, gary)
+                          (sheet.moxie < MOXIE_MAX ||
+                            (isBloodied(sheet.hp, gary) && sheet.tempHp < 36))
                             ? "primary"
                             : "secondary",
                         disabled: cantAct || !sheet.bloodiedUnbowed,
@@ -1148,6 +1183,7 @@ export function Play({
                   variant="ghost"
                   icon={BookOpen}
                   className="w-fit"
+                  {...onIntent(ActionCatalog.preload)}
                   onClick={() => setCatalogOpen(true)}
                 >
                   Manage moves
@@ -1160,7 +1196,7 @@ export function Play({
         {!effects.dead && phase === "result" && strike && strikeStatus && (
           <>
             <Strike
-              key={`${strike.id}-${historyVersion}`}
+              key={`${strike.id}-${historyVersion}-${resumeAfter ?? ""}`}
               resumeAfter={resumeAfter}
               choice={strike}
               sheet={sheet}
@@ -1411,89 +1447,31 @@ export function Play({
             drops it to 4.
           </Callout>
         ) : null}
-
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant="secondary"
-            icon={ListOrdered}
-            onClick={() => setReference("cheat")}
-          >
-            Cheat sheet
-          </Button>
-          <Button
-            variant="secondary"
-            icon={BookOpen}
-            onClick={() => setReference("glossary")}
-          >
-            Rules
-          </Button>
-        </div>
       </Stack>
-      <Drawer
-        open={reference === "cheat"}
-        onClose={() => setReference(null)}
-        title="Priority cheat sheet"
-        icon={ListOrdered}
-      >
-        <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-          {[
-            "1. Bloodied But Unbowed if eligible.",
-            "2. Mage Slayer if they cast within 5 ft.",
-            "3. Live? Brace Up or Dig Deep.",
-            "4. Move? Stick and Move.",
-            "5. Else: Attack → Heavy Hitter → free punch.",
-            "6. Lockdown: Stop and Drop → Compression Lock.",
-            "7. Burst with One-Two when Moxie allows.",
-          ].map((line) => {
-            const [num, ...rest] = line.split(". ");
-            return (
-              <li
-                key={line}
-                className="flex items-start gap-3 rounded-lg border border-line bg-well/60 px-3 py-2.5"
-              >
-                <span className="grid size-6 shrink-0 place-items-center rounded-full border border-gold/50 font-display text-xs font-semibold text-gold-soft">
-                  {num}
-                </span>
-                <span className="text-[0.92rem]">{rest.join(". ")}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </Drawer>
-
-      <Drawer
-        open={reference === "glossary"}
-        onClose={() => setReference(null)}
-        title="Rules glossary (Pugilist)"
-        icon={BookOpen}
-      >
-        <Stack gap={10}>
-          <Text tone="tertiary">
-            Summaries from the Sterling Vermin Pugilist 2024 write-up, with Gary’s level-9
-            numbers where useful. Tap any ⓘ in the UI for the same blurbs.{" "}
-            <a
-              className="inline-flex items-center gap-1"
-              href={PUGILIST_POST_URL}
-              target="_blank"
-              rel="noreferrer"
+      {catalogOpen !== undefined && (
+        <Suspense
+          fallback={
+            <Drawer
+              open={catalogOpen}
+              onClose={() => setCatalogOpen(false)}
+              title="Actions"
+              icon={BookOpen}
             >
-              Pugilist on D&D Beyond
-              <ExternalLink className="size-3" aria-hidden />
-            </a>
-          </Text>
-          <GlossaryList />
-        </Stack>
-      </Drawer>
-
-      <ActionCatalog
-        open={catalogOpen}
-        onClose={() => setCatalogOpen(false)}
-        customActions={customActions}
-        setCustomActions={setCustomActions}
-        customPlaybooks={customPlaybooks}
-        setCustomPlaybooks={setCustomPlaybooks}
-        sheet={sheet}
-      />
+              <p role="status">Opening moves…</p>
+            </Drawer>
+          }
+        >
+          <ActionCatalog
+            open={catalogOpen}
+            onClose={() => setCatalogOpen(false)}
+            customActions={customActions}
+            setCustomActions={setCustomActions}
+            customPlaybooks={customPlaybooks}
+            setCustomPlaybooks={setCustomPlaybooks}
+            sheet={sheet}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

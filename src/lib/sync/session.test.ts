@@ -353,3 +353,72 @@ it("asks before replacing an existing customized list on first sync", async () =
   expect(phone.read()).toEqual(cloud);
   expect(db.read()?.revision).toBe(1);
 });
+
+it("does not replace either version when recovery copies cannot be saved", async () => {
+  const cloud = server({ revision: 3, data: { ...defaults, sheet: sheet(10) } });
+  const local = device({ ...defaults, sheet: sheet(37) });
+  const sync = connect({ ...local, protect: async () => false }, cloud);
+  await settle();
+  sync.resolve(sync.conflict(), { sheet: "cloud" });
+  await settle();
+  expect(sync.state().status).toBe("error");
+  expect(local.read().sheet).toBe(sheet(37));
+  expect(cloud.read()?.revision).toBe(3);
+  expect(cloud.read()?.data.sheet).toBe(sheet(10));
+});
+
+it("rechecks both sides if an edit arrives while saving recovery copies", async () => {
+  const cloud = server({ revision: 3, data: { ...defaults, sheet: sheet(10) } });
+  const local = device({ ...defaults, sheet: sheet(37) });
+  const sync = connect(
+    {
+      ...local,
+      protect: async () => {
+        local.edit({ sheet: sheet(22) });
+        return true;
+      },
+    },
+    cloud,
+  );
+  await settle();
+  sync.resolve(sync.conflict(), { sheet: "cloud" });
+  await settle();
+  expect(sync.conflict().local.sheet).toBe(sheet(22));
+  expect(local.read().sheet).toBe(sheet(22));
+  expect(cloud.read()?.revision).toBe(3);
+});
+
+it("holds a live roll on the second device until settlement, even with independent edits", async () => {
+  const row = { id: "a", at: 20, total: 19, revealing: true };
+  const done = { id: "a", at: 20, total: 19 };
+  const other = { id: "b", at: 21, total: 7 };
+  const rolls = (...rows: object[]) => ({
+    ...defaults,
+    "roll-log": JSON.stringify(rows),
+  });
+  const db = server({ revision: 1, data: defaults });
+  const phone = device();
+  const display = device();
+  connect(phone, db);
+  connect(display, db);
+  await settle();
+  phone.edit(rolls(row));
+  await settle();
+  expect(display.read()).toEqual(rolls(row));
+  phone.edit(rolls(done));
+  await settle();
+  expect(display.read()).toEqual(rolls(done));
+  for (const [a, b] of [
+    [rolls(done), rolls(other, row)],
+    [rolls(other, row), rolls(done)],
+  ] as const) {
+    expect(reconcile(rolls(row), a, b)).toEqual({
+      merged: rolls(other, done),
+      conflicts: [],
+    });
+  }
+  expect(reconcile(rolls(row), rolls(done), defaults)).toEqual({
+    merged: defaults,
+    conflicts: [],
+  });
+});

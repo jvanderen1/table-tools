@@ -130,7 +130,7 @@ export const PLAYBOOKS: PlaybookDef[] = [
   },
   {
     id: "react-bloodied",
-    title: "Bloodied + damage",
+    title: "Took damage",
     blurb: "You took damage. If you are bloodied, this also grants 36 temp HP.",
     gym: "Not done. Spot me.",
     when: "reaction",

@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -31,6 +31,7 @@ import {
 import { buffName } from "../rules/buffs";
 import { DEFAULT_INVENTORY, normalizeInventory } from "../rules/inventoryData";
 import { computeGary } from "../rules/stats";
+import type { Cue } from "../useReaction";
 import type { RollLogEntry } from "../rules/rollLog";
 import { economyLabel } from "../rules/turn";
 
@@ -44,6 +45,51 @@ function useValue<T>(key: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+// A closed phone or a lost connection must never leave the table waiting.
+// Only a live, observed throw can trigger a gesture. History stays silent.
+function useTableRoll(latest: RollLogEntry | undefined, animated: boolean) {
+  const [expired, setExpired] = useState<string>();
+  const [reaction, setReaction] = useState<{ id: string; cue: Cue }>();
+  const waiting = useRef<string | null>(null);
+  const id = latest?.id;
+  const at = latest?.at;
+  const held = latest?.revealing && expired !== id;
+  useEffect(() => {
+    if (!id || !held || !at) return;
+    waiting.current = id;
+    const limit = 6000;
+    const delay = Math.max(0, Math.min(limit, at + limit - Date.now()));
+    const timeout = window.setTimeout(() => setExpired(id), delay);
+    return () => window.clearTimeout(timeout);
+  }, [held, id, at]);
+
+  const flag = latest?.flag;
+  const attack = latest?.attack;
+  useEffect(() => {
+    if (held) return;
+    const observed = waiting.current;
+    waiting.current = null;
+    if (
+      !id ||
+      id !== observed ||
+      expired === id ||
+      !animated ||
+      document.hidden ||
+      !attack ||
+      (flag !== "crit" && flag !== "miss")
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      setReaction({
+        id,
+        cue: { action: flag === "crit" ? "punch" : "miss", at: Date.now() },
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [id, held, expired, animated, attack, flag]);
+  return { held, cue: !held && reaction && reaction.id === id ? reaction.cue : null };
 }
 
 /** A projection of the local mirror. No control, preference or history writers mount here. */
@@ -61,6 +107,7 @@ export function TableDisplay() {
   );
   const rolls = useValue<RollLogEntry[]>("roll-log", []);
   const latest = rolls[0];
+  const { held, cue } = useTableRoll(latest, animated && !still);
   const hp = Math.min(sheet.hp, gary.hpMax);
   const { base, covered } = armorClass(sheet, gary);
   const down = diedOf(sheet);
@@ -101,6 +148,7 @@ export function TableDisplay() {
         <GaryAvatar
           table
           animated={animated}
+          cue={cue}
           sheet={sheet}
           bloodiedAt={gary.bloodiedAt}
           painting={
@@ -126,7 +174,8 @@ export function TableDisplay() {
             )}
           >
             Read only · {status}
-            {sheet.initiative && ` · Initiative ${sheet.initiative.total}`}
+            {sheet.initiative &&
+              ` · Initiative ${held && sheet.initiative.id === latest?.id ? "…" : sheet.initiative.total}`}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 md:shrink-0">
@@ -245,7 +294,9 @@ export function TableDisplay() {
               <Dices className="size-4" aria-hidden />
               Latest roll
             </div>
-            {latest ? (
+            {held ? (
+              <p className="text-xl text-gold-soft">Rolling…</p>
+            ) : latest ? (
               <div key={latest.id} className="animate-pop-in [overflow-wrap:anywhere]">
                 <h2 className="text-base sm:text-xl">{latest.label}</h2>
                 <p

@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 import { createElement, Suspense } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import {
   act,
   cleanup,
@@ -13,8 +13,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as diceEngine from "../../../ui/diceEngine";
 import { GaryCombatTool } from "../Tool";
+import { TableDisplay } from "./TableDisplay";
 import { resolvePage } from "../pages";
 import { type Sheet, DEFAULT_SHEET } from "../rules/sheet";
+import { beginSession } from "../rules/sessionStats";
+import { turnDamage } from "../rules/sheet";
 import { makeBuff } from "../rules/buffs";
 import { rollDie } from "../rules/d20";
 
@@ -87,8 +90,11 @@ describe("a guided strike", () => {
         tap(/^Attack \+9/);
         tap("Roll to hit");
         expect(screen.getByText("Rolling to hit…")).toBeTruthy();
+        const logged = () => JSON.parse(localStorage.getItem(prefix + "roll-log")!)[0];
+        expect(logged()).toMatchObject({ revealing: true, total: face + 9 });
         expect(reaction()).toBe("idle");
         tap("Clear dice");
+        expect(logged().revealing).toBeUndefined();
         expect(container.querySelector(".strike-stamp")?.textContent).toBe(stamp);
         await waitFor(() => expect(reaction()).toBe(action));
       } finally {
@@ -96,6 +102,38 @@ describe("a guided strike", () => {
       }
     },
   );
+
+  it("only animates the live reveal on the table, never a saved critical hit", async () => {
+    localStorage.setItem(prefix + "reactions", "full");
+    const row = {
+      id: "swing",
+      at: Date.now(),
+      total: 29,
+      attack: true,
+      flag: "crit",
+      label: "Attack",
+      breakdown: "d20 (20) + 9",
+    };
+    const display = () => createElement(MemoryRouter, null, createElement(TableDisplay));
+    const key = prefix + "roll-log";
+    localStorage.setItem(key, JSON.stringify([row]));
+    const { container, rerender } = render(display());
+    const reaction = () =>
+      container.querySelector("svg[data-stance]")?.getAttribute("data-reaction");
+    const latest = screen.getByRole("region", { name: "Latest roll" });
+    await waitFor(() => expect(reaction()).toBe("idle"));
+    expect(latest.textContent).toContain("29");
+    const live = { ...row, id: "new", at: Date.now() };
+    localStorage.setItem(key, JSON.stringify([{ ...live, revealing: true }, row]));
+    rerender(display());
+    expect(latest.textContent).toContain("Rolling…");
+    expect(latest.textContent).not.toMatch(/29|20/);
+    expect(reaction()).toBe("idle");
+    localStorage.setItem(key, JSON.stringify([live, row]));
+    rerender(display());
+    expect(latest.textContent).toContain("29");
+    await waitFor(() => expect(reaction()).toBe("punch"));
+  });
 
   it("does not offer to review an attack when the Action was spent elsewhere", async () => {
     localStorage.setItem(
@@ -668,4 +706,139 @@ it("stores initiative and consumed buffs as one step, independent of turn and ro
   expect(saved().initiative?.total).toBe(20);
   fireEvent.click(screen.getAllByRole("button", { name: "Clear initiative" })[0]!);
   expect(saved().initiative).toBeUndefined();
+});
+
+it.each([
+  [64, 2, 0, 40, 36],
+  [95, 2, 0, 71, 0],
+  [48, 2, 70, 48, 46],
+  [52, 5, 0, 28, 36],
+])(
+  "offers Unbowed only for the current hit at %i HP, keeping Undo separate",
+  async (hp, moxie, tempHp, after, tempAfter) => {
+    localStorage.setItem(
+      prefix + "sheet",
+      JSON.stringify({
+        ...DEFAULT_SHEET,
+        hp,
+        moxie,
+        tempHp,
+        session: beginSession("Encounter"),
+      }),
+    );
+    await mountTool(base + "/hp");
+    const amount = await screen.findByLabelText("Damage amount");
+    fireEvent.change(amount, { target: { value: "24" } });
+    tap("Take 24 damage");
+    const offer = button(/^Use Unbowed/);
+    expect(offer.textContent?.includes("Temp HP")).toBe(
+      tempAfter > Math.max(0, tempHp - 24),
+    );
+    expect(saved().turn.reaction).toBe(false);
+    fireEvent.click(offer);
+    expect(saved()).toMatchObject({
+      hp: after,
+      moxie: 5,
+      tempHp: tempAfter,
+      bloodiedUnbowed: false,
+      turn: { reaction: true },
+      session: { taken: 24, moves: [{ name: "Bloodied But Unbowed", count: 1 }] },
+    });
+    tap("Undo");
+    expect(saved()).toMatchObject({
+      hp: after,
+      moxie,
+      tempHp: Math.max(0, tempHp - 24),
+      bloodiedUnbowed: true,
+      turn: { reaction: false },
+    });
+    expect(screen.queryByRole("button", { name: /^Use Unbowed/ })).toBeNull();
+    tap("Undo");
+    expect(saved()).toMatchObject({ hp, moxie, tempHp });
+  },
+);
+
+it.each([
+  { hp: 24 },
+  { moxie: 5 },
+  { bloodiedUnbowed: false },
+  { turn: { ...DEFAULT_SHEET.turn, reaction: true } },
+  { conditions: { ...DEFAULT_SHEET.conditions, stunned: true } },
+])("hides ineligible or empty reaction offers after damage (%j)", async (change) => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, moxie: 2, ...change }),
+  );
+  await mountTool(base + "/hp");
+  const amount = await screen.findByLabelText("Damage amount");
+  fireEvent.change(amount, { target: { value: "24" } });
+  tap("Take 24 damage");
+  expect(screen.queryByRole("button", { name: /^Use Unbowed/ })).toBeNull();
+});
+
+it("counts a physical total once and corrects it after reload without inventing a roll", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, session: beginSession("Dungeon") }),
+  );
+  const view = await mountTool();
+  tap(/^Attack \+9/);
+  tap("Use my dice");
+  tap("Hit");
+  tap(/^Damage at table/);
+  expect(saved().session).toMatchObject({ dealt: 0, manual: 1 });
+  const enter = (n: string) => {
+    fireEvent.change(screen.getByLabelText("Total damage including modifiers"), {
+      target: { value: n },
+    });
+    tap("Save total");
+  };
+  tap("Enter total");
+  enter("12");
+  expect(turnDamage(saved())).toEqual({ dealt: 12, manual: 0 });
+  expect(saved().session).toMatchObject({ dealt: 12, manual: 0 });
+  view.unmount();
+  await mountTool();
+  tap(/^Edit turn usage/);
+  tap("Edit total");
+  enter("0");
+  expect(turnDamage(saved())).toEqual({ dealt: 0, manual: 0 });
+  expect(saved().session).toMatchObject({ dealt: 0, manual: 0 });
+  tap("Edit total");
+  tap("Clear total");
+  expect(saved().session).toMatchObject({ dealt: 0, manual: 1 });
+  tap("Done");
+  tap("Undo");
+  expect(saved().swings[0]?.tableTotal).toBe(0);
+  tap("Undo");
+  expect(saved().session).toMatchObject({ dealt: 12, manual: 0 });
+  tap("Next turn");
+  expect(saved().session).toMatchObject({ dealt: 12, manual: 0 });
+  expect(turnDamage(saved())).toEqual({ dealt: 0, manual: 0 });
+  expect(rollDie).not.toHaveBeenCalled();
+  expect(localStorage.getItem(prefix + "roll-log")).toBe("[]");
+});
+
+it("resumes the exact pending step from the Play tab, including a second strike", async () => {
+  const { router } = await mountTool();
+  async function resume(label: string) {
+    await act(() => router.navigate(base + "/hp"));
+    await screen.findByLabelText("Damage amount");
+    const play = screen.getAllByRole("tab", { name: "Play" })[0]!;
+    expect(play.getAttribute("aria-description")).toBe(label);
+    await act(async () => {
+      fireEvent.click(play);
+    });
+  }
+  tap(/^Attack \+9/);
+  tap("Use my dice");
+  tap("Play menu");
+  await resume("Call hit or miss");
+  tap("Hit");
+  await resume("Damage due");
+  tap(/^Damage at table/);
+  await resume("Second strike available");
+  expect(screen.getByText("Strike 2 of 2")).toBeTruthy();
+  expect(saved().swings).toHaveLength(1);
+  expect(rollDie).not.toHaveBeenCalled();
 });

@@ -65,13 +65,8 @@ export function UndoBar({
   );
   const message = holdFeedback && toast?.step ? null : toast;
 
-  const past: TaggedStep[] = tracks
-    .flatMap((track) => track.timeline.past.map((e) => ({ ...e, track })))
-    .sort((a, b) => b.at - a.at);
-  const future: TaggedStep[] = tracks
-    .flatMap((track) => track.timeline.future.map((e) => ({ ...e, track })))
-    .sort((a, b) => a.at - b.at);
-  const showTrack = tracks.length > 1;
+  const latest = boundaryStep(tracks, "past");
+  const next = boundaryStep(tracks, "future");
 
   function announce(text: string) {
     setToast({ id: Date.now(), text });
@@ -84,18 +79,21 @@ export function UndoBar({
 
   // Compare with both directions of history. Mount, Undo, Redo and a peer
   // replacing a timeline can all expose an older step without making an edit.
-  const latest = past[0];
   function snapshot() {
     return {
       id: latest?.id,
       at: latest?.at,
-      steps: new Map([...past, ...future].map((item) => [item.id, item.at])),
+      timelines: tracks.map(({ timeline }) => timeline),
     };
   }
   const [previous, setPrevious] = useState(snapshot);
   if (previous.id !== latest?.id || previous.at !== latest?.at) {
     setPrevious(snapshot());
-    if (latest && previous.steps.get(latest.id) !== latest.at) {
+    const seen = (step: Step) => step.id === latest?.id && step.at === latest.at;
+    if (
+      latest &&
+      !previous.timelines.some((t) => t.past.some(seen) || t.future.some(seen))
+    ) {
       setToast({
         id: latest.at,
         step: latest.id,
@@ -106,7 +104,7 @@ export function UndoBar({
   }
 
   function undoLatest() {
-    const step = past[0];
+    const step = latest;
     if (!step) return;
     step.track.timeline.undo(1);
     onTravel?.();
@@ -114,7 +112,7 @@ export function UndoBar({
   }
 
   function redoNext() {
-    const step = future[0];
+    const step = next;
     if (!step) return;
     step.track.timeline.redo(1);
     onTravel?.();
@@ -133,7 +131,7 @@ export function UndoBar({
   }
 
   function clearHistory() {
-    if (past.length === 0 && future.length === 0) return;
+    if (!latest && !next) return;
     for (const track of tracks) track.timeline.clear();
     announce("History cleared. Current numbers stay.");
   }
@@ -179,7 +177,6 @@ export function UndoBar({
     };
   }, []);
 
-  const now = useNow(open);
   const FeedbackIcon = message?.icon;
   return (
     <>
@@ -205,8 +202,8 @@ export function UndoBar({
                 type="button"
                 className="toolbar-action"
                 aria-label="Undo"
-                disabled={past.length === 0}
-                title={past[0] ? `Undo: ${past[0].label}` : "Nothing to undo"}
+                disabled={!latest}
+                title={latest ? `Undo: ${latest.label}` : "Nothing to undo"}
                 onClick={undoLatest}
               >
                 <Undo2 className="size-[1.125rem] shrink-0" aria-hidden />
@@ -215,9 +212,9 @@ export function UndoBar({
               <button
                 type="button"
                 className={cx("toolbar-action", !!shortcuts && "max-[480px]:hidden")}
-                disabled={future.length === 0}
-                aria-label={future[0] ? `Redo: ${future[0].label}` : "Redo"}
-                title={future[0] ? `Redo: ${future[0].label}` : "Nothing to redo"}
+                disabled={!next}
+                aria-label={next ? `Redo: ${next.label}` : "Redo"}
+                title={next ? `Redo: ${next.label}` : "Nothing to redo"}
                 onClick={redoNext}
               >
                 <Redo2 className="size-[1.125rem] shrink-0" aria-hidden />
@@ -306,89 +303,129 @@ export function UndoBar({
           ) : section === "sessions" ? (
             sessions
           ) : (
-            <>
-              <Text tone="secondary">
-                Go back to undo a change and everything after it. Use ⌘Z to undo and ⇧⌘Z
-                to redo.
-              </Text>
-
-              {future.length > 0 ? (
-                <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-                  {[...future].reverse().map((step) => (
-                    <li
-                      key={step.id}
-                      className="flex min-h-12 items-center gap-2 rounded-lg border border-dashed border-line px-3 py-1.5 text-faint"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm line-through decoration-faint/50">
-                          {step.label}
-                        </div>
-                        <div className="text-xs">
-                          Undone{showTrack ? ` · ${step.track.name}` : ""} ·{" "}
-                          <time title={clockTime(step.at)}>{timeAgo(step.at, now)}</time>
-                        </div>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={Redo2}
-                        onClick={() => redoTo(step)}
-                      >
-                        Redo
-                      </Button>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-
-              <div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
-                <span className="h-px flex-1 bg-gold/40" />
-                Now
-                <span className="h-px flex-1 bg-gold/40" />
-              </div>
-
-              {past.length === 0 ? (
-                <Text tone="tertiary">No changes yet.</Text>
-              ) : (
-                <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-                  {past.map((step, i) => (
-                    <li
-                      key={step.id}
-                      className="flex min-h-12 items-center gap-2 rounded-lg border border-line bg-well/60 px-3 py-1.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm text-ink">{step.label}</div>
-                        <div className="text-xs text-faint">
-                          {showTrack ? `${step.track.name} · ` : ""}
-                          <time title={clockTime(step.at)}>{timeAgo(step.at, now)}</time>
-                        </div>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={i === 0 ? Undo2 : RotateCcw}
-                        onClick={() => goBackTo(step)}
-                      >
-                        {i === 0 ? "Undo" : "Go back"}
-                      </Button>
-                    </li>
-                  ))}
-                </ol>
-              )}
-
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={Trash2}
-                disabled={past.length === 0 && future.length === 0}
-                onClick={clearHistory}
-              >
-                Clear history
-              </Button>
-            </>
+            <UndoSteps
+              tracks={tracks}
+              goBackTo={goBackTo}
+              redoTo={redoTo}
+              clearHistory={clearHistory}
+            />
           )}
         </Stack>
       </Drawer>
+    </>
+  );
+}
+
+// Each track already keeps its next Undo at the tail and Redo at the head.
+function boundaryStep(tracks: Track[], direction: "past" | "future") {
+  let selected: TaggedStep | undefined;
+  for (const track of tracks) {
+    const step =
+      direction === "past" ? track.timeline.past.at(-1) : track.timeline.future[0];
+    if (
+      step &&
+      (!selected ||
+        (direction === "past" ? step.at > selected.at : step.at < selected.at))
+    )
+      selected = { ...step, track };
+  }
+  return selected;
+}
+
+function UndoSteps({
+  tracks,
+  goBackTo,
+  redoTo,
+  clearHistory,
+}: {
+  tracks: Track[];
+  goBackTo: (step: TaggedStep) => void;
+  redoTo: (step: TaggedStep) => void;
+  clearHistory: () => void;
+}) {
+  const now = useNow(true);
+  const past: TaggedStep[] = tracks
+    .flatMap((track) => track.timeline.past.map((e) => ({ ...e, track })))
+    .sort((a, b) => b.at - a.at);
+  const future: TaggedStep[] = tracks
+    .flatMap((track) => track.timeline.future.map((e) => ({ ...e, track })))
+    .sort((a, b) => a.at - b.at);
+  const showTrack = tracks.length > 1;
+
+  return (
+    <>
+      <Text tone="secondary">
+        Go back to undo a change and everything after it. Use ⌘Z to undo and ⇧⌘Z to redo.
+      </Text>
+
+      {future.length > 0 ? (
+        <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {[...future].reverse().map((step) => (
+            <li
+              key={step.id}
+              className="flex min-h-12 items-center gap-2 rounded-lg border border-dashed border-line px-3 py-1.5 text-faint"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm line-through decoration-faint/50">
+                  {step.label}
+                </div>
+                <div className="text-xs">
+                  Undone{showTrack ? ` · ${step.track.name}` : ""} ·{" "}
+                  <time title={clockTime(step.at)}>{timeAgo(step.at, now)}</time>
+                </div>
+              </div>
+              <Button size="sm" variant="ghost" icon={Redo2} onClick={() => redoTo(step)}>
+                Redo
+              </Button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+
+      <div className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-gold-soft">
+        <span className="h-px flex-1 bg-gold/40" />
+        Now
+        <span className="h-px flex-1 bg-gold/40" />
+      </div>
+
+      {past.length === 0 ? (
+        <Text tone="tertiary">No changes yet.</Text>
+      ) : (
+        <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {past.map((step, i) => (
+            <li
+              key={step.id}
+              className="flex min-h-12 items-center gap-2 rounded-lg border border-line bg-well/60 px-3 py-1.5"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm text-ink">{step.label}</div>
+                <div className="text-xs text-faint">
+                  {showTrack ? `${step.track.name} · ` : ""}
+                  <time title={clockTime(step.at)}>{timeAgo(step.at, now)}</time>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={i === 0 ? Undo2 : RotateCcw}
+                onClick={() => goBackTo(step)}
+              >
+                {i === 0 ? "Undo" : "Go back"}
+              </Button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={Trash2}
+        disabled={past.length === 0 && future.length === 0}
+        onClick={clearHistory}
+      >
+        Clear history
+      </Button>
     </>
   );
 }

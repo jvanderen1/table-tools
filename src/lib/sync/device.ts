@@ -9,7 +9,7 @@ import {
 import { applyLocal, defaults, prefix, readLocal, readRevision, sections } from "./data";
 import type { Device } from "./session";
 import { BASE_KEY } from "./sections";
-import { checkpoint } from "./journal";
+import { saveConflict, entries } from "./journal";
 
 export const OWNER_KEY = "table-tools-sync:owner";
 
@@ -22,9 +22,13 @@ export function localDevice(uid: string): Device {
       return readLocal();
     },
     apply: applyLocal,
-    protect({ local, remote }) {
-      checkpoint("Conflict · cloud", remote.data);
-      checkpoint("Conflict · this device", local);
+    async protect({ local, remote }) {
+      const copies = saveConflict(local, remote.data);
+      await whenStored();
+      const saved = entries();
+      return (
+        !saveFailed() && copies.every((copy) => saved.some((row) => row.id === copy.id))
+      );
     },
     base() {
       const raw = storeGet(BASE_KEY);

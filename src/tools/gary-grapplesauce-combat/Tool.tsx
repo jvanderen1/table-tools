@@ -2,6 +2,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -13,11 +14,11 @@ import {
   Backpack,
   Dices,
   Ellipsis,
-  ExternalLink,
+  BookOpen,
+  ChevronRight,
   Grab,
   HeartCrack,
   HeartPulse,
-  ScrollText,
   ShieldAlert,
   Skull,
   Star,
@@ -52,13 +53,19 @@ import {
   TableDisplayLink,
 } from "../../ui";
 import { cx } from "../../lib/cx";
-import { PUGILIST_POST_URL, RULES_GLOSSARY_URL } from "./rules/conditions";
 import { meta } from "./meta";
 import type { ToolProps } from "../types";
 import { GaryAvatar } from "./screens/GaryAvatar";
 import { buffName } from "./rules/buffs";
 import { resolveD20, rollDie, withEdge } from "./rules/d20";
-import { TurnContext, normalizeTurn, type TurnApi, type TurnTrack } from "./rules/turn";
+import {
+  TurnContext,
+  normalizeTurn,
+  nextStrike,
+  STRIKE_STEP,
+  type TurnApi,
+  type TurnTrack,
+} from "./rules/turn";
 import {
   DEFAULT_INVENTORY,
   describeInventory,
@@ -89,6 +96,7 @@ import {
   type RollEdge,
   type RollLogApi,
   type RollLogEntry,
+  revealRoll,
 } from "./rules/rollLog";
 import {
   DEFAULT_SHEET,
@@ -197,10 +205,16 @@ function loadSheet(raw: Sheet) {
   });
 }
 
+const Reference = lazyPage(() => import("./screens/Reference").then((m) => m.Reference));
 const Favorites = lazyPage(() => import("./screens/Favorites").then((m) => m.Favorites));
 const Saves = lazyPage(() => import("./screens/Journal").then((m) => m.Saves));
 const Sessions = lazyPage(() => import("./screens/Journal").then((m) => m.Sessions));
 export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
+  // Publish the roll before any related sheet change, including initiative.
+  const [rollLog, setRollLog] = usePersistentState<RollLogEntry[]>(
+    "gary-grapplesauce-combat:roll-log",
+    [],
+  );
   const sheetHistory = useUndoableState<Sheet>(
     "gary-grapplesauce-combat:sheet",
     DEFAULT_SHEET,
@@ -267,10 +281,6 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   const bindPlay = useCallback((next: { reset: () => void; onUndo: () => void }) => {
     playApi.current = next;
   }, []);
-  const [rollLog, setRollLog] = usePersistentState<RollLogEntry[]>(
-    "gary-grapplesauce-combat:roll-log",
-    [],
-  );
   const [edges, setEdges] = useState<Record<string, RollEdge>>({});
   const edgeFor = useCallback((id: string) => edges[id] ?? "normal", [edges]);
   const setEdge = useCallback((id: string, next: RollEdge) => {
@@ -287,23 +297,52 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   }, []);
   const [dicePrefs] = useDicePrefs();
   const [premiere, setPremiere] = useState<RollLogEntry | null>(null);
-  const [settledRollId, setSettledRollId] = useState<string | null>(null);
-  const noteSettled = useCallback((id: string) => setSettledRollId(id), []);
-  const pendingId = premiere && settledRollId !== premiere.id ? premiere.id : null;
+  const noteSettled = useCallback(
+    (id: string) => {
+      setRollLog((log) => revealRoll(log, id));
+    },
+    [setRollLog],
+  );
+  const pendingId =
+    premiere && rollLog.some((row) => row.id === premiere.id && row.revealing)
+      ? premiere.id
+      : null;
+  // Navigating to the read-only display unmounts the renderer. Only release
+  // our own throw, and never rewrite a newer log received from another device.
+  const releaseOnExit = useEffectEvent(() => {
+    if (!pendingId) return;
+    const key = `table-tools:${meta.id}:roll-log`;
+    if (storeGet(key) === JSON.stringify(rollLog))
+      storeSet(key, JSON.stringify(revealRoll(rollLog, pendingId)));
+  });
+  useEffect(() => () => releaseOnExit(), []);
+  const dismissDice = useCallback(() => {
+    if (premiere) noteSettled(premiere.id);
+    setPremiere(null);
+  }, [premiere, noteSettled]);
   const [motionSeen, setMotionSeen] = useState(dicePrefs.motion);
   if (dicePrefs.motion !== motionSeen) {
     setMotionSeen(dicePrefs.motion);
-    if (!dicePrefs.motion) setPremiere(null);
+    if (!dicePrefs.motion) dismissDice();
   }
-  const dismissDice = useCallback(() => setPremiere(null), []);
   const rollApi = useMemo<RollLogApi>(
     () => ({
       log: rollLog,
       pendingId,
       record: (roll) => {
-        const entry: RollLogEntry = { ...roll, id: rollId(), at: Date.now() };
-        setRollLog((prev) => [entry, ...prev].slice(0, ROLL_LOG_MAX));
-        const shown = dicePrefs.motion ? animatedDice(entry.faces) : 0;
+        const shown = dicePrefs.motion ? animatedDice(roll.faces) : 0;
+        const entry: RollLogEntry = {
+          ...roll,
+          id: rollId(),
+          at: Date.now(),
+          ...(shown && { revealing: true as const }),
+        };
+        setRollLog((prev) =>
+          [entry, ...(pendingId ? revealRoll(prev, pendingId) : prev)].slice(
+            0,
+            ROLL_LOG_MAX,
+          ),
+        );
         setPremiere(shown ? entry : null);
         if (shown && dicePrefs.sound) playDiceSound(shown, entry.flag);
         return entry.id;
@@ -365,6 +404,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   const initMode = shownMode(initEffect, edgeFor("initiative"));
   const initNote = modeNote(initEffect, edgeFor("initiative"));
 
+  const [reference, setReference] = useState(false);
   const [more, setMore] = useState(false);
   const favorites = useFavoritePins();
   const showFavorites = useShowFavorites();
@@ -374,7 +414,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   function openPage(next: Page, replace = false) {
     if (next !== page) void go(`/tools/${meta.id}/${next}`, { replace });
   }
-  function favorite(destination: Page, id: string) {
+  function openShortcut(destination: Page, id: string) {
     let pending = true;
     send({
       page: destination,
@@ -390,9 +430,26 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     document.getElementById("root")?.scrollTo({ top: 0 });
   }
 
+  const pendingStrike =
+    tab !== "play" && !cantAct ? nextStrike(sheet.swings, pendingId) : null;
+  const tabs = pendingStrike
+    ? MAIN_TABS.map((entry) =>
+        entry.id === "play"
+          ? {
+              ...entry,
+              notice:
+                pendingStrike.step === "next"
+                  ? "Second strike available"
+                  : STRIKE_STEP[pendingStrike.step],
+            }
+          : entry,
+      )
+    : MAIN_TABS;
+
   function navigate(id: MainTab) {
     if (id === "roll") prepareDice();
-    if (id !== tab) openPage(id === "hp" ? hpPage() : id);
+    if (id === "play" && pendingStrike) openShortcut("play", "resume-strike");
+    else if (id !== tab) openPage(id === "hp" ? hpPage() : id);
     else {
       document.getElementById("root")?.scrollTo({ top: 0 });
     }
@@ -552,7 +609,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                     value={current ? "more" : tab}
                     onChange={(id) => (id === "more" ? setMore(true) : navigate(id))}
                     options={[
-                      ...MAIN_TABS.slice(0, 4),
+                      ...tabs.slice(0, 4),
                       { id: "more", label: "More", icon: Ellipsis },
                     ]}
                   />
@@ -565,7 +622,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                     icons
                     value={tab}
                     onChange={navigate}
-                    options={MAIN_TABS}
+                    options={tabs}
                   />
                 </div>
               </div>
@@ -738,30 +795,33 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                 <PersonaPanel status={personaStatus(sheet, gary)} />
               ) : null}
 
-              <footer className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-[0.8rem] text-faint">
-                <span className="inline-flex items-center gap-1.5">
-                  <ScrollText className="size-3.5 text-gold/70" aria-hidden />
-                  Rules:
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                {...onIntent(Reference.preload)}
+                onClick={() => setReference(true)}
+                className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-sm font-medium text-muted hover:bg-well hover:text-gold-soft"
+              >
+                <BookOpen className="size-4 text-gold-soft" aria-hidden />
+                Reference
+                <span
+                  aria-hidden
+                  className="ml-auto text-[0.8125rem] font-normal text-faint"
+                >
+                  Cheat sheet &amp; rules
                 </span>
-                <a
-                  className="inline-flex items-center gap-1"
-                  href={PUGILIST_POST_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Pugilist class on D&D Beyond
-                  <ExternalLink className="size-3" aria-hidden />
-                </a>
-                <a
-                  className="inline-flex items-center gap-1"
-                  href={RULES_GLOSSARY_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Conditions (2024 Rules Glossary)
-                  <ExternalLink className="size-3" aria-hidden />
-                </a>
-              </footer>
+                <ChevronRight className="size-4" aria-hidden />
+              </button>
+              <Drawer
+                open={reference}
+                onClose={() => setReference(false)}
+                title="Reference"
+                icon={BookOpen}
+              >
+                <Suspense fallback={<p role="status">Opening reference…</p>}>
+                  <Reference />
+                </Suspense>
+              </Drawer>
             </Stack>
 
             <UndoBar
@@ -774,7 +834,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                       ignoreCover={ignoreCover}
                       sheet={sheet}
                       inventory={inventory.value}
-                      run={favorite}
+                      run={openShortcut}
                       onUse={(item) =>
                         updateBag((bag) => ({
                           ...bag,

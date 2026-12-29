@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import {
   Calculator,
+  Zap,
   RotateCw,
   Circle,
   CircleCheck,
@@ -35,7 +36,10 @@ import {
 import { takeBuffs } from "../rules/buffs";
 import { rollDie } from "../rules/d20";
 import { dieFaces, useRollLog } from "../rules/rollLog";
-import { clamp, diedOf, isBloodied, wake, type Sheet } from "../rules/sheet";
+import { UNBOWED } from "../rules/plan";
+import { moveAvailability, recordMove } from "../rules/spend";
+import { noteMove } from "../rules/sessionStats";
+import { clamp, diedOf, effectsFor, isBloodied, wake, type Sheet } from "../rules/sheet";
 import { useGary } from "../rules/stats";
 import { edgeFrame } from "../rules/advantage";
 import { EdgeSwitch } from "./advantage";
@@ -327,6 +331,26 @@ export function DamageAdjuster({
     applied && !diedOf(sheet) && (intent === "hit" ? sheet.hp > 0 : sheet.hp < gary.hpMax)
       ? applied.amount
       : 0;
+  // Only a fresh, committed hit may offer a reaction. The receipt is local and
+  // disappears on another edit, history travel, sync, or leaving this page.
+  function previewReaction() {
+    if (applied?.intent !== "hit" || !sheet.hp) return;
+    const ctx = {
+      bloodied: isBloodied(sheet.hp, gary),
+      cantAct: effectsFor(sheet, gary).cantAct.length > 0,
+    };
+    const target = { ...UNBOWED, part: "reaction" as const, moxie: UNBOWED.cost };
+    if (moveAvailability(target, sheet, ctx).blocked) return;
+    const next = recordMove(sheet, UNBOWED, ctx);
+    const benefit = [
+      next.moxie > sheet.moxie && `Moxie ${sheet.moxie} → ${next.moxie}`,
+      next.tempHp > sheet.tempHp && `Temp HP ${sheet.tempHp} → ${next.tempHp}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return benefit ? { next, benefit } : undefined;
+  }
+  const reaction = previewReaction();
   const pending = !!outcome?.rollId && outcome.rollId === pendingId;
   const [zeroCrit, setZeroCrit] = useState(false);
   if (sheet.hp > 0 && zeroCrit) setZeroCrit(false);
@@ -714,26 +738,52 @@ export function DamageAdjuster({
               </span>
             </button>
           ) : null}
-          <div
-            className="flex h-7 items-center gap-2 text-sm tabular-nums text-muted"
-            aria-live="polite"
-          >
-            <Calculator className="size-4 shrink-0 text-faint" aria-hidden />
-            <span className="min-w-0 truncate">
-              {raw}{" "}
-              {resolved === "resistant"
-                ? "÷ 2"
-                : resolved === "vulnerable"
-                  ? "× 2"
-                  : resolved === "immune"
-                    ? "× 0"
-                    : typeLabel}{" "}
-              = <strong className="text-ink">{preview}</strong>
-            </span>
-            <span className="ml-auto shrink-0">
-              Temp HP {sheet.tempHp} → {landing.tempHp}
-            </span>
-          </div>
+          {/* Keep the preview and its gaps at 48px even when offering a reaction. */}
+          {reaction ? (
+            <button
+              type="button"
+              className="-my-2 flex h-11 shrink-0 items-center gap-2 rounded-lg border border-gold/50 bg-gold/10 px-2.5 text-left text-sm leading-tight hover:bg-gold/20"
+              onClick={() => {
+                setSheet(noteMove(reaction.next, UNBOWED.label));
+                setOutcome({
+                  title: "Bloodied But Unbowed",
+                  detail: reaction.benefit + " · Reaction used until next turn.",
+                  tone: "success",
+                });
+              }}
+            >
+              <Zap className="size-4 shrink-0 text-gold-soft" aria-hidden />
+              <span>
+                <span className="block font-semibold text-gold-soft">
+                  Use Unbowed · Reaction
+                </span>
+                <span className="block text-[0.8125rem] tabular-nums">
+                  {reaction.benefit}
+                </span>
+              </span>
+            </button>
+          ) : (
+            <div
+              className="flex h-7 items-center gap-2 text-sm tabular-nums text-muted"
+              aria-live="polite"
+            >
+              <Calculator className="size-4 shrink-0 text-faint" aria-hidden />
+              <span className="min-w-0 truncate">
+                {raw}{" "}
+                {resolved === "resistant"
+                  ? "÷ 2"
+                  : resolved === "vulnerable"
+                    ? "× 2"
+                    : resolved === "immune"
+                      ? "× 0"
+                      : typeLabel}{" "}
+                = <strong className="text-ink">{preview}</strong>
+              </span>
+              <span className="ml-auto shrink-0">
+                Temp HP {sheet.tempHp} → {landing.tempHp}
+              </span>
+            </div>
+          )}
         </>
       ) : null}
       {intent === "hit" ? (

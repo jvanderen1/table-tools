@@ -356,7 +356,7 @@ test("the desktop recap keeps rolls across turns and counts real damage and Moxi
     page.getByRole("button", { name, exact: true });
   const recap = page.getByRole("region", { name: "Combat recap" });
   await expect(recap).toContainText("No rolls yet");
-  const before = await button("Cheat sheet").boundingBox();
+  const before = await button("Reference").boundingBox();
   await button("Set Moxie, 5 of 5").click();
   await button("Set Moxie to 4").click();
   await button(/^Attack \+9/).click();
@@ -377,7 +377,7 @@ test("the desktop recap keeps rolls across turns and counts real damage and Moxi
   const damage = await recap.getByRole("listitem").locator("span").last().innerText();
   expect(Number(damage)).toBeGreaterThan(0);
   await expect(recap.locator("dd")).toHaveText([damage, "1"]);
-  expect(await button("Cheat sheet").boundingBox()).toEqual(before);
+  expect(await button("Reference").boundingBox()).toEqual(before);
   await button("Next turn").click();
   await expect(recap.locator("dd")).toHaveText(["0", "0"]);
   await expect(recap).toContainText("Unarmed damage · crit");

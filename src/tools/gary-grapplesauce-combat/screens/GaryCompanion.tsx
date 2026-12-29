@@ -191,14 +191,14 @@ function Studio({
 export type CompanionProps = {
   mode: Exclude<PortraitMode, "off"> | "table" | "viewer";
   history?: Undoable<Sheet>;
+  tableCue?: Cue | null;
   sheet: Sheet;
   bloodiedAt: number;
   fallback?: ReactNode;
   large?: boolean;
 };
 
-// Only the editable sheet has local moves. A display follows the saved
-// stance without replaying rolls or reactions from another window.
+// Only the editable sheet reads history. Table display receives live reveals.
 function SheetFigure({
   history,
   bloodiedAt,
@@ -253,6 +253,7 @@ function subscribePainting(listener: () => void) {
 export default function GaryCompanion({
   mode,
   history,
+  tableCue,
   sheet,
   bloodiedAt,
   fallback,
@@ -284,7 +285,7 @@ export default function GaryCompanion({
         large={large}
         texture={texture}
         health={health}
-        cue={null}
+        cue={tableCue ?? null}
         still={still}
       />
     );

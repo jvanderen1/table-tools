@@ -95,10 +95,15 @@ export function trackAction(before: Sheet, next: Sheet): Sheet {
     stats.critical +=
       Number(hit.critical && hit.call === "hit") -
       Number(!!old?.critical && old.call === "hit");
-    if (hit.damage && !old?.damage) {
-      if (hit.damage === "table") stats.manual++;
-      else stats.dealt += Math.max(0, hit.damage.total);
-    }
+    if (hit.damage === "table") {
+      if (!old?.damage) {
+        stats.manual += Number(hit.tableTotal == null);
+        stats.dealt += hit.tableTotal ?? 0;
+      } else if (hit.tableSession === stats.started) {
+        stats.manual += Number(hit.tableTotal == null) - Number(old.tableTotal == null);
+        stats.dealt += (hit.tableTotal ?? 0) - (old.tableTotal ?? 0);
+      }
+    } else if (hit.damage && !old?.damage) stats.dealt += Math.max(0, hit.damage.total);
   }
   stats.misses = Math.max(0, stats.misses);
   stats.critical = Math.max(0, stats.critical);

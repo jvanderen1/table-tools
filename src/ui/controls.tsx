@@ -54,6 +54,7 @@ type SegmentedOption<T extends string> = {
   id: T;
   label: string;
   icon?: LucideIcon;
+  notice?: string;
 };
 
 /**
@@ -145,6 +146,8 @@ export function Segmented<T extends string>({
             type="button"
             role="tab"
             aria-selected={selected}
+            aria-description={option.notice}
+            title={option.notice}
             tabIndex={tabStop === option.id ? 0 : -1}
             {...onIntent(onPrepare && !selected ? () => onPrepare(option.id) : undefined)}
             onFocusCapture={() => setFocused(option.id)}
@@ -162,7 +165,15 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.id)}
           >
             {Icon ? <Icon className="size-4 shrink-0" aria-hidden /> : null}
-            <span className="min-w-0 leading-tight">{option.label}</span>
+            <span className="relative min-w-0 leading-tight">
+              {option.label}
+              {option.notice && (
+                <span
+                  aria-hidden
+                  className="absolute -right-2 -top-0.5 size-1.5 rounded-full bg-gold-soft"
+                />
+              )}
+            </span>
           </button>
         );
       })}

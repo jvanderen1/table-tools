@@ -15,6 +15,7 @@ export type Change = { label: string; key?: string } | null;
 
 type Store<T> = {
   external?: boolean;
+  restored?: boolean;
   value: T;
   past: HistoryEntry<T>[];
   future: HistoryEntry<T>[];
@@ -168,6 +169,7 @@ export function useUndoableState<T>(
     );
     return {
       value: normalize(read(valueKey, defaultValue)),
+      restored: true,
       past: restoreSteps(history?.past),
       future: restoreSteps(history?.future),
     };
@@ -184,8 +186,11 @@ export function useUndoableState<T>(
     if (!store.external) storeSet(valueKey, JSON.stringify(store.value));
   }, [valueKey, store.value, store.external]);
   useLayoutEffect(() => {
-    if (!store.external) storeSet(historyKey, encodeHistory(store.past, store.future));
-  }, [historyKey, store.past, store.future, store.external]);
+    // The restored history is already on disk. Avoid serializing every snapshot
+    // before first paint, even if Strict Mode remounts this effect.
+    if (!store.restored && !store.external)
+      storeSet(historyKey, encodeHistory(store.past, store.future));
+  }, [historyKey, store.past, store.future, store.external, store.restored]);
 
   const set = useCallback((next: T | ((prev: T) => T), label?: string) => {
     dispatch({

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowRight, Check, ChevronRight, Dices, Flame, Grab, Star } from "lucide-react";
 import { diceIntent } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
-import { Button, Drawer } from "../../../ui";
+import { Button, Drawer, fieldClass } from "../../../ui";
 import { resolveD20, rollDie, withEdge } from "../rules/d20";
 import { bonusDice } from "../rules/buffs";
 import { signed } from "../rules/format";
@@ -13,7 +13,7 @@ import { callStrike, startStrike } from "../rules/spend";
 import { diceText, useGary } from "../rules/stats";
 import { unarmedDamage } from "../rules/strike";
 import { noteMove } from "../rules/sessionStats";
-import { economyKey, swingMax, type Swing } from "../rules/turn";
+import { economyKey, swingMax, validTableTotal, type Swing } from "../rules/turn";
 import { EdgeSwitch } from "./advantage";
 import { RollHold } from "./Dice";
 import { HitFollowup } from "./Outcome";
@@ -127,7 +127,14 @@ export function Strike({
     const result = entry
       ? { id: record(entry), total: entry.total, breakdown: entry.breakdown }
       : "table";
-    updateSwing({ damage: result, critical }, false);
+    updateSwing(
+      {
+        damage: result,
+        ...(manual && sheet.session && { tableSession: sheet.session.started }),
+        critical,
+      },
+      false,
+    );
   }
 
   function strikeNote() {
@@ -215,6 +222,11 @@ export function Strike({
           </span>
         ) : (
           <>
+            {current.tableTotal != null && (
+              <strong className="text-3xl font-bold tabular-nums">
+                {current.tableTotal}
+              </strong>
+            )}
             {result && !table && (
               <strong
                 key={result.id}
@@ -388,6 +400,8 @@ export function Strike({
           >
             {preferTable ? "Roll damage" : "Damage at table"}
           </Button>
+        ) : current?.damage === "table" ? (
+          <TableTotal key={current.id} swing={current} setSheet={setSheet} />
         ) : (
           <Explain label={choice.label + " rules"} text={choice.detail} iconOnly />
         )}
@@ -458,5 +472,81 @@ export function Strike({
         </Drawer>
       )}
     </section>
+  );
+}
+
+/** An optional correction to a physical roll, never a second roll. */
+export function TableTotal({
+  swing,
+  setSheet,
+  label,
+}: {
+  swing: Swing;
+  setSheet: Update;
+  label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const total = Number(draft);
+  const valid = /^\d+$/.test(draft) && validTableTotal(total);
+  function save(value: number | undefined) {
+    setSheet((sheet) => ({
+      ...sheet,
+      swings: sheet.swings.map((item) =>
+        item.id === swing.id && item.damage === "table"
+          ? { ...item, tableTotal: value }
+          : item,
+      ),
+    }));
+    setOpen(false);
+  }
+  return (
+    <>
+      <Button
+        className="shrink-0 px-1! text-[0.8125rem]!"
+        variant="ghost"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setDraft(String(swing.tableTotal ?? ""));
+          setOpen(true);
+        }}
+      >
+        {label ?? (swing.tableTotal == null ? "Enter total" : "Edit total")}
+      </Button>
+      <Drawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Damage at table"
+        icon={Dices}
+      >
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) save(total);
+          }}
+        >
+          <label className="flex flex-col gap-2 font-medium">
+            Total damage including modifiers
+            <input
+              className={fieldClass}
+              inputMode="numeric"
+              pattern="[0-9]{1,4}"
+              placeholder="0–9999"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </label>
+          <Button type="submit" variant="primary" disabled={!valid}>
+            Save total
+          </Button>
+          {swing.tableTotal != null && (
+            <Button variant="ghost" onClick={() => save(undefined)}>
+              Clear total
+            </Button>
+          )}
+        </form>
+      </Drawer>
+    </>
   );
 }

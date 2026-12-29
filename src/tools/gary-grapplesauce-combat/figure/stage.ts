@@ -48,13 +48,13 @@ export function stage(
   large: boolean,
   still: boolean,
 ) {
-  const mesh = new Mesh();
   const abort = new AbortController();
   // Sample the embedded figure at twice its display width. Avoid shading
   // a 240px surface for every breath of an 80px thumbnail.
   const limit = portrait ? 160 : large ? (still ? 688 : 448) : 240;
   const size =
     large || still ? limit : Math.min(limit, Math.max(96, host.clientWidth * 2));
+  const mesh = new Mesh(!large);
   const canvas = surface(size, portrait);
   const { width, height } = canvas;
   const ctx = canvas.getContext("2d");

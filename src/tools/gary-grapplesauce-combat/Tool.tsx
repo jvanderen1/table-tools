@@ -28,7 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
-import { lazyPage, onIntent, warmWhenIdle } from "../../lib/pages";
+import { fitPageControls, lazyPage, onIntent, warmWhenIdle } from "../../lib/pages";
 import { useFavoritePins, useShowFavorites } from "./rules/useFavoritePins";
 import type { Shortcut } from "./rules/shortcut";
 import { storeGet, storeRemove, storeSet } from "../../lib/kv";
@@ -97,6 +97,7 @@ import {
   type Page,
 } from "./pages";
 import type { StrikePreview } from "./rules/advantage";
+import type { ShownRoll } from "./screens/Roll";
 import { CompactStatus, StatusBar } from "./screens/Status";
 import {
   ROLL_LOG_MAX,
@@ -231,6 +232,12 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
     "gary-grapplesauce-combat:roll-log",
     [],
   );
+  // Visiting another tab shouldn't discard a check or a pending Swagger call.
+  // Its details belong to this sheet view and expire with the logged roll.
+  const [lastCheck, setLastCheck] = useState<ShownRoll | null>(null);
+  if (lastCheck && !rollLog.some((row) => row.id === lastCheck.rollId)) {
+    setLastCheck(null);
+  }
   const sheetHistory = useUndoableState<Sheet>(
     "gary-grapplesauce-combat:sheet",
     DEFAULT_SHEET,
@@ -292,10 +299,20 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
   const [reviewEffects, setReviewEffects] = useState(false);
   const focusBreakdown = useRef(false);
   useLayoutEffect(() => {
-    document.getElementById("root")?.scrollTo({ top: 0 });
+    // Play frames its own active strike on entry.
+    if (tab !== "play") document.getElementById("root")?.scrollTo({ top: 0 });
     if (tab === "status" && focusBreakdown.current) showEffects();
     focusBreakdown.current = false;
   }, [tab]);
+
+  const rollGroup = tab === "roll" ? page : null;
+  useLayoutEffect(() => {
+    if (!rollGroup) return;
+    const root = document.getElementById("root");
+    const panel = root?.querySelector("[data-roll-panel]");
+    if (!root || !panel) return;
+    return fitPageControls(root, panel, { keepStart: true });
+  }, [rollGroup]);
 
   const playApi = useRef({
     reset() {},
@@ -782,11 +799,13 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
 
               {tab === "roll" ? (
                 <Card>
-                  <div className="hidden lg:block">
+                  <div className="hidden lg:[@media(min-height:42rem)]:block">
                     <CardHeader icon={Dices}>Roll</CardHeader>
                   </div>
                   <CardBody>
                     <RollPanel
+                      result={lastCheck}
+                      setResult={setLastCheck}
                       pins={showFavorites ? favorites.pins : undefined}
                       ignoreCover={ignoreCover}
                       setIgnoreCover={setIgnoreCover}
@@ -918,6 +937,7 @@ export function GaryCombatTool({ portraitHost }: ToolProps = {}) {
                 <Suspense fallback={<span>Opening saves…</span>}>
                   <Saves
                     onRestore={() => {
+                      setLastCheck(null);
                       playApi.current.reset();
                       dismissDice();
                     }}

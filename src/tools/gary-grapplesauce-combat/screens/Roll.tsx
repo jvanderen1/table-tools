@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import { RollHold } from "./Dice";
 import { cx } from "../../../lib/cx";
-import { Button, Drawer, Segmented, Stack, Text } from "../../../ui";
-import { type RollKind } from "../rules/buffs";
+import { Button, Drawer, Segmented, Text } from "../../../ui";
+import { bonusDice, buffName, type RollKind } from "../rules/buffs";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -51,7 +51,7 @@ type D20Spec = {
   ability?: Ability;
 };
 
-type ShownRoll = {
+export type ShownRoll = {
   kind: "d20";
   rollId: string;
   /** Shown instead of the total while the dice are still moving. */
@@ -88,71 +88,96 @@ function d20Notes(effect: RollEffect, penalty: number) {
 
 function RollButtons({
   specs,
-  disabled,
+  buffs,
   onRoll,
 }: {
   specs: D20Spec[];
-  disabled?: boolean;
+  buffs: Sheet["buffs"];
   onRoll: (spec: D20Spec) => void;
 }) {
   const { edgeFor } = useRollLog();
   const buttons = specs.map((spec) => {
     const manual = edgeFor(spec.id);
     const mode = shownMode(spec.effect, manual);
-    const note = modeNote(spec.effect, manual);
+    const dice = spec.autoFail.length ? [] : bonusDice(buffs, spec.kind, spec.ability);
+    const note = [modeNote(spec.effect, manual), ...dice.map(buffName)]
+      .filter(Boolean)
+      .join(" · ");
     return (
       <div
         key={spec.id}
         className={cx(
-          "flex items-center gap-1 rounded-lg border bg-well/50",
-          spec.skillNote ? "min-h-12 px-1 max-sm:min-h-11" : "min-h-14 p-1",
+          "@container/row flex items-center gap-1 rounded-lg border bg-well/50 px-1",
+          spec.skillNote ? "sm:min-h-12" : "sm:[@media(min-height:46rem)]:min-h-14",
           mode === "normal" ? "border-transparent" : edgeFrame(mode),
         )}
       >
         <button
           type="button"
           title={note || undefined}
-          disabled={disabled}
-          aria-label={[`Roll ${spec.label} ${signed(spec.bonus)}`, spec.skillNote, note]
+          aria-label={[
+            `Roll ${spec.label} ${spec.autoFail.length ? "Auto-fail" : signed(spec.bonus)}`,
+            spec.skillNote,
+            note,
+          ]
             .filter(Boolean)
             .join(". ")}
-          className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-1 rounded-md px-1.5 text-left text-sm font-medium hover:bg-raised"
+          className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-md px-1.5 text-left text-sm font-medium hover:bg-raised @max-[16rem]/row:px-1 @max-[16rem]/row:text-[0.8125rem]"
           onClick={() => onRoll(spec)}
         >
-          <span>
-            {spec.label.replace(/ (save|check)$/, "")}
-            {spec.skillNote && (
-              <span className="block text-xs font-normal text-muted">
-                {spec.skillNote}
-              </span>
-            )}
+          <span className="flex flex-wrap items-center justify-between gap-x-1">
+            <span>{spec.label.replace(/ (save|check)$/, "")}</span>
+            <span
+              className={cx(
+                "font-semibold tabular-nums",
+                spec.autoFail.length ? "text-crimson-soft" : "text-base text-gold-soft",
+              )}
+            >
+              {spec.autoFail.length ? "Auto-fail" : signed(spec.bonus)}
+            </span>
           </span>
-          <span
-            className={cx(
-              "font-semibold tabular-nums",
-              spec.skillNote && !spec.autoFail.length && "text-base text-gold-soft",
-              spec.autoFail.length > 0 && "text-crimson-soft",
-            )}
-          >
-            {spec.autoFail.length ? "Auto-fail" : signed(spec.bonus)}
-          </span>
+          {(spec.skillNote || dice.length > 0) && (
+            <span
+              className={cx(
+                "flex flex-wrap items-center justify-between gap-x-1 text-xs",
+                // Keep the training label and two dice on one line at 320px
+                // with classic scrollbars. Below that, keep the second line
+                // after spending the dice so the next skill doesn't jump.
+                spec.skillNote &&
+                  "@max-[16rem]/row:tracking-tight @max-[14.25rem]/row:min-h-8",
+              )}
+            >
+              <span className="font-normal text-muted">{spec.skillNote}</span>
+              {dice.length > 0 && (
+                <span className="shrink-0 text-gold-soft tabular-nums">
+                  {dice.length > 2
+                    ? `+${dice.length} dice`
+                    : dice.map((d) => `+d${d.die}`).join(" ")}
+                </span>
+              )}
+            </span>
+          )}
         </button>
         <EdgeSwitch
           id={spec.id}
           label={spec.label}
           effect={spec.effect}
-          compact={!!spec.skillNote}
+          layout={spec.skillNote ? "skill" : "ability"}
         />
       </div>
     );
   });
   return (
-    <Stack
-      gap={specs[0]?.skillNote ? 4 : 6}
-      className={specs[0]?.skillNote ? "max-sm:gap-0.5!" : undefined}
+    <div
+      className={cx(
+        "grid gap-0.5",
+        specs[0]?.skillNote
+          ? "sm:gap-1 [@media(max-height:42rem)]:@min-[34rem]/roll:grid-cols-2"
+          : "max-sm:[@media(max-height:38rem)]:gap-0 sm:[@media(min-height:46rem)]:gap-1.5 [@media(max-height:46rem)]:@min-[34rem]/roll:grid-cols-2",
+      )}
     >
       {buttons}
-    </Stack>
+    </div>
   );
 }
 
@@ -181,20 +206,24 @@ function RollSummary({
         "flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm text-gold-soft disabled:text-muted",
         compact
           ? "relative h-12 max-sm:h-11 max-sm:w-[37%] max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-[0.8125rem]"
-          : "h-14",
+          : "h-11 sm:[@media(min-height:32rem)]:h-14",
         compact && result && "max-sm:flex-col max-sm:gap-0!",
       )}
       aria-live="polite"
     >
       <Dices
-        className={cx("size-4 shrink-0", compact && result && "max-sm:hidden")}
+        className={cx(
+          "size-4 shrink-0",
+          compact && result && "max-sm:hidden",
+          !compact && "@max-[17rem]/roll:hidden",
+        )}
         aria-hidden
       />
       {result ? (
         <>
           <span
             className={cx(
-              "flex-1",
+              "min-w-0 flex-1 truncate",
               compact &&
                 "max-sm:max-w-full max-sm:flex-none max-sm:truncate max-sm:text-xs",
             )}
@@ -211,7 +240,7 @@ function RollSummary({
                 : "Roll details"}
             </span>
           </span>
-          <RollHold rollId={result.rollId} hold={compact ? "Rolling…" : result.hold}>
+          <RollHold rollId={result.rollId} hold="Rolling…">
             <strong
               className={cx(
                 "text-3xl tabular-nums",
@@ -240,13 +269,18 @@ function RollSummary({
           </span>
         </>
       ) : (
-        "Tap a name to roll. Choose the mode on the right."
+        <>
+          Tap an ability to roll.
+          <span className="hidden sm:inline">Choose its mode on the right.</span>
+        </>
       )}
     </button>
   );
 }
 
 export function RollPanel({
+  result,
+  setResult,
   shortcut,
   pins,
   ignoreCover,
@@ -256,6 +290,8 @@ export function RollPanel({
   group,
   onGroupChange,
 }: {
+  result: ShownRoll | null;
+  setResult: (roll: ShownRoll) => void;
   sheet: Sheet;
   setSheet: (next: Sheet | ((prev: Sheet) => Sheet)) => void;
   group: RollGroup;
@@ -270,7 +306,6 @@ export function RollPanel({
     "gary-grapplesauce-combat:skill-filter",
     "trained",
   );
-  const [result, setResult] = useState<ShownRoll | null>(null);
   const [details, setDetails] = useState(false);
   const { record, edgeFor, setEdge } = useRollLog();
   const effects = effectsFor(sheet, gary);
@@ -377,6 +412,7 @@ export function RollPanel({
     setSheet((s) => ({ ...s, moxie: s.moxie - 1, turn: { ...s.turn, swagger: rollId } }));
     setResult({
       ...result,
+      rollId,
       hold: "1d10",
       total: result.total + die,
       swagger: false,
@@ -406,7 +442,10 @@ export function RollPanel({
   }
 
   return (
-    <Stack gap={8} className={group === "skills" ? "max-sm:gap-1.5!" : undefined}>
+    <div
+      data-roll-panel
+      className="@container/roll flex flex-col gap-1.5 max-sm:[@media(max-height:38rem)]:gap-0.5 sm:gap-2 sm:[@media(max-height:32rem)]:gap-1"
+    >
       <Segmented
         columns={3}
         label="Roll type"
@@ -515,10 +554,10 @@ export function RollPanel({
             key={filter}
             role="region"
             aria-label="Skill checks"
-            className="h-[clamp(10rem,calc(100dvh-var(--toolbar-height)-22.75rem),42rem)] sm:h-[clamp(10rem,calc(100dvh-var(--toolbar-height)-26.75rem),42rem)] overflow-y-auto lg:h-[clamp(12rem,calc(100dvh-var(--toolbar-height)-23rem),52rem)]"
+            className="h-[clamp(15rem,calc(100dvh-var(--toolbar-height)-23.5rem),42rem)] sm:h-[clamp(10rem,calc(100dvh-var(--toolbar-height)-26.75rem),42rem)] overflow-y-auto lg:h-[clamp(9.5rem,calc(100dvh-var(--toolbar-height)-25rem),52rem)]"
           >
             {visibleSkills.length ? (
-              <RollButtons specs={visibleSkills} onRoll={rollD20} />
+              <RollButtons buffs={sheet.buffs} specs={visibleSkills} onRoll={rollD20} />
             ) : (
               <p className="px-3 py-5 text-center text-sm text-muted">
                 Pin skills in Favorites to see them here.
@@ -526,10 +565,14 @@ export function RollPanel({
             )}
           </div>
         ) : (
-          <RollButtons specs={group === "saves" ? saves : checks} onRoll={rollD20} />
+          <RollButtons
+            buffs={sheet.buffs}
+            specs={group === "saves" ? saves : checks}
+            onRoll={rollD20}
+          />
         )}
       </div>
-    </Stack>
+    </div>
   );
 }
 
@@ -564,7 +607,7 @@ function RollReadout({
     ? `${dice} would be ${result.total}`
     : `${dice} ${signed(result.bonus)}${
         result.bonusNote ? ` + ${result.bonusNote}` : ""
-      } = ${result.total}${result.swaggerDie ? ` · Swagger +${result.swaggerDie}` : ""}`;
+      }${result.swaggerDie ? ` + ${result.swaggerDie} Swagger` : ""} = ${result.total}`;
 
   return (
     <div className={ROLL_RESULT} aria-busy={rolling}>
@@ -606,29 +649,42 @@ function RollReadout({
           <Button
             variant="secondary"
             icon={Sparkles}
-            disabled={!result.swagger || !swaggerReady}
+            disabled={rolling || !result.swagger || !swaggerReady}
             onClick={onSwagger}
           >
             {result.swaggerDie && !rolling
               ? `Swagger +${result.swaggerDie}`
-              : "Add Swagger +1d10"}
+              : "Add Swagger +1d10 · 1 Moxie"}
           </Button>
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="secondary"
-              disabled={!pending}
+              disabled={rolling || !pending}
               onClick={() => onSwaggerSettle("failed")}
             >
               Still failed
             </Button>
             <Button
               variant="secondary"
-              disabled={!pending}
+              disabled={rolling || !pending}
               onClick={() => onSwaggerSettle("succeeded")}
             >
               Succeeded
             </Button>
           </div>
+          <p role="status" className="min-h-10 text-sm leading-5 text-muted">
+            {pending
+              ? "Still failed? Recover 1 Moxie and mark Swagger used."
+              : result.swaggerCall === "failed"
+                ? "1 Moxie refunded. Swagger is spent."
+                : result.swaggerCall === "succeeded"
+                  ? "Success. Swagger stays ready."
+                  : result.swaggerCall
+                    ? "No pending Swagger roll."
+                    : swaggerReady
+                      ? "If the check failed, add a d10 to try again."
+                      : "Swagger needs 1 Moxie and no pending roll."}
+          </p>
         </div>
       ) : null}
     </div>

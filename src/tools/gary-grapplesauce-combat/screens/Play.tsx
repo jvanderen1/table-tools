@@ -43,7 +43,7 @@ import { dieFaces, useRollLog } from "../rules/rollLog";
 import { withModifier, signed } from "../rules/format";
 import { EXHAUSTION_DEATH } from "../rules/conditions";
 import { Explain } from "./Tip";
-import { lazyPage, onIntent } from "../../../lib/pages";
+import { fitPageControls, lazyPage, onIntent } from "../../../lib/pages";
 import { type Plan, type PlanChoice } from "../rules/plan";
 import {
   MOXIE_MAX,
@@ -64,7 +64,7 @@ import {
   useTurn,
   type Economy,
 } from "../rules/turn";
-import { Strike, TableTotal } from "./Strike";
+import { Strike, TableTotal, type StrikeDraft } from "./Strike";
 
 const GuidedPlans = lazyPage(() => import("./GuidedPlans").then((m) => m.GuidedPlans));
 const PlanDetails = lazyPage(() => import("./PlanDetails").then((m) => m.PlanDetails));
@@ -374,6 +374,24 @@ function TurnStrip({
   );
 }
 
+function TurnTotal({ sheet }: { sheet: Sheet }) {
+  const { pendingId } = useRollLog();
+  const { dealt, manual } = turnDamage(sheet);
+  return (
+    <div
+      className="flex items-center justify-center gap-2 text-sm text-muted tabular-nums"
+      role="status"
+    >
+      <Swords className="size-4 shrink-0 text-gold" aria-hidden />
+      {pendingId
+        ? "Rolling…"
+        : manual
+          ? `${dealt ? dealt + " damage · " : ""}${manual} ${manual === 1 ? "hit" : "hits"} unrecorded`
+          : `${dealt} damage this turn`}
+    </div>
+  );
+}
+
 function CombatRecap({ sheet, inDrawer = false }: { sheet: Sheet; inDrawer?: boolean }) {
   const { log, pendingId } = useRollLog();
   const { dealt, manual } = turnDamage(sheet);
@@ -466,6 +484,17 @@ export function Play({
   const [receiptFor, setReceiptFor] = useState("");
   const [resumeAfter, setResumeAfter] = useState<string>();
   const [strikeId, setStrikeId] = useState<string | null>(null);
+  // The chooser remounts Strike. Retain input for each outstanding decision
+  // without adding unfinished totals to the sheet, Undo or sync.
+  const [drafts, setDrafts] = useState<Record<string, StrikeDraft>>({});
+  const pendingDrafts = Object.entries(drafts).filter(([id, draft]) =>
+    sheet.swings.some(
+      (s) => s.id === id && ("buff" in draft ? !s.call : s.call === "hit" && !s.damage),
+    ),
+  );
+  if (pendingDrafts.length !== Object.keys(drafts).length) {
+    setDrafts(Object.fromEntries(pendingDrafts));
+  }
   const [showStrikes, setShowStrikes] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
 
@@ -752,22 +781,25 @@ export function Play({
       : attackUsed
         ? "Action used"
         : "1 Action";
-  const strikeStatus = strike ? availability(strike) : null;
-  const canSwitch = strikes.length > 1;
-  const canFollowUp = strikes.some((item) => {
-    if (item.id === strike?.id) return false;
-    const { blocked, paid } = availability(item);
-    if (!paid) return !blocked;
-    const moves = sheet.swings.filter((swing) => swing.choiceId === item.id);
-    const last = moves.at(-1);
-    return (
-      moves.length < swingMax(item.id) ||
-      !last?.call ||
-      (last.call === "hit" && !last.damage)
-    );
+  const strikeOptions = strikes.map((item) => {
+    const status = availability(item);
+    const attempts = sheet.swings.filter((s) => s.choiceId === item.id);
+    const stage = nextStrike(attempts, rollApi.pendingId);
+    const complete = attempts.length >= swingMax(item.id) && !stage;
+    return { item, status, stage, complete, count: attempts.length };
   });
+  const active = strikeOptions.find(({ item }) => item.id === strike?.id);
+  const strikeStatus = active?.status;
+  const canSwitch = strikeOptions.length > 1;
+  const canFollowUp = strikeOptions.some(
+    (option) =>
+      option !== active &&
+      !option.complete &&
+      (option.status.paid || !option.status.blocked),
+  );
   const showingStrike = phase === "result" && !!strike;
-  const otherStrikes = useRef<HTMLButtonElement>(null);
+  const otherStrikes = useRef<HTMLDivElement>(null);
+  const choosingFollowUp = canFollowUp && active?.complete;
   useLayoutEffect(() => {
     if (hidden) return;
     const root = document.getElementById("root");
@@ -777,22 +809,7 @@ export function Play({
       root.scrollTop = 0;
       return;
     }
-    // On entry, make room for Other strikes by scrolling the phone header
-    // away. Only the primary controls can scroll the stats further up.
-    const viewport = root.getBoundingClientRect();
-    const overflow = (el: Element) =>
-      root.scrollTop + el.getBoundingClientRect().bottom - viewport.bottom + 8;
-    const header = root.querySelector("header");
-    let top = Math.max(0, overflow(panel));
-    if (header?.offsetHeight && overflow(otherStrikes.current ?? panel) > 0) {
-      const statsTop =
-        root.scrollTop +
-        header.getBoundingClientRect().bottom -
-        viewport.top +
-        parseFloat(getComputedStyle(header).marginBottom);
-      top = Math.max(top, statsTop);
-    }
-    root.scrollTop = top;
+    return fitPageControls(root, panel, { secondary: otherStrikes.current });
   }, [phase, hidden, strikeId, showingStrike]);
 
   useEffect(() => {
@@ -1018,6 +1035,8 @@ export function Play({
               key={`${strike.id}-${historyVersion}-${resumeAfter ?? ""}`}
               resumeAfter={resumeAfter}
               choice={strike}
+              drafts={drafts}
+              onDraft={(id, draft) => setDrafts((all) => ({ ...all, [id]: draft }))}
               sheet={sheet}
               setSheet={setSheet}
               spent={strikeStatus.paid}
@@ -1027,15 +1046,20 @@ export function Play({
               finishLabel={canFollowUp ? "Choose follow-up" : "Finish attack"}
             />
             {canSwitch && (
-              <Button
-                ref={otherStrikes}
-                variant="secondary"
-                className="justify-between!"
-                onClick={() => setShowStrikes(true)}
-                aria-haspopup="dialog"
-              >
-                Other strikes <ChevronRight className="size-4" aria-hidden />
-              </Button>
+              <div ref={otherStrikes} className="grid min-h-11">
+                {choosingFollowUp ? (
+                  <TurnTotal sheet={sheet} />
+                ) : (
+                  <Button
+                    variant="secondary"
+                    className="justify-between!"
+                    onClick={() => setShowStrikes(true)}
+                    aria-haspopup="dialog"
+                  >
+                    Other strikes <ChevronRight className="size-4" aria-hidden />
+                  </Button>
+                )}
+              </div>
             )}
             <Drawer
               open={showStrikes}
@@ -1044,25 +1068,29 @@ export function Play({
               onClose={() => setShowStrikes(false)}
             >
               <Stack>
-                {strikes.map((item) => {
-                  const status = availability(item);
-                  const made = sheet.swings.filter(
-                    (swing) => swing.choiceId === item.id,
-                  ).length;
-                  const count = swingMax(item.id);
-                  const cost = status.paid
-                    ? `${made} of ${count} used`
-                    : (status.blocked ??
-                      `${item.part}${item.cost ? " · " + item.cost + " Moxie" : ""}`);
+                {strikeOptions.map(({ item, status, stage, complete, count }) => {
+                  const current = item.id === strike.id;
+                  const number = count + Number(stage?.step === "next");
+                  const cost = stage
+                    ? `${STRIKE_STEP[stage.step]} · ${number} of ${swingMax(item.id)}`
+                    : complete
+                      ? "Complete · Review"
+                      : status.paid
+                        ? "Already paid"
+                        : (status.blocked ??
+                          `${item.part}${item.cost ? " · " + item.cost + " Moxie" : ""}`);
                   return (
                     <div key={item.id} className="flex items-center gap-1">
                       <button
                         type="button"
-                        className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-1 rounded-lg bg-raised px-3 text-left hover:bg-surface disabled:opacity-60"
-                        aria-current={item.id === strike.id}
+                        className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-1 rounded-lg bg-raised px-3 py-1 text-left hover:bg-surface disabled:opacity-60 aria-[current=true]:text-gold-soft aria-[current=true]:ring-1 aria-[current=true]:ring-inset aria-[current=true]:ring-gold/70"
+                        aria-current={current || undefined}
                         disabled={!status.paid && !!status.blocked}
                         onClick={() => {
                           setStrikeId(item.id);
+                          setResumeAfter(
+                            stage?.step === "next" ? stage.swing.id : undefined,
+                          );
                           setShowStrikes(false);
                         }}
                       >
@@ -1070,7 +1098,11 @@ export function Play({
                           <span className="font-semibold">{item.label}</span>
                           <span className="block text-sm text-muted">{cost}</span>
                         </span>
-                        <ChevronRight className="size-4 shrink-0" aria-hidden />
+                        {current ? (
+                          <CircleCheck className="size-4 shrink-0" aria-hidden />
+                        ) : (
+                          <ChevronRight className="size-4 shrink-0" aria-hidden />
+                        )}
                       </button>
                       <Explain label={item.label} text={item.detail} iconOnly size="md" />
                     </div>

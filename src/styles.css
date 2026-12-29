@@ -414,6 +414,13 @@ body:has(dialog[open]) #root {
   body:has([data-combat-toolbar]) #root {
     scroll-padding-top: 8.75rem;
   }
+  /* On short phones let the Roll tabs sit just below the sticky stats
+     and main modes so all six standard saves can clear the toolbar. */
+  @media (height <= 38rem) {
+    body:has([data-combat-toolbar]) #root:has([data-roll-panel]) {
+      scroll-padding-top: 8rem;
+    }
+  }
 }
 
 .picker::backdrop {

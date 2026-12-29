@@ -10,9 +10,104 @@ import { rasterize } from "./raster";
 function distance(a: number[], b: number[]) {
   return Math.hypot(...a.map((x, i) => x - b[i]!));
 }
+// Sample the front surface by painted landmark, independent of ring count.
+function surfaceDepth(mesh: Mesh, x: number, y: number) {
+  const v = mesh.vertices;
+  let front = -Infinity;
+  for (let i = 0; i < mesh.used * stride; i += stride) {
+    if (Math.abs(v[i + 3]! - x) < 15 && Math.abs(v[i + 4]! - y) < 15)
+      front = Math.max(front, v[i + 2]!);
+  }
+  expect(Number.isFinite(front)).toBe(true);
+  return front;
+}
 const actions = Object.keys(timing) as Reaction[];
 describe("Gary's 3D motion", () => {
   const ready = conditionFor(DEFAULT_SHEET, 51);
+  it("keeps Gary's left fist up and inside his elbow until he rolls with a hit", () => {
+    for (const seconds of [0, 1.6, 3.2, 5.6]) {
+      // Rig sides are screen directions, so Gary's left is on the right.
+      const { left, right } = skeleton(idlePose(ready, seconds));
+      expect(right.fist[0]).toBeLessThan(right.elbow[0]);
+      expect(right.fist[1]).toBeLessThan(left.fist[1]);
+      expect(right.fist[2] - right.elbow[2]).toBeGreaterThan(120);
+      expect(right.orient(1, 0, 0)[1]).toBeLessThan(-0.5);
+    }
+    const hit = skeleton(poseAt("ready", "hurt", timing.hurt.peak));
+    expect(hit.right.fist[1]).toBeLessThan(hit.right.elbow[1]);
+    const recoil = skeleton(poseAt("ready", "hurt", 0.37));
+    expect(recoil.right.fist[1]).toBeGreaterThan(hit.right.fist[1]);
+  });
+
+  it("raises each side of the chest with its own arm, independent of torso rotation", () => {
+    const mesh = new Mesh();
+    const square = { ...idlePose(ready, 0), turn: 0, bank: 0, hips: 0 };
+    const depth = (x: number) => surfaceDepth(mesh, x, 390);
+    mesh.update(square);
+    const left = depth(380),
+      right = depth(540);
+    expect(Math.min(left, right)).toBeGreaterThan(depth(460) + 8);
+    mesh.update({ ...square, lift: 97 });
+    expect(depth(380)).toBeGreaterThan(left + 5);
+    expect(depth(540)).toBeCloseTo(right);
+    mesh.update({ ...square, farLift: 97 });
+    expect(depth(540)).toBeGreaterThan(right + 5);
+    expect(depth(380)).toBeCloseTo(left);
+  });
+
+  it.each([true, false])(
+    "loads the knees, biceps and abdomen without moving the belt or boots (thumbnail %s)",
+    (thumbnail) => {
+      const mesh = new Mesh(thumbnail);
+      const rest = {
+        ...idlePose(ready, 0),
+        turn: 0,
+        hips: 0,
+        bank: 0,
+        drop: 0,
+        shift: 0,
+        left: 0,
+        lift: 0,
+        curl: 0,
+      };
+      mesh.update(rest);
+      const biceps = () => surfaceDepth(mesh, 222, 443);
+      const abdomen = () => surfaceDepth(mesh, 420, 555);
+      const knee = () => surfaceDepth(mesh, 342, 862);
+      const belt = () => surfaceDepth(mesh, 462, 648);
+      const boot = () => surfaceDepth(mesh, 351, 1112);
+      const relaxed = {
+        arm: biceps(),
+        belly: abdomen(),
+        knee: knee(),
+        belt: belt(),
+        boot: boot(),
+      };
+      mesh.update({ ...rest, curl: 145, tension: 1 });
+      expect(biceps()).toBeGreaterThan(relaxed.arm + 10);
+      expect(abdomen()).toBeGreaterThan(relaxed.belly + 5);
+      expect(belt()).toBe(relaxed.belt);
+      mesh.update({ ...rest, breath: 1 });
+      expect(abdomen()).toBeGreaterThan(relaxed.belly);
+      expect(belt()).toBe(relaxed.belt);
+      mesh.update({ ...rest, drop: 50 });
+      expect(knee()).toBeGreaterThan(relaxed.knee + 30);
+      expect(boot()).toBe(relaxed.boot);
+    },
+  );
+
+  it("doesn't whip a lowered arm back into guard when Gary takes a hit", () => {
+    const tired = poseAt("exhausted", null, 1);
+    const wounded = poseAt("bloodied", null, 1);
+    for (const t of [0.095, timing.hurt.peak, 0.37, 0.57, 0.81]) {
+      const recoil = poseAt("exhausted", "hurt", t, tired);
+      expect(recoil.farCurl).toBeLessThanOrEqual(tired.farCurl + 30);
+      expect(poseAt("bloodied", "hurt", t, wounded).curl).toBeLessThanOrEqual(
+        wounded.curl + 30,
+      );
+    }
+  });
+
   it("expands the ribs under the shoulders, with independent blinks and planted feet", () => {
     const rest = idlePose(ready, 0);
     const before = skeleton(rest);
@@ -161,6 +256,25 @@ describe("Gary's 3D motion", () => {
       expect(mesh.indices.subarray(0, mesh.count)).toEqual(indices);
     },
   );
+
+  it("reduces the embedded mesh while keeping all its triangles valid across poses", () => {
+    const full = new Mesh();
+    const small = new Mesh(true);
+    for (const portrait of [true, false]) {
+      for (const action of actions) {
+        const pose = poseAt("ready", action, timing[action].peak);
+        full.update(pose, portrait);
+        small.update(pose, portrait);
+        expect(small.count).toBeLessThan(full.count);
+        expect(small.indices.subarray(0, small.count).every((i) => i < small.used)).toBe(
+          true,
+        );
+        expect(
+          small.vertices.subarray(0, small.used * stride).every(Number.isFinite),
+        ).toBe(true);
+      }
+    }
+  });
 
   it("uses depth to hide rear surfaces, and clears the previous frame", () => {
     const mesh = new Mesh();

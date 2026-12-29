@@ -50,24 +50,25 @@ const guard = {
   tension: 0.5,
 };
 const stances: Record<Stance, Partial<Pose>> = {
-  // Weight over the rear foot, leaving room to step into the next punch.
+  // Stagger the guard. Gary's left (screen right) stays higher, with the
+  // elbow tucked and the fist near his shoulder.
   ready: {
-    turn: -13,
-    hips: -6,
-    bank: 2.5,
-    shift: 20,
+    turn: -9,
+    hips: -5,
+    bank: 2,
+    shift: 12,
     drop: 13,
     nod: 4,
-    head: -3,
+    head: -2,
     gaze: 3,
-    left: 12,
-    lift: 16,
-    cross: -21,
-    curl: 108,
-    right: 19,
-    farLift: 5,
-    farCross: 3,
-    farCurl: 31,
+    left: 10,
+    lift: 15,
+    cross: -14,
+    curl: 109,
+    right: 12,
+    farLift: 23,
+    farCross: -10,
+    farCurl: 136,
   },
   guard,
   bloodied: {
@@ -350,32 +351,32 @@ const beats:Record<Reaction,Beat[]>={
     [.77,{...guard,towel:-6,turn:-6,shift:16,drop:11,cross:-41,curl:112,farCross:-45,farCurl:131,gaze:9,nod:2}]
   ],
   hurt:[
-    [.095,{jaw:.42,bank:4,turn:9,head:6,gaze:11,nod:-8,eyes:.95,shift:6,drop:5,left:16,cross:-17,curl:106,lift:13,farCurl:28,farCross:5,tension:.91}],
-    [.175,{jaw:1,brow:-.96,smile:-.96,towel:24,bank:7,turn:23,head:14,gaze:27,nod:-14,lean:-5,eyes:1,shift:21,drop:24,left:27,lift:14,cross:-11,curl:81,farCurl:20,farLift:-11,farCross:1,tension:1}],
-    [.37,{jaw:.76,squint:.91,brow:-.72,smile:-.81,towel:-17,bank:2,turn:11,head:7,nod:9,eyes:.7,shift:43,drop:51,lean:4,left:24,lift:6,cross:-29,curl:105,right:21,farCurl:50,farCross:-9,tension:.8}],
-    [.57,{jaw:.3,squint:.73,smile:-.42,towel:12,bank:-3,turn:-6,head:-5,gaze:-7,nod:16,lean:8,shift:22,drop:32,eyes:.31,cross:-42,lift:18,curl:134,farCurl:80,farCross:-13}],
-    [.81,{shift:-6,head:2,nod:-2,drop:5,cross:-26,curl:103,farCurl:49,lift:9}]
+    [.095,{jaw:.42,bank:4,turn:9,head:6,gaze:11,nod:-8,eyes:.95,shift:6,drop:5,left:16,cross:-17,curl:106,lift:13,right:13,farLift:20,farCurl:127,farCross:-13,tension:.91}],
+    [.175,{jaw:1,brow:-.96,smile:-.96,towel:24,bank:7,turn:23,head:14,gaze:27,nod:-14,lean:-5,eyes:1,shift:21,drop:24,left:27,lift:14,cross:-11,curl:81,right:20,farCurl:108,farLift:8,farCross:-9,tension:1}],
+    [.37,{jaw:.76,squint:.91,brow:-.72,smile:-.81,towel:-17,bank:2,turn:11,head:7,nod:9,eyes:.7,shift:43,drop:51,lean:4,left:24,lift:6,cross:-29,curl:105,right:18,farLift:10,farCurl:87,farCross:-21,tension:.8}],
+    [.57,{jaw:.3,squint:.73,smile:-.42,towel:12,bank:-3,turn:-6,head:-5,gaze:-7,nod:16,lean:8,shift:22,drop:32,eyes:.31,cross:-42,lift:18,curl:134,right:8,farLift:21,farCurl:118,farCross:-28}],
+    [.81,{shift:-6,head:2,nod:-2,drop:5,cross:-26,curl:103,right:10,farLift:18,farCurl:125,farCross:-17,lift:9}]
   ],
   recover:[
     [.23,{jaw:.31,drop:23,lean:8,bank:-2,nod:14,gaze:-7,head:5,eyes:1,shift:-6,curl:27,farCurl:18}],
     [.45,{jaw:.56,breath:.77,drop:7,lean:-1,nod:-4,eyes:.64,lift:3,farLift:4,left:28,right:28,curl:9,farCurl:17}],
     [.60,{jaw:.28,breath:1.13,smile:.72,nod:-12,head:-3,eyes:.05,shift:4,lean:-4,left:31,right:30,cross:15,farCross:19,curl:-5,tension:-.42}],
-    [.82,{breath:.26,brow:.55,smile:.93,head:2,gaze:5,lean:1,nod:2,lift:4,curl:35,cross:0,farCurl:21,farLift:-2}]
+    [.82,{breath:.26,brow:.55,smile:.93,head:2,gaze:5,lean:1,nod:2,lift:7,curl:56,cross:-5,right:16,farCurl:71,farCross:-7,farLift:9}]
   ],
   rally:[
     [.22,{...guard,turn:9,drop:36,lean:11,nod:12,curl:105,farCurl:97,head:4}],
     [.43,{breath:.9,brow:.92,smile:1,left:58,right:54,lift:8,farLift:8,cross:-22,farCross:-15,curl:147,farCurl:139,nod:-3,turn:4,eyes:.21,drop:6}],
     [.56,{jaw:.84,smile:1,brow:.88,breath:1,left:66,right:64,lift:9,farLift:14,cross:-13,farCross:-12,curl:163,farCurl:158,nod:-10,head:-4,gaze:7,lean:-3,tension:1}],
     [.68,{jaw:.64,smile:.8,brow:-.3,breath:.54,left:62,right:63,lift:10,farLift:12,cross:-16,farCross:-18,curl:161,farCurl:161,nod:-5,head:-1,tension:.8}],
-    [.87,{left:28,right:26,lift:13,farLift:5,cross:-11,farCross:-6,curl:113,farCurl:70,drop:8,nod:5}]
+    [.87,{left:28,right:26,lift:13,farLift:5,cross:-11,farCross:-9,curl:113,farCurl:117,drop:8,nod:5}]
   ],
   stagger:[
-    [.14,{jaw:.4,towel:-9,turn:-14,shift:-15,bank:-4,head:-13,nod:7,eyes:1,gaze:-16,lift:5,farLift:9}],
+    [.14,{jaw:.4,towel:-9,turn:-14,shift:-15,bank:-4,head:-13,nod:7,eyes:1,gaze:-16,left:13,lift:9,curl:89,cross:-14,right:19,farLift:15,farCurl:108,farCross:-9}],
     [.43,{jaw:.68,brow:1,look:-1,squint:-.81,towel:14,turn:16,bank:7,shift:27,drop:31,head:14,gaze:14,nod:-6,eyes:.48,left:29,right:17,curl:25,farCurl:32,farCross:3}],
-    [.74,{jaw:.54,brow:-.68,look:1,towel:-8,turn:-8,bank:-3,shift:-18,head:-9,gaze:-4,nod:11,eyes:.74,left:16,right:26,farCurl:18}]
+    [.74,{jaw:.54,brow:-.68,look:1,towel:-8,turn:-8,bank:-3,shift:-18,head:-9,gaze:-4,nod:11,eyes:.74,left:16,right:26,farCurl:46}]
   ],
   fall:[
-    [.18,{turn:-9,bank:-4,shift:-15,head:-8,nod:-7,eyes:.67,drop:13}],
+    [.18,{turn:-9,bank:-4,shift:-15,head:-8,nod:-7,eyes:.67,drop:13,left:14,curl:81,cross:-7,right:18,farLift:11,farCurl:94,farCross:-5}],
     [.5,{turn:7,shift:9,bank:3,head:9,nod:11,eyes:1,drop:51,left:30,right:29,curl:28,farCurl:21,farCross:0}],
     [.61,{open:.68,jaw:.73,towel:-12,turn:12,bank:9,head:19,nod:26,shift:21,drop:81,lean:13,eyes:1,left:19,right:11,lift:-12,farLift:-8}]
   ]
@@ -570,6 +571,19 @@ export function poseAt(
       : otherHand && (action === "punch" || action === "miss")
         ? alternate[action]
         : beats[action];
+  if (action === "hurt" || action === "fall" || keys === beats.stagger) {
+    // A hit can knock an arm down, but shouldn't snap a tired or injured
+    // arm up into a fresh guard. Allow a small flinch between stances.
+    keys = keys.map(([time, key]) => {
+      const flinch = 30 * Math.sin(Math.PI * time);
+      const bend = (joint: "curl" | "farCurl") =>
+        Math.min(
+          key[joint] ?? neutral[joint],
+          startPose[joint] * (1 - time) + rest[joint] * time + flinch,
+        );
+      return [time, { ...key, curl: bend("curl"), farCurl: bend("farCurl") }];
+    });
+  }
   if (action === "fall" && rest.kneel) {
     // Only release the boots on the way to the floor. The knees land
     // before the head and shoulders finish settling.

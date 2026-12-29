@@ -133,12 +133,16 @@ function cachedViewerFiles(page: Page) {
   });
 }
 
-async function verifyOfflineViewer(page: Page) {
+async function reloadWithCachedViewer(page: Page) {
   await expect
     .poll(() => cachedViewerFiles(page))
     .toEqual(expect.arrayContaining(["js", "css", "jpg"]));
   await page.context().setOffline(true);
   await page.reload();
+}
+
+async function verifyOfflineViewer(page: Page) {
+  await reloadWithCachedViewer(page);
   await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();
   await actor(page).click();
   const viewer = page.getByRole("dialog", { name: "Gary Grapplesauce" });
@@ -157,11 +161,7 @@ test("the offline avatar opens on reconnect and stays available with reactions o
   await expect(viewer.getByRole("status")).toContainText("Connect to the internet");
   await context.setOffline(false);
   await expect(viewer.locator("canvas[data-renderer]")).toBeVisible();
-  await expect
-    .poll(() => cachedViewerFiles(page))
-    .toEqual(expect.arrayContaining(["js", "css", "jpg"]));
-  await context.setOffline(true);
-  await page.reload();
+  await reloadWithCachedViewer(page);
   await expect(actor(page).locator("img")).toBeVisible();
   await actor(page).click();
   await expect(viewer.locator("canvas[data-renderer]")).toBeVisible();
@@ -188,6 +188,33 @@ test("Table display waits offline when only an older viewer is cached", async ({
   await expect(actor(page).getByText("Waiting for connection")).toBeVisible();
   await expect(actor(page).locator("img")).toBeVisible();
   await context.setOffline(false);
+  await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();
+});
+
+test("Table display recovers from an interrupted stylesheet download on reconnect", async ({
+  page,
+  context,
+}) => {
+  await page.goto(sheet.replace("/play", "/display"));
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Animate Gary" }).click();
+  await expect(actor(page).getByText("Waiting for connection")).toBeVisible();
+  // The page can receive 'online' while the worker still has no network.
+  let interrupted = false;
+  await context.route(
+    /\/assets\/GaryCompanion-[^/]+\.css$/,
+    async (route) => {
+      interrupted = true;
+      await route.abort("internetdisconnected");
+    },
+    { times: 1 },
+  );
+  await context.setOffline(false);
+  await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();
+  expect(interrupted).toBe(true);
+  await reloadWithCachedViewer(page);
+  await page.getByRole("button", { name: "Animate Gary" }).click();
   await expect(actor(page).locator("canvas[data-renderer]")).toBeVisible();
 });
 

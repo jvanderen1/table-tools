@@ -10,11 +10,20 @@ import type { Cue } from "../useReaction";
 import type { CompanionProps } from "./GaryCompanion";
 import "./avatar.css";
 
-// After an app update the cache may contain only the previous viewer.
-// Check the current build's hashed URLs before making an offline import.
-async function cachedViewer() {
+async function waitForConnection() {
+  if (navigator.onLine) return;
+  await new Promise<void>((resolve) => {
+    window.addEventListener("online", () => resolve(), { once: true });
+  });
+}
+
+async function prepareOfflineViewer() {
+  // An app update can leave only the previous build's viewer in the cache.
   const map = document.querySelector('script[type="importmap"]')?.textContent;
-  if (!map) return caches.has("gary-reactions");
+  if (!map) {
+    if (!(await caches.has("gary-reactions"))) await waitForConnection();
+    return;
+  }
   const imports: Record<string, string> = JSON.parse(map).imports;
   const assets = Object.values(imports).filter((url) =>
     /\/GaryCompanion-[^/]+\.(js|css)$/.test(url),
@@ -22,19 +31,28 @@ async function cachedViewer() {
   const cached = await Promise.all(
     assets.map((url) => caches.match(url, { ignoreVary: true })),
   );
-  return cached.length > 0 && cached.every(Boolean);
+  if (cached.length && cached.every(Boolean)) return;
+
+  await waitForConnection();
+  // The page can be online before its worker. Warm missing files through
+  // the worker first, since a failed lazy import sticks until a reload.
+  const downloads = await Promise.allSettled(
+    assets.map(async (url, index) => {
+      if (cached[index]) return;
+      const response = await fetch(url);
+      await response.arrayBuffer();
+    }),
+  );
+  if (downloads.some((download) => download.status === "rejected")) {
+    // Give the network a moment to recover before the import retries once.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await waitForConnection();
+  }
 }
 
 const GaryCompanion = lazy(async () => {
-  // A failed dynamic import can be remembered by the browser for this whole
-  // visit. Keep the regular portrait until the first download is possible.
   if (!navigator.onLine && navigator.serviceWorker?.controller) {
-    const cached = await cachedViewer().catch(() => false);
-    if (!cached && !navigator.onLine) {
-      await new Promise<void>((resolve) => {
-        window.addEventListener("online", () => resolve(), { once: true });
-      });
-    }
+    await prepareOfflineViewer().catch(waitForConnection);
   }
   return import("./GaryCompanion").catch(() => ({
     default: ({ mode, fallback }: CompanionProps) =>

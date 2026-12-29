@@ -41,13 +41,18 @@ export function useOfflineDice(motion: boolean) {
   useEffect(() => {
     const service = navigator.serviceWorker;
     if (!motion || !service) return;
+    let pending: AbortController | undefined;
     function warm() {
-      if (canPrefetch()) cacheDice();
+      pending?.abort();
+      if (!service.controller || !canPrefetch()) return;
+      pending = new AbortController();
+      void cacheDice(pending.signal, canPrefetch);
     }
     warm();
     service.addEventListener("controllerchange", warm);
     window.addEventListener("online", warm);
     return () => {
+      pending?.abort();
       service.removeEventListener("controllerchange", warm);
       window.removeEventListener("online", warm);
     };

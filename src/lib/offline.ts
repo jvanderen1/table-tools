@@ -11,24 +11,40 @@ function buildAssets(): string[] {
 
 const diceModule = /\/(?:DiceBox|three)-[^/]+\.js$/;
 
-/** Warm the service worker cache without parsing or executing the renderer. */
-export function cacheDice() {
-  const controller = navigator.serviceWorker?.controller;
-  if (!controller || !navigator.onLine) return;
-  const urlsToCache = buildAssets().filter((url) => diceModule.test(url));
-  if (urlsToCache.length)
-    controller.postMessage({ type: "CACHE_URLS", payload: { urlsToCache } });
+function diceAssets() {
+  if (!navigator.serviceWorker?.controller || !globalThis.caches) return [];
+  return buildAssets().filter((url) => diceModule.test(url));
+}
+
+function cachedDiceFile(url: string) {
+  return caches.match(url, { cacheName: "animated-dice", ignoreVary: true });
+}
+
+/** The page can come online before its worker. Fetch through Workbox so a
+ * failed transfer can be retried without importing either module. */
+export async function cacheDice(signal: AbortSignal, canPrefetch: () => boolean) {
+  await Promise.allSettled(
+    diceAssets().map(async (url) => {
+      for (const delay of [0, 250, 1000]) {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        if (signal.aborted || !canPrefetch() || (await cachedDiceFile(url))) return;
+        try {
+          const response = await fetch(url, { signal, priority: "low" });
+          if (!response.ok) continue;
+          await response.arrayBuffer();
+          return;
+        } catch {
+          if (signal.aborted) return;
+        }
+      }
+    }),
+  );
 }
 
 export async function diceCached() {
-  if (!navigator.serviceWorker?.controller || !globalThis.caches) return false;
-  const assets = buildAssets().filter((url) => diceModule.test(url));
+  const assets = diceAssets();
   if (!assets.length) return false;
-  const entries = await Promise.all(
-    assets.map((url) =>
-      caches.match(url, { cacheName: "animated-dice", ignoreVary: true }),
-    ),
-  );
+  const entries = await Promise.all(assets.map(cachedDiceFile));
   return entries.every(Boolean);
 }
 

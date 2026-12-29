@@ -322,8 +322,19 @@ test("missing optional dice settle offline on both displays and animate again af
   await expect(total).toHaveText(/^\d+$/, { timeout: 1000 });
   await expect(latest.getByText(await total.innerText(), { exact: true })).toBeVisible();
   await expect(page.locator("[data-dice-show]")).toHaveCount(0);
+  // The page can receive 'online' before its worker can reach the network.
+  let interrupted = false;
+  await context.route(
+    /\/assets\/DiceBox-[^/]+\.js$/,
+    async (route) => {
+      interrupted = true;
+      await route.abort("internetdisconnected");
+    },
+    { times: 1 },
+  );
   await context.setOffline(false);
   await expect.poll(() => diceFiles(page)).toEqual(["animated-dice", "animated-dice"]);
+  expect(interrupted).toBe(true);
   await page.getByRole("button", { name: "Clear initiative" }).click();
   await initiative.click();
   await expect(page.locator("[data-dice-show] canvas")).toBeVisible();

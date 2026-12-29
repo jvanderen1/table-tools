@@ -35,6 +35,7 @@ const AttackBreakdown = lazyPage(() =>
 import { Explain } from "./Tip";
 
 type Update = (next: (current: Sheet) => Sheet) => void;
+export type StrikeDraft = { damage: string } | { buff: string | undefined };
 
 const ACTION = "h-12 min-w-0 px-1! text-sm! font-semibold!";
 const OPTION =
@@ -45,6 +46,8 @@ export function Strike({
   onMenu,
   onPreview,
   choice,
+  drafts,
+  onDraft,
   sheet,
   setSheet,
   spent,
@@ -57,6 +60,8 @@ export function Strike({
   onMenu?: () => void;
   onPreview: (value: StrikePreview) => void;
   choice: PlanChoice;
+  drafts: Readonly<Record<string, StrikeDraft>>;
+  onDraft: (id: string, next: StrikeDraft) => void;
   sheet: Sheet;
   setSheet: Update;
   spent: boolean;
@@ -70,8 +75,6 @@ export function Strike({
   const { record, edgeFor, setEdge, pendingId, log } = useRollLog();
   const [advancedFrom, advance] = useState<string | null>(resumeAfter ?? null);
   const [breakdown, showBreakdown] = useState(false);
-  const [usedBuff, setUsedBuff] = useState<string>();
-  const [tableInput, setTableInput] = useState("");
   const [options, showOptions] = useState(false);
   const [knocks, setKnocks] = useState<{
     id: string;
@@ -82,6 +85,9 @@ export function Strike({
   const max = swingMax(choice.id);
   const last = attempts.at(-1);
   const current = last?.id === advancedFrom && attempts.length < max ? undefined : last;
+  const draft = current && drafts[current.id];
+  const tableInput = draft && "damage" in draft ? draft.damage : "";
+  const usedBuff = draft && "buff" in draft ? draft.buff : undefined;
   const number = current ? attempts.length : attempts.length + 1;
   const remaining = max - number;
   // One creature can be both held by Gary and holding him. Each relationship
@@ -152,8 +158,6 @@ export function Strike({
     if (edgeFor(choice.id) !== "normal") setEdge(choice.id, "normal");
     setHeld(false);
     setGrappler(false);
-    setUsedBuff(undefined);
-    setTableInput("");
     const id = built ? record(built.entry) : rollId();
     const swing: Swing = {
       id,
@@ -190,7 +194,6 @@ export function Strike({
     const result = entry
       ? { id: record(entry), total: entry.total, breakdown: entry.breakdown }
       : "table";
-    setTableInput("");
     updateSwing(
       {
         damage: result,
@@ -286,7 +289,7 @@ export function Strike({
           <div
             role="group"
             aria-label="Attack target"
-            className="flex h-12 gap-1 border-t border-line pt-1 @max-[16rem]:-mx-1.5 @max-[16rem]:gap-0.5"
+            className="flex h-12 gap-1 border-t border-line pt-[calc(0.25rem-1px)] @max-[16rem]:-mx-1.5 @max-[16rem]:gap-0.5"
           >
             {[
               { name: "Other", hold: false, grab: false },
@@ -463,7 +466,11 @@ export function Strike({
               type="checkbox"
               className="size-5 accent-gold"
               checked={usedBuff === inspiration.id}
-              onChange={(e) => setUsedBuff(e.target.checked ? inspiration.id : undefined)}
+              onChange={(e) =>
+                onDraft(current.id, {
+                  buff: e.target.checked ? inspiration.id : undefined,
+                })
+              }
             />
             Used {buffName(inspiration)}
           </label>
@@ -509,7 +516,7 @@ export function Strike({
                 value={tableInput}
                 disabled={locked}
                 aria-invalid={entering && !validInput}
-                onChange={(event) => setTableInput(event.target.value)}
+                onChange={(event) => onDraft(current.id, { damage: event.target.value })}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && validInput)
                     damage(true, Number(tableInput));
@@ -562,7 +569,6 @@ export function Strike({
               className={ACTION}
               disabled={locked}
               onClick={() => {
-                setUsedBuff(undefined);
                 setSheet((s) => {
                   const next = callStrike(s, current.id, call);
                   return next !== s && table && usedBuff && inspiration?.id === usedBuff

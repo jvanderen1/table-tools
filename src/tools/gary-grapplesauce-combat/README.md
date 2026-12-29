@@ -123,6 +123,7 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 - **Find a move** lets you search by name or browse by action type. Tap ⓘ to read a rule, even if the move is unavailable.
 - **Attack** shows the bonus and dice for the selected target. Tap **To hit** to see how gear, conditions and bonus dice affect the roll. If advantage and disadvantage cancel, roll one d20. **Attack** and **Deal damage** show one strike at a time. Call **Haymaker** before rolling. It costs 1 Moxie. A hit refunds the point and deals maximum damage. A miss spends it.
 - **Roll to hit** and **Use my dice** both spend the move on the first strike. If you used Bardic Inspiration at the table, check **Used Bardic** before calling **Hit** or **Miss**. Leave it unchecked on a natural 1 or 20. Attack and One-Two Punch each allow two strikes for one payment. Open **Other strikes** for bonus or reaction choices in the plan.
+- **Other strikes** shows where you left off. For example, **Damage due · 1 of 2** returns to the first hit. You can switch tabs or strikes without losing the number you typed. Save it before reloading or switching devices. If you have another move available after your last strike, tap **Choose follow-up** above your damage total.
 - After a hit, enter the damage including modifiers in **Total** and tap **Save** or press Enter. A zero counts as a result. Leave the field blank and tap **Damage at table** to record a hit without a total. You can add, edit or clear the total in **Edit turn usage** until the next turn. **Undo** reverses the damage and updates the session recap.
 - Gary can [grapple one enemy per free hand](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary#Grappling). His [Heavy Hitter feature](https://www.dndbeyond.com/posts/2130-the-pugilist-class-comes-brawling-onto-d-d-beyond) lets him try on each hit. After the enemy fails its Strength or Dexterity save, tap **On-hit options → Grapple**. On a separate hit against another enemy, tap **Grapple second**. Before rolling, choose **Held target** for advantage against either enemy Gary holds. Choose **My grappler** to ignore the attack penalty from being grappled by that enemy. Choose **Mutual grapple** if they’re holding each other. Each strike starts on **Other**.
 - Under **Status → Grapples**, tap **−** when one enemy escapes, moves out of reach or Gary lets go. Tap **+** to record a grapple you resolved at the table. **Next turn** keeps both holds. Incapacitation or a rest clears them. The **Grappled** condition tracks someone else grabbing Gary.
@@ -159,7 +160,9 @@ The sheet and the inventory use `useUndoableState` (`src/lib/useUndoableState.ts
 
 ### Roll tab
 
-Buttons use the same condition math as the effects card (Exhaustion −2 per level, Advantage / Disadvantage, auto-fail saves). Each button shows the bonus you’ll actually roll.
+Each row shows the current modifier and any bonus dice, such as +d4 from Bless. Exhaustion subtracts 2 per level. An automatic failure leaves your bonus dice available.
+
+Tap the result to see which dice counted. You can switch tabs and come back to it until you make another roll here, clear the log or reload. For an eligible failed check, **Add Swagger** spends 1 Moxie and adds a d10. Choose **Still failed** to recover the point and mark Swagger used. Choose **Succeeded** to keep Swagger available.
 
 | Button         | Bonus before Exhaustion                                          |
 | -------------- | ---------------------------------------------------------------- |

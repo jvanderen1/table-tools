@@ -828,6 +828,46 @@ it("shows the active target, penalty and roll sources without changing the sheet
   expect(rollDie).not.toHaveBeenCalled();
 });
 
+it("keeps two physical entries separate and discards each draft when committed", async () => {
+  localStorage.setItem(
+    prefix + "sheet",
+    JSON.stringify({ ...DEFAULT_SHEET, buffs: [makeBuff("bardic")] }),
+  );
+  await mountTool();
+  const total = () =>
+    screen.getByLabelText<HTMLInputElement>("Total damage including modifiers");
+  const used = () =>
+    screen.getByRole<HTMLInputElement>("checkbox", { name: /Used Bardic/ });
+  tap(/^Attack \+9/);
+  tap("Use my dice");
+  fireEvent.click(used());
+  tap("Other strikes");
+  tap(/^Fisticuffs Bonus/);
+  tap("Use my dice");
+  expect(used().checked).toBe(false);
+  tap("Hit");
+  fireEvent.change(total(), { target: { value: "7" } });
+  tap("Other strikes");
+  tap(/^Attack Call hit or miss/);
+  expect(used().checked).toBe(true);
+  tap("Hit");
+  expect(saved().buffs).toHaveLength(0);
+  expect(total().value).toBe("");
+  fireEvent.change(total(), { target: { value: "12" } });
+  expect(saved().swings.every((s) => !s.damage)).toBe(true);
+  tap("Other strikes");
+  tap(/^Fisticuffs Damage due/);
+  tap("Save 7 damage");
+  tap("Choose follow-up");
+  tap(/^Attack Damage due/);
+  tap("Save 12 damage");
+  expect(saved().swings.map((s) => s.tableTotal)).toEqual([12, 7]);
+  tap("Undo");
+  expect(total().value).toBe("");
+  expect(saved().swings.map((s) => s.tableTotal)).toEqual([undefined, 7]);
+  expect(rollDie).not.toHaveBeenCalled();
+});
+
 it("records a physical total and spends only confirmed inspiration, with separate Undo steps", async () => {
   const buffs = [makeBuff("bardic"), makeBuff("bless"), makeBuff("resistance")];
   localStorage.setItem(

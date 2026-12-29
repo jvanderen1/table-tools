@@ -247,6 +247,189 @@ test("a short phone keeps the main HP, Status and Rest controls above the toolba
   await fits(button("Long rest"));
 });
 
+test("all six saves and checks and the result stay in reach on a short phone", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(
+    isMobile ? { width: 320, height: 568 } : { width: 390, height: 664 },
+  );
+  await openSheet(page);
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  await tab("Roll").click();
+  const toolbar = page.locator("[data-combat-toolbar]");
+  for (const group of ["save", "check"]) {
+    if (group === "check") await tab("Checks").click();
+    const rolls = page.getByRole("button", {
+      name: new RegExp("^Roll \\w+ " + group + " "),
+    });
+    await expect(rolls).toHaveCount(6);
+    const modes = page.getByRole("combobox", { name: new RegExp(group + " mode") });
+    await expect(modes).toHaveCount(6);
+    for (const control of [...(await rolls.all()), ...(await modes.all())]) {
+      const box = (await control.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y + box.height).toBeLessThanOrEqual((await toolbar.boundingBox())!.y);
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    const last = rolls.last();
+    const position = await last.boundingBox();
+    await last.click();
+    const result = page.getByRole("button", {
+      name: new RegExp("Charisma " + group + ".*details", "i"),
+    });
+    await expect(result).toBeInViewport({ ratio: 1 });
+    expect(await last.boundingBox()).toEqual(position);
+    await result.click();
+    await expect(page.getByRole("dialog", { name: "Roll details" })).toContainText(
+      "Charisma " + group,
+    );
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("a short landscape Roll keeps the tabs, result and six saves clear of both bars", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openSheet(page);
+  await page.getByRole("tab", { name: "Roll", exact: true }).click();
+  const modes = page.getByRole("tablist", { name: "Main mode" });
+  const rolls = page.getByRole("button", { name: /^Roll \w+ save/ });
+  await expect(rolls).toHaveCount(6);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(rolls.last()).toBeInViewport({ ratio: 1 });
+  const header = (await modes.boundingBox())!;
+  const footer = (await page.locator("[data-combat-toolbar]").boundingBox())!;
+  for (const control of [
+    page.getByRole("tablist", { name: "Roll type" }),
+    ...(await rolls.all()),
+  ]) {
+    const box = (await control.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
+  }
+  await rolls.last().click();
+  await expect(
+    page.getByRole("button", { name: /Charisma save.*Roll details/ }),
+  ).toBeInViewport({ ratio: 1 });
+});
+
+test("bonus previews spend the right die once and leave roll buttons in place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "table-tools:gary-grapplesauce-combat:sheet",
+      JSON.stringify({
+        buffs: [
+          { id: "b", kind: "bless", die: 4, duration: "stay", armed: true },
+          { id: "i", kind: "bardic", die: 8, duration: "once", armed: true },
+          { id: "g", kind: "guidance", die: 4, duration: "once", armed: true },
+          { id: "r", kind: "resistance", die: 4, duration: "once", armed: false },
+        ],
+      }),
+    );
+  });
+  await openSheet(page);
+  await page.getByRole("tab", { name: "Roll", exact: true }).click();
+  const dex = page.getByRole("button", { name: /^Roll Dexterity save/ });
+  await expect(dex).toContainText("+d4 +d8");
+  await expect(dex).toHaveAccessibleName(/Bless.*Bardic d8/);
+  const before = await dex.boundingBox();
+  await dex.click();
+  await expect(dex).toContainText("+d4");
+  await expect(dex).not.toContainText("+d8");
+  expect(await dex.boundingBox()).toEqual(before);
+  await page.getByRole("button", { name: /Dexterity save.*Roll details/ }).click();
+  const details = page.getByRole("dialog", { name: "Roll details" });
+  await expect(details).toContainText(/Bless \d, Bardic d8 \d/);
+  await expect(details).not.toContainText(/Guidance|Resistance/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Skills" }).click();
+  const skill = page.getByRole("button", { name: /^Roll Animal Handling/ });
+  await expect(skill).toHaveAccessibleName(/Guidance/);
+  const position = await skill.boundingBox();
+  await skill.click();
+  await expect(skill).not.toContainText("+d4");
+  expect(await skill.boundingBox()).toEqual(position);
+});
+
+test("at large text size a one-use bonus leaves the next skill still and the full result accessible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "table-tools:gary-grapplesauce-combat:sheet",
+      JSON.stringify({
+        buffs: [
+          { id: "g", kind: "guidance", die: 4, duration: "once", armed: true },
+          { id: "i", kind: "bardic", die: 12, duration: "once", armed: true },
+        ],
+      }),
+    );
+  });
+  await openSheet(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "20px";
+  });
+  await page.getByRole("tab", { name: "Roll", exact: true }).click();
+  await page.getByRole("tab", { name: "Skills", exact: true }).click();
+  const animal = page.getByRole("button", { name: /^Roll Animal Handling/ });
+  const next = page.getByRole("button", { name: /^Roll Athletics/ });
+  await expect(animal).toContainText("+d4 +d12");
+  const y = (await next.boundingBox())!.y;
+  await animal.click();
+  await expect(animal).not.toContainText("+d12");
+  expect((await next.boundingBox())!.y).toBe(y);
+  await page.getByRole("tab", { name: "Checks", exact: true }).click();
+  const summary = page.getByRole("button", { name: /Animal Handling.*Roll details/ });
+  await expect(summary).toBeInViewport({ ratio: 1 });
+  expect(
+    await summary.evaluate(
+      (b) => b.scrollHeight <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1,
+    ),
+  ).toBe(true);
+  await summary.click();
+  await expect(page.getByRole("dialog", { name: "Roll details" })).toContainText(
+    "Animal Handling",
+  );
+});
+
+test("a check can be inspected after leaving Roll without spending Swagger again", async ({
+  page,
+}) => {
+  await openSheet(page);
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  await tab("Roll").click();
+  await tab("Skills").click();
+  await page.getByRole("button", { name: /^Roll Athletics/ }).click();
+  const last = page.getByRole("button", { name: /Athletics.*Details & Swagger/ });
+  await last.click();
+  const details = page.getByRole("dialog", { name: "Roll details" });
+  await details.getByRole("button", { name: /Add Swagger/ }).click();
+  await page.keyboard.press("Escape");
+  const total = await dice(page).locator("[data-roll-total]").innerText();
+  await expect(page.getByRole("button", { name: "Set Moxie, 4 of 5" })).toBeVisible();
+  await tab("Play").click();
+  await tab("Roll").click();
+  await expect(last).toContainText(total);
+  await last.click();
+  await expect(details.getByRole("button", { name: /Swagger/ })).toBeDisabled();
+  await expect(details.getByRole("button", { name: "Still failed" })).toBeEnabled();
+  await details.getByRole("button", { name: "Still failed" }).click();
+  await expect(details.getByRole("status")).toContainText("1 Moxie refunded");
+  await expect(details.getByRole("button", { name: "Still failed" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Set Moxie, 5 of 5" })).toBeVisible();
+  await dice(page).click();
+  await tray(page).getByRole("button", { name: "Clear log" }).click();
+  await page.keyboard.press("Escape");
+  await expect(last).toHaveCount(0);
+});
+
 test("all trained checks fit above the toolbar on a short phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 667 });
   await page.goto(gary + "roll/skills");
@@ -1053,6 +1236,41 @@ async function openMutualGrapple(page: Page) {
   await expect(button("Mutual grapple")).toHaveAttribute("aria-pressed", "true");
   return button;
 }
+
+test("switching strikes keeps a damage draft and offers just one follow-up chooser", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await openSheet(page);
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  await button(/^Attack \+/).click();
+  await button("Use my dice").click();
+  await button("Hit").click();
+  const draft = page.getByLabel("Total damage including modifiers");
+  await draft.fill("12");
+  await button("Other strikes").click();
+  const attack = button(/^Attack Damage due · 1 of 2/);
+  await expect(attack).toHaveAttribute("aria-current", "true");
+  await button(/^Fisticuffs Bonus/).click();
+  await button("Other strikes").click();
+  await expect(attack).not.toHaveAttribute("aria-current", "true");
+  await attack.click();
+  await expect(draft).toHaveValue("12");
+  await button("Save 12 damage").click();
+  await button("Other strikes").click();
+  await button(/^Fisticuffs Bonus/).click();
+  await button("Other strikes").click();
+  await button(/^Attack Next strike · 2 of 2/).click();
+  await expect(page.getByText("Strike 2 of 2", { exact: true })).toBeVisible();
+  await button("Use my dice").click();
+  await button("Miss").click();
+  await expect(button("Choose follow-up")).toBeVisible();
+  await expect(button("Other strikes")).toHaveCount(0);
+  await expect(page.getByText(/12 damage this turn/i)).toBeVisible();
+  await button("Choose follow-up").click();
+  await expect(button(/^One-Two Punch Bonus/)).toBeEnabled();
+});
 
 test("Other strikes clears the phone toolbar and stays put after a hit", async ({
   page,

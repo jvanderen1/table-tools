@@ -57,7 +57,12 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,jpg,webmanifest}", "**/*latin*.woff2"],
+        // The sheet uses the base Latin subsets. Cache other scripts and
+        // extended Latin on demand through the font route below.
+        globPatterns: [
+          "**/*.{js,css,html,ico,png,jpg,webmanifest}",
+          "**/*-latin-wght-normal-*.woff2",
+        ],
         // A service worker install must not download the optional viewer, even
         // when the app starts directly on Gary's sheet.
         globIgnores: [
@@ -73,7 +78,7 @@ export default defineConfig({
         manifestTransforms: [
           async (entries) => {
             const bytes = entries.reduce((sum, entry) => sum + entry.size, 0);
-            budget("Offline install", bytes, 1420);
+            budget("Offline install", bytes, 1325);
             const icons = entries.filter((entry) =>
               /(?:^|\/)(?:favicon[^/]*|icon-\d+|apple-touch-icon)\.(?:png|ico)$/.test(
                 entry.url,

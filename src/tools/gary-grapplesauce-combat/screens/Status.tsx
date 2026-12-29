@@ -168,11 +168,11 @@ function ReadyTile({
 
 /** Equal-width chip slot; fixed height so a grid of them never reflows. */
 const SLOT_CHIP =
-  "flex h-11 min-w-0 animate-pop-in items-center rounded-md border px-2 text-[0.8125rem] leading-none";
+  "flex h-11 min-w-0 animate-pop-in items-center rounded-md inset-ring px-2 text-[0.8125rem] leading-none";
 
 const NOW_CHIP = {
-  bad: cx(SLOT_CHIP, "border-crimson/40 bg-crimson/15 text-crimson-soft"),
-  active: cx(SLOT_CHIP, "border-line bg-well/70 text-muted"),
+  bad: cx(SLOT_CHIP, "inset-ring-crimson/40 bg-crimson/15 text-crimson-soft"),
+  active: cx(SLOT_CHIP, "inset-ring-line bg-well/70 text-muted"),
 };
 
 function StatusSection({
@@ -318,7 +318,7 @@ function StatusPanels({
       </StatusSection>
       <section
         aria-label="Active effects"
-        className="flex h-[5.75rem] flex-col justify-center gap-1 border-t border-line/70"
+        className="flex h-[5.75rem] flex-col justify-center gap-[calc(0.25rem-1px)] border-t border-line/70"
       >
         {now.length > 0 && (
           <div className="flex items-center gap-1 [&>span]:min-w-0 [&>span]:flex-1">

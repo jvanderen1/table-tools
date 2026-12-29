@@ -52,6 +52,63 @@ test("a first visit to Home caches unopened pages for offline play", async ({
   await expect(page.getByRole("dialog").getByRole("status")).toContainText("Added Rope");
 });
 
+test("offline play keeps the base fonts and caches additional characters on demand", async ({
+  page,
+  context,
+}) => {
+  await page.goto("./");
+  await expect(page.getByRole("status", { name: "Offline play" })).toHaveText(
+    "Ready offline",
+  );
+  const precached = await page.evaluate(async () => {
+    const name = (await caches.keys()).find((k) => k.startsWith("workbox-precache-"))!;
+    return (await (await caches.open(name)).keys())
+      .map((req) => req.url)
+      .filter((url) => url.includes(".woff2"));
+  });
+  expect(precached).toHaveLength(2);
+  for (const font of ["inter", "cinzel"]) {
+    expect(precached.some((url) => url.includes(font + "-latin-wght-normal-"))).toBe(
+      true,
+    );
+  }
+  const loadExtended = () =>
+    page.evaluate(async () =>
+      (await document.fonts.load('16px "Inter Variable"', "Ł")).map(
+        (font) => font.status,
+      ),
+    );
+  expect(await loadExtended()).toContain("loaded");
+  await expect
+    .poll(() =>
+      page.evaluate(async () =>
+        (await (await caches.open("fonts")).keys()).some((req) =>
+          req.url.includes("inter-latin-ext-"),
+        ),
+      ),
+    )
+    .toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
+  expect(await loadExtended()).toContain("loaded");
+});
+
+test("losing the main stylesheet invalidates offline readiness", async ({ page }) => {
+  await page.goto("./");
+  const status = page.getByRole("status", { name: "Offline play" });
+  await expect(status).toHaveText("Ready offline");
+  await page.evaluate(async () => {
+    const name = (await caches.keys()).find((k) => k.startsWith("workbox-precache-"))!;
+    const cache = await caches.open(name);
+    const style = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!;
+    if (!(await cache.delete(style.href, { ignoreSearch: true })))
+      throw Error("Missing stylesheet");
+    window.dispatchEvent(new Event("offline"));
+  });
+  await expect(status).toHaveText("Offline play unavailable");
+});
+
 test("losing an unopened module invalidates offline readiness even with a controlling worker", async ({
   page,
 }) => {

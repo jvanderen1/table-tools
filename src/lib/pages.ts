@@ -76,3 +76,48 @@ export function warmWhenIdle(pages: { preload: () => void }[]) {
   schedule();
   return () => cancel?.();
 }
+
+/** Frame the controls once on entry, never in response to a roll. Prefer
+ * scrolling the whole phone header away to leaving half a portrait visible. */
+export function fitPageControls(
+  root: HTMLElement,
+  primary: Element,
+  { secondary, keepStart }: { secondary?: Element | null; keepStart?: boolean } = {},
+) {
+  // The keyboard can change the height mid-entry. Only reframe when
+  // the layout width changes (for instance, when rotating the phone).
+  let width = root.clientWidth;
+  function onResize() {
+    if (width === root.clientWidth) return;
+    width = root.clientWidth;
+    frame();
+  }
+  function frame() {
+    const viewport = root.getBoundingClientRect();
+    const overflow = (el: Element) =>
+      root.scrollTop + el.getBoundingClientRect().bottom - viewport.bottom + 8;
+    let top = Math.max(0, overflow(primary));
+    const header = root.querySelector("header");
+    // A secondary action may use the header space but shouldn't displace stats.
+    if (header?.offsetHeight && overflow(secondary ?? primary) > 0) {
+      const statsTop =
+        root.scrollTop +
+        header.getBoundingClientRect().bottom -
+        viewport.top +
+        parseFloat(getComputedStyle(header).marginBottom);
+      top = Math.max(top, statsTop);
+    }
+    // Keep the start visible below the sticky modes when the controls can't
+    // all fit, for example in landscape or with enlarged system text.
+    if (keepStart) {
+      const inset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+      const start = root.scrollTop + primary.getBoundingClientRect().top - viewport.top;
+      // Switching to a shorter subpage shouldn't move the tabs under the finger.
+      top = Math.min(Math.max(root.scrollTop, top), Math.max(0, start - inset));
+    }
+    root.scrollTop = top;
+  }
+  frame();
+  window.addEventListener("resize", onResize);
+  return () => window.removeEventListener("resize", onResize);
+}

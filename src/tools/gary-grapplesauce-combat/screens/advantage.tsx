@@ -16,25 +16,29 @@ export function EdgeSwitch({
   id,
   label,
   effect,
-  compact = false,
+  layout = "default",
 }: {
   id: string;
   label: string;
   effect?: RollEffect;
-  compact?: boolean;
+  layout?: "default" | "ability" | "skill";
 }) {
   const { edgeFor, setEdge } = useRollLog();
+  const responsive = layout !== "default";
   const manual = edgeFor(id);
   const mode = effect ? shownMode(effect, manual) : manual;
   const reason = effect ? modeNote(effect, manual) : "";
   const natural = effect ? shownMode(effect, "normal") : "normal";
   return (
     <>
-      {!compact && (
+      {layout !== "skill" && (
         <div
           role="group"
           aria-label={label + " roll mode"}
-          className="hidden shrink-0 items-center gap-0.5 rounded-lg bg-void/60 p-0.5 sm:flex lg:hidden xl:flex"
+          className={cx(
+            "hidden shrink-0 items-center gap-0.5 rounded-lg bg-void/60 p-0.5",
+            responsive ? "@min-[24rem]/row:flex" : "sm:flex lg:hidden xl:flex",
+          )}
           title={reason || undefined}
         >
           {(["normal", "advantage", "disadvantage"] as const).map((choice) => (
@@ -65,8 +69,11 @@ export function EdgeSwitch({
       <label
         className={cx(
           "relative flex h-11 shrink-0 cursor-pointer items-center justify-between gap-0.5 rounded-md bg-void/60 px-1.5 text-[0.8125rem] font-medium",
-          !compact && "sm:hidden lg:flex xl:hidden",
-          compact ? "w-20 min-[380px]:w-[7.75rem]" : "w-[7.75rem]",
+          layout === "default" && "sm:hidden lg:flex xl:hidden",
+          layout === "ability" && "@min-[24rem]/row:hidden",
+          responsive
+            ? "w-20 @max-[16rem]/row:w-[4.5rem] @max-[16rem]/row:px-1 @max-[16rem]/row:text-xs @min-[19rem]/row:w-[7.75rem]"
+            : "w-[7.75rem]",
           mode === "advantage"
             ? "text-verdant"
             : mode === "disadvantage"
@@ -77,12 +84,15 @@ export function EdgeSwitch({
         )}
         title={reason || undefined}
       >
-        {compact && (
-          <span aria-hidden className="min-[380px]:hidden">
+        {responsive && (
+          <span aria-hidden className="@min-[19rem]/row:hidden">
             {shortNames[mode]}
           </span>
         )}
-        <span aria-hidden className={compact ? "hidden min-[380px]:inline" : undefined}>
+        <span
+          aria-hidden
+          className={responsive ? "hidden @min-[19rem]/row:inline" : undefined}
+        >
           {names[mode]}
         </span>
         <ChevronDown className="size-4 shrink-0" aria-hidden />

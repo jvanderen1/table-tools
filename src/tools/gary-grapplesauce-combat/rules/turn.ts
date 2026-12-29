@@ -108,6 +108,9 @@ export type Swing = {
   tableTotal?: number;
   /** Only adjust the recording that counted the original roll. */
   tableSession?: number;
+  /** Remember which grapple modifiers applied even after leaving Play. */
+  targetHeld?: true;
+  targetGrappler?: true;
   haymaker?: boolean;
   critical?: boolean;
   shoved?: boolean;
@@ -180,6 +183,8 @@ export function normalizeSwings(raw: unknown): Swing[] {
         validTableTotal(row.tableTotal) && { tableTotal: row.tableTotal }),
       ...(damage === "table" &&
         hasTally(row.tableSession) && { tableSession: row.tableSession }),
+      ...(row.targetHeld === true && { targetHeld: true as const }),
+      ...(row.targetGrappler === true && { targetGrappler: true as const }),
       ...(row.haymaker === true && { haymaker: true }),
       ...(typeof row.critical === "boolean" && { critical: row.critical }),
       ...(row.shoved === true && { shoved: true }),

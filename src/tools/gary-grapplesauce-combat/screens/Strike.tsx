@@ -4,6 +4,7 @@ import { diceIntent } from "../../../ui/diceEngine";
 import { cx } from "../../../lib/cx";
 import { Button, Drawer, fieldClass } from "../../../ui";
 import { resolveD20, rollDie, withEdge } from "../rules/d20";
+import { modeNote } from "../rules/advantage";
 import { bonusDice } from "../rules/buffs";
 import { signed } from "../rules/format";
 import { type PlanChoice } from "../rules/plan";
@@ -62,7 +63,15 @@ export function Strike({
   const current = last?.id === advancedFrom && attempts.length < max ? undefined : last;
   const number = current ? attempts.length : attempts.length + 1;
   const remaining = max - number;
-  const effect = effectsFor(sheet, gary);
+  // One creature can be both held by Gary and holding him. Each relationship
+  // contributes independently, and only for this strike.
+  const [held, setHeld] = useState(false);
+  const [grappler, setGrappler] = useState(false);
+  if (!sheet.grappleCount && held) setHeld(false);
+  if (!sheet.conditions.grappled && grappler) setGrappler(false);
+  const targetable = sheet.grappleCount > 0 || sheet.conditions.grappled;
+  const effect = effectsFor(sheet, gary, { held, grappler });
+  const note = modeNote(effect.attack, edgeFor(choice.id));
   const locked = effect.cantAct.length > 0 || (!spent && !!blocked);
   const bonus = gary.attack - effect.d20Penalty;
   const extraDice = bonusDice(sheet.buffs, "attack");
@@ -94,11 +103,15 @@ export function Strike({
           roll: rollDie,
         });
     if (edgeFor(choice.id) !== "normal") setEdge(choice.id, "normal");
+    setHeld(false);
+    setGrappler(false);
     const id = built ? record(built.entry) : rollId();
     const swing: Swing = {
       id,
       part: economyKey(choice.part),
       choiceId: choice.id,
+      ...(held && { targetHeld: true }),
+      ...(grappler && { targetGrappler: true }),
       spends: !spent && attempts.length === 0,
       roll: built
         ? { id, total: built.total, breakdown: built.entry.breakdown }
@@ -140,14 +153,10 @@ export function Strike({
   function strikeNote() {
     if (locked) return blocked ?? "Gary can’t act right now.";
     if (!current) {
-      if (sheet.grappleCount > 0) {
-        return (
-          <span>
-            {spent ? "Already paid" : `1 ${choice.part}${cost}`}
-            <br />
-            Add advantage vs. a held enemy.
-          </span>
-        );
+      if (targetable) {
+        const why =
+          note || (grappler ? "No penalty against your grappler" : "Normal attack");
+        return <span className="block max-h-10 overflow-auto">{why}</span>;
       }
       if (spent) return "Already paid · No extra cost";
       return `Uses 1 ${choice.part}${cost} on the first roll.`;
@@ -406,6 +415,60 @@ export function Strike({
           <Explain label={choice.label + " rules"} text={choice.detail} iconOnly />
         )}
       </div>
+      {current && (targetable || current.targetHeld || current.targetGrappler) ? (
+        <p className="flex h-12 items-center gap-2 border-t border-line text-sm text-muted">
+          <Grab className="size-4 text-gold" aria-hidden />
+          {current.targetHeld && current.targetGrappler
+            ? "Mutual grapple"
+            : current.targetHeld
+              ? "Held target"
+              : current.targetGrappler
+                ? "My grappler"
+                : "Other target"}
+        </p>
+      ) : (
+        targetable && (
+          <div
+            role="group"
+            aria-label="Attack target"
+            className="flex h-12 gap-1 border-t border-line pt-1"
+          >
+            {[
+              {
+                name: "Other",
+                on: !held && !grappler,
+                pick: () => {
+                  setHeld(false);
+                  setGrappler(false);
+                },
+              },
+              ...(sheet.grappleCount
+                ? [{ name: "Held target", on: held, pick: () => setHeld(!held) }]
+                : []),
+              ...(sheet.conditions.grappled
+                ? [
+                    {
+                      name: "My grappler",
+                      on: grappler,
+                      pick: () => setGrappler(!grappler),
+                    },
+                  ]
+                : []),
+            ].map(({ name, on, pick }) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={on}
+                onClick={pick}
+                disabled={locked}
+                className="min-w-11 flex-auto rounded-lg px-1 text-[0.8125rem] font-medium text-muted hover:bg-raised aria-pressed:bg-raised aria-pressed:text-gold-soft aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-gold/60"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )
+      )}
       {current && hit && !rolling && (
         <Drawer
           open={options}
@@ -426,6 +489,8 @@ export function Strike({
               </RollHold>
             ) : sheet.grappleCount === MAX_GRAPPLES ? (
               "Holding 2 of 2. Release one in Status to free a hand."
+            ) : current.targetHeld ? (
+              "Gary already held this target when the strike landed."
             ) : current.grappled ? (
               "Grapple used. Another enemy needs a new hit."
             ) : (
@@ -436,7 +501,7 @@ export function Strike({
             hardKnocks={sheet.turn.hardKnocks}
             pushUsed={sheet.turn.push}
             grappleCount={sheet.grappleCount}
-            grappled={!!current.grappled}
+            grappled={!!current.grappled || !!current.targetHeld}
             shoved={!!current.shoved}
             onHardKnocks={() => {
               const face = rollDie(12);

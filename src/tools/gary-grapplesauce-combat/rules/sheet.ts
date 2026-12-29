@@ -12,6 +12,7 @@ import {
   INCAPACITATING_CONDITIONS,
   computeConditionEffects,
   type Ability,
+  type AttackTarget,
   type ConditionEffects,
   type ConditionFlags,
 } from "./conditions";
@@ -153,6 +154,7 @@ export function grappleOnHit(sheet: Sheet, id: string): Sheet {
   if (
     strike?.call !== "hit" ||
     strike.grappled ||
+    strike.targetHeld ||
     sheet.grappleCount >= MAX_GRAPPLES ||
     !canHoldGrapple(sheet)
   )
@@ -388,7 +390,11 @@ export function diedOf(sheet: Sheet): "exhaustion" | "saves" | null {
 }
 
 /** At 0 HP Gary is Unconscious even if that condition box is off. */
-export function effectsFor(sheet: Sheet, gary: GaryStats): ConditionEffects {
+export function effectsFor(
+  sheet: Sheet,
+  gary: GaryStats,
+  target?: AttackTarget,
+): ConditionEffects {
   const conditions =
     sheet.hp <= 0
       ? { ...sheet.conditions, unconscious: true as const }
@@ -397,6 +403,7 @@ export function effectsFor(sheet: Sheet, gary: GaryStats): ConditionEffects {
     conditions,
     exhaustionForEffects(sheet),
     gary.speed,
+    target,
   );
   if (diedOf(sheet)) return { ...effects, dead: true };
   return effects;

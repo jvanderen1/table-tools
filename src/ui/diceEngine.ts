@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { cacheDice, diceCached } from "../lib/offline";
 import { readDicePrefs } from "../lib/dicePrefs";
 import { onIntent } from "../lib/pages";
 import { isSupportedSides, type DieFace } from "./diceGeometry";
@@ -15,24 +17,51 @@ export function animatedDice(faces?: DieFace[]) {
   return count;
 }
 
-export function loadDiceBox() {
+export async function loadDiceBox() {
+  // Missing ES modules can stay failed for the lifetime of the page. Skip
+  // the import entirely until this build's pair is available or we reconnect.
+  if (!navigator.onLine && !(await diceCached())) throw new Error("Dice are offline");
   return import("@3d-dice/dice-box-threejs/src/DiceBox.js");
 }
 
-let prepared = false;
-export function prepareDice() {
-  if (prepared || !readDicePrefs().motion) return;
+function canPrefetch() {
   const connection = (
     navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string };
     }
   ).connection;
-  if (
-    connection?.saveData ||
-    connection?.effectiveType?.endsWith("2g") ||
-    navigator.onLine === false
-  )
-    return;
+  return (
+    navigator.onLine !== false &&
+    !connection?.saveData &&
+    !connection?.effectiveType?.endsWith("2g")
+  );
+}
+
+export function useOfflineDice(motion: boolean) {
+  useEffect(() => {
+    const service = navigator.serviceWorker;
+    if (!motion || !service) return;
+    let pending: AbortController | undefined;
+    function warm() {
+      pending?.abort();
+      if (!service.controller || !canPrefetch()) return;
+      pending = new AbortController();
+      void cacheDice(pending.signal, canPrefetch);
+    }
+    warm();
+    service.addEventListener("controllerchange", warm);
+    window.addEventListener("online", warm);
+    return () => {
+      pending?.abort();
+      service.removeEventListener("controllerchange", warm);
+      window.removeEventListener("online", warm);
+    };
+  }, [motion]);
+}
+
+let prepared = false;
+export function prepareDice() {
+  if (prepared || !readDicePrefs().motion || !canPrefetch()) return;
   prepared = true;
   void loadDiceBox().catch(() => {
     prepared = false;

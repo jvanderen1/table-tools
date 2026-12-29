@@ -28,7 +28,7 @@ import {
 } from "react-router-dom";
 import { lazyPage, onIntent } from "./lib/pages";
 import { OfflineContext } from "./lib/offline";
-import { SyncButton, SyncSettings } from "./SyncSettings";
+import { SyncButton } from "./SyncButton";
 import { resumeSync } from "./lib/sync";
 import {
   hasRetryableSaves,
@@ -44,6 +44,7 @@ import type { ToolProps } from "./tools/types";
 import { getTool, preloadTool, tools } from "./tools/registry";
 import { BackLink, Button, Drawer, TableDisplayLink, Stack, Text, ToolCard } from "./ui";
 
+const SyncSettings = lazyPage(() => import("./SyncSettings").then((m) => m.SyncSettings));
 const SettingsPanel = lazyPage(() =>
   import("./SettingsDrawer").then((m) => m.SettingsPanel),
 );
@@ -300,7 +301,11 @@ export default function App() {
           <span />
         )}
         <div className="flex items-center">
-          <SyncButton compact onOpen={() => setSyncOpen(true)} />
+          <SyncButton
+            onPrepare={SyncSettings.preload}
+            compact
+            onOpen={() => setSyncOpen(true)}
+          />
           <button
             type="button"
             aria-haspopup="dialog"
@@ -354,7 +359,7 @@ export default function App() {
               onPrepare={() => tool.preloadPage?.("display")}
             />
           )}
-          <SyncButton onOpen={() => setSyncOpen(true)} />
+          <SyncButton onPrepare={SyncSettings.preload} onOpen={() => setSyncOpen(true)} />
           <Button
             size="sm"
             variant="secondary"
@@ -391,7 +396,9 @@ export default function App() {
         title="Device sync"
         icon={Cloud}
       >
-        <SyncSettings />
+        <Suspense fallback={<span role="status">Opening device sync…</span>}>
+          <SyncSettings />
+        </Suspense>
       </Drawer>
       <Drawer
         open={settingsOpen}

@@ -46,7 +46,7 @@ export default defineConfig({
           if (!root) throw new Error(`Missing entry for size check: ${entry}`);
           include(root.fileName);
         }
-        budget("Play JavaScript (gzip)", total, 200);
+        budget("Play JavaScript (gzip)", total, 193);
       },
     },
     VitePWA({
@@ -66,13 +66,14 @@ export default defineConfig({
           "favicon.png",
           "favicon-48.png",
           "**/firebase-*.js",
+          "assets/{DiceBox,three}-*.js",
           "assets/GaryCompanion-*.{js,css}",
           "assets/Gary*-*.{jpg,png}",
         ],
         manifestTransforms: [
           async (entries) => {
             const bytes = entries.reduce((sum, entry) => sum + entry.size, 0);
-            budget("Offline install", bytes, 1920);
+            budget("Offline install", bytes, 1420);
             const icons = entries.filter((entry) =>
               /(?:^|\/)(?:favicon[^/]*|icon-\d+|apple-touch-icon)\.(?:png|ico)$/.test(
                 entry.url,
@@ -92,6 +93,16 @@ export default defineConfig({
         // waiting worker take this page so Reload can refresh into it.
         clientsClaim: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && /\/assets\/(?:DiceBox|three)-[^/]+\.js$/.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "animated-dice",
+              matchOptions: { ignoreVary: true },
+              expiration: { maxEntries: 4 },
+            },
+          },
           // The lazy chunk, its stylesheet and artwork share a bounded cache.
           {
             urlPattern: ({ sameOrigin, url }) =>

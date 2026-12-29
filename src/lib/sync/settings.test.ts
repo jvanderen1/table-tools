@@ -33,6 +33,10 @@ vi.mock("./firebase", () => ({
       return () => {};
     },
     cloud: () => ({ watch, commit }),
+    journal(_user: unknown, notify: (state: string) => void) {
+      notify("error");
+      return () => {};
+    },
   }),
 }));
 
@@ -58,6 +62,7 @@ it("waits for opt-in, lets the player resolve conflicts, and protects the local 
   await loadStore();
   const sheet = JSON.stringify({ ...JSON.parse(defaults.sheet), hp: 62 });
   storeSet(prefix + "sheet", sheet);
+  const { SyncButton } = await import("../../SyncButton");
   const { SyncSettings } = await import("../../SyncSettings");
   render(createElement(SyncSettings));
   const google = await screen.findByRole("button", { name: "Sign in with Google" });
@@ -71,6 +76,8 @@ it("waits for opt-in, lets the player resolve conflicts, and protects the local 
   fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
   fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
   await screen.findByText("Conflict");
+  const compact = render(createElement(SyncButton, { compact: true, onOpen: vi.fn() }));
+  expect(compact.container.textContent).toBe("Review");
   expect(screen.getByText("62")).toBeTruthy();
   expect(screen.getByText("21")).toBeTruthy();
   expect(commit).not.toHaveBeenCalled();
@@ -78,13 +85,17 @@ it("waits for opt-in, lets the player resolve conflicts, and protects the local 
   expect(confirm.hasAttribute("disabled")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Keep device" }));
   fireEvent.click(confirm);
-  await screen.findByText("Synced");
+  await waitFor(() => expect(compact.container.textContent).toBe("Synced"));
+  compact.unmount();
+  expect(screen.getByText(/^Confirmed /).tagName).toBe("TIME");
+  expect(screen.getByRole("button", { name: "Retry sync" })).toBeTruthy();
   expect(commit).toHaveBeenCalledWith(1, { ...defaults, sheet });
   const copies: { data: Save }[] = JSON.parse(disk.get(prefix + "journal")!);
   expect(copies.map((row) => JSON.parse(row.data.sheet).hp).sort()).toEqual([21, 62]);
   expect(storeGet("table-tools-sync:enabled")).toBe("1");
   fireEvent.click(screen.getByRole("button", { name: /Sign out/ }));
   await waitFor(() => expect(logout).toHaveBeenCalledOnce());
+  expect(screen.queryByText(/^Confirmed /)).toBeNull();
   expect(unwatch).toHaveBeenCalledOnce();
   expect(storeGet(prefix + "sheet")).toBe(sheet);
   expect(storeGet("table-tools-sync:enabled")).toBeNull();
@@ -100,7 +111,8 @@ it("waits for opt-in, lets the player resolve conflicts, and protects the local 
 it("explains device-only builds without offering a sign-in that cannot work", async () => {
   vi.resetModules();
   vi.stubEnv("VITE_FIREBASE_CONFIG", "");
-  const { SyncSettings, SyncButton } = await import("../../SyncSettings");
+  const { SyncButton } = await import("../../SyncButton");
+  const { SyncSettings } = await import("../../SyncSettings");
   render(createElement(SyncButton, { onOpen: vi.fn() }));
   render(createElement(SyncSettings));
   expect(screen.getByText("Device only")).toBeTruthy();

@@ -1,8 +1,8 @@
 /** @vitest-environment happy-dom */
 import { createElement } from "react";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { animatedDice, prepareDice } from "./diceEngine";
+import { animatedDice, prepareDice, useOfflineDice } from "./diceEngine";
 import { DiceShow } from "./DiceShow";
 
 const initialize = vi.fn(async () => {});
@@ -24,6 +24,7 @@ vi.mock("@3d-dice/dice-box-threejs/src/DiceBox.js", () => ({
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
@@ -122,6 +123,39 @@ it("prepares the engine without initializing a canvas", async () => {
   await vi.dynamicImportSettled();
   expect(initialize).not.toHaveBeenCalled();
 });
+
+it("limits retries to the missing file and stops when motion is disabled", async () => {
+  vi.useFakeTimers();
+  const serviceWorker = Object.assign(new EventTarget(), { controller: {} });
+  vi.stubGlobal("navigator", { serviceWorker, onLine: true });
+  vi.stubGlobal("caches", {
+    match: async (url: string) => (url.includes("/three-") ? new Response() : undefined),
+  });
+  const request = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline"));
+  vi.stubGlobal("fetch", request);
+  const map = document.createElement("script");
+  map.type = "importmap";
+  map.textContent = JSON.stringify({
+    imports: { dice: "/assets/DiceBox-v1.js", three: "/assets/three-v1.js" },
+  });
+  document.head.append(map);
+  try {
+    const view = renderHook(useOfflineDice, { initialProps: true });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(request.mock.calls.map(([url]) => url)).toEqual(
+      Array(3).fill("/assets/DiceBox-v1.js"),
+    );
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(4);
+    view.rerender(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(request).toHaveBeenCalledTimes(4);
+  } finally {
+    map.remove();
+  }
+});
+
 it("never animates a partial pool, including percentile pairs", () => {
   const dice = (count: number, sides: number) =>
     Array.from({ length: count }, () => ({ sides, value: 1 }));

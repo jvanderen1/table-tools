@@ -48,7 +48,7 @@ Use Cinzel (`font-display`) for names and major headings. Use Inter for card lab
 | `Reserved`                       | A one-line slot for a result that sometimes appears                                   |
 | `Accordion`                      | Secondary controls that stay on the page                                              |
 | `Drawer`                         | Long reference or settings. Escape and the scrim close it                             |
-| `ToolCard`, `BackLink`           | Home card and the way back to the list                                                |
+| `TableDisplayLink`               | Open Gary’s read-only view from the desktop header or More on a phone                 |
 | `UndoBar`                        | Any tracker that should undo in one tap                                               |
 
 ## Adding a screen

@@ -9,18 +9,14 @@ import {
 } from "./lib/dicePrefs";
 import { Eyebrow, IconButton, Stack, Text, ToggleButton, Segmented } from "./ui";
 import { syncAvailable } from "./lib/sync";
-import { usePersistentState } from "./lib/usePersistentState";
 import {
   setIdleMotion,
   setPortraitMode,
   useIdleMotion,
   usePortraitMode,
   useStillPoses,
-} from "./tools/gary-grapplesauce-combat/portraitMode";
-import {
-  setShowFavorites,
-  useShowFavorites,
-} from "./tools/gary-grapplesauce-combat/rules/useFavoritePins";
+} from "./gary/portraitMode";
+import { setShowFavorites, useShowFavorites } from "./gary/rules/useFavoritePins";
 import { SyncSettings } from "./SyncSettings";
 
 export function SettingsPanel() {
@@ -29,7 +25,6 @@ export function SettingsPanel() {
       {!syncAvailable && <SyncSettings />}
       <GarySettings />
       <DiceSettings />
-      <LaunchSettings />
     </Stack>
   );
 }
@@ -92,31 +87,6 @@ function GarySettings() {
         </ToggleButton>
       </div>
     </section>
-  );
-}
-
-function LaunchSettings() {
-  const [resume, setResume] = usePersistentState("resume-last-tool", false);
-  return (
-    <div className="flex items-center gap-3 border-t border-line pt-3">
-      <div className="min-w-0 flex-1">
-        <p id="resume-label" className="text-sm font-medium text-ink">
-          Resume last tool on launch
-        </p>
-        <p id="resume-help" className="mt-1 text-xs leading-5 text-muted">
-          Opens your last tab when you launch the installed app.
-        </p>
-      </div>
-      <ToggleButton
-        pressed={resume}
-        aria-labelledby="resume-label"
-        aria-describedby="resume-help"
-        onClick={() => setResume(!resume)}
-        className="h-11 w-16 shrink-0 text-sm"
-      >
-        {resume ? "On" : "Off"}
-      </ToggleButton>
-    </div>
   );
 }
 

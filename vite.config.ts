@@ -22,7 +22,7 @@ export default defineConfig({
     tailwindcss(),
     {
       name: "play-download-budget",
-      // Count each static dependency once, including the lazy tool and Play entries.
+      // Count each static dependency once, including the sheet and Play entries.
       writeBundle(_, bundle) {
         const files = new Set<string>();
         let total = 0;
@@ -35,11 +35,7 @@ export default defineConfig({
           total += gzipSync(chunk.code).byteLength;
           chunk.imports.forEach(include);
         }
-        for (const entry of [
-          "/index.html",
-          "/gary-grapplesauce-combat/Tool.tsx",
-          "/gary-grapplesauce-combat/screens/Play.tsx",
-        ]) {
+        for (const entry of ["/index.html", "/gary/Tool.tsx", "/gary/screens/Play.tsx"]) {
           const root = Object.values(bundle).find(
             (c) => c.type === "chunk" && c.facadeModuleId?.endsWith(entry),
           );

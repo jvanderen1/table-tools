@@ -1,14 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { redoNext, toggleFavorites } from "./history";
 
-const gary = "./#/tools/gary-grapplesauce-combat/";
 const dice = (page: Page) => page.getByRole("button", { name: /^Dice\b/ });
 const tray = (page: Page) => page.getByRole("dialog", { name: "Dice", exact: true });
 
 test.use({ reducedMotion: "reduce", serviceWorkers: "block" });
 
 async function openSheet(page: Page) {
-  await page.goto(gary + "play");
+  await page.goto("./#/play");
   await expect(
     page.getByRole("button", { name: "Guided plans", exact: true }),
   ).toBeVisible();
@@ -196,7 +195,7 @@ for (const [desktop, phone] of [
     await dice(page).click();
     await expect(tray(page)).toBeHidden();
     for (const [path, ready] of modes(page)) {
-      await page.goto(gary + path);
+      await page.goto(`./#/${path}`);
       await expect(ready).toBeVisible();
       await expect(page.getByRole("tab", { selected: true }).first()).toHaveText(
         width < 1024 && ["gear", "rest", "bio"].includes(path)
@@ -215,7 +214,7 @@ test("a short phone keeps the main HP, Status and Rest controls above the toolba
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 667 });
-  await page.goto(gary + "hp");
+  await page.goto("./#/hp");
   const toolbar = page.getByRole("group", { name: "History and dice" });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const fits = async (control: ReturnType<typeof button>) => {
@@ -237,7 +236,7 @@ test("a short phone keeps the main HP, Status and Rest controls above the toolba
   await expect(steps).toHaveCount(5);
   for (const step of await steps.all()) await fits(step);
   await fits(button("Take 12 damage"));
-  await page.goto(gary + "status");
+  await page.goto("./#/status");
   await expect(page.getByRole("region", { name: "Limited uses" })).toBeHidden();
   await fits(button("Add a grapple"));
   await fits(button("Blinded"));
@@ -470,7 +469,7 @@ test("a check can be inspected after leaving Roll without spending Swagger again
 
 test("all trained checks fit above the toolbar on a short phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 667 });
-  await page.goto(gary + "roll/skills");
+  await page.goto("./#/roll/skills");
   const skills = page.getByRole("region", { name: "Skill checks" });
   await expect(skills.getByRole("button")).toHaveCount(5);
   await page.evaluate(async () => {
@@ -656,7 +655,7 @@ test("the Table display follows motion preferences and pauses behind the viewer"
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 667 });
-  await page.goto(gary + "display");
+  await page.goto("./#/display");
   const actor = garyAvatar(page);
   await page.getByRole("button", { name: "Live pose" }).click();
   await expectFigureMotion(actor, "still");
@@ -719,7 +718,7 @@ test("Gary waits for each strike call and stays quiet on damage and history", as
 
 test("a hit plays once and leaves Gary in the right stance", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto(gary + "hp");
+  await page.goto("./#/hp");
   await reactions(page, "Full body");
   const figure = garyAvatar(page).locator("svg[data-stance]");
   await expect(figure).toHaveAttribute("data-stance", "ready");
@@ -760,7 +759,7 @@ test("Gary stops breathing at death and resumes when undo restores exhaustion", 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto(gary + "status");
+  await page.goto("./#/status");
   await reactions(page, "Portrait");
   const actor = garyAvatar(page);
   const pose = actor.locator("svg[data-stance]");
@@ -858,7 +857,7 @@ test("the production sheet matches the reviewed layouts", async ({ page, isMobil
   await compare("armor");
   await armor.getByRole("button", { name: "Close" }).click();
   for (const [path, ready] of modes(page)) {
-    await page.goto(gary + path);
+    await page.goto(`./#/${path}`);
     await expect(ready).toBeVisible();
     await compare(path.replace("/", "-"));
     if (path === "gear") {

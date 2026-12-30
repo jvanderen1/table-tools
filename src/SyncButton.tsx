@@ -92,7 +92,7 @@ export function SyncButton({
       onClick={onOpen}
       className={cx(
         "inline-flex h-11 shrink-0 items-center justify-center rounded-lg hover:bg-raised",
-        compact ? "w-11" : "min-w-24 px-2",
+        compact ? "w-9 min-w-[44px] whitespace-nowrap" : "min-w-24 px-2",
       )}
     >
       <SyncIndicator status={status} compact={compact} />

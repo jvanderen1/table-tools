@@ -1,17 +1,8 @@
-import { DEFAULT_BIO } from "../../tools/gary-grapplesauce-combat/rules/bio";
-import { validStats } from "../../tools/gary-grapplesauce-combat/rules/sessionStats";
-import {
-  DEFAULT_INVENTORY,
-  normalizeInventory,
-} from "../../tools/gary-grapplesauce-combat/rules/inventoryData";
-import {
-  DEFAULT_SHEET,
-  normalizeSheet,
-} from "../../tools/gary-grapplesauce-combat/rules/sheet";
-import {
-  ROLL_LOG_MAX,
-  type RollLogEntry,
-} from "../../tools/gary-grapplesauce-combat/rules/rollLog";
+import { DEFAULT_BIO } from "../../gary/rules/bio";
+import { validStats } from "../../gary/rules/sessionStats";
+import { DEFAULT_INVENTORY, normalizeInventory } from "../../gary/rules/inventoryData";
+import { DEFAULT_SHEET, normalizeSheet } from "../../gary/rules/sheet";
+import { ROLL_LOG_MAX, type RollLogEntry } from "../../gary/rules/rollLog";
 import { replaceSavedValue, storeGet } from "../kv";
 
 import {

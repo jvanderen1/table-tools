@@ -5,21 +5,18 @@ import { compare } from "./sync/compare";
 import { defaults, validSection } from "./sync/data";
 import { checkedEntry } from "./sync/journal";
 import { labels, prefix, sections, validPins, type Section } from "./sync/sections";
-import { tabFor } from "../tools/gary-grapplesauce-combat/pages";
-import {
-  normalizeSheet,
-  DEFAULT_SHEET,
-} from "../tools/gary-grapplesauce-combat/rules/sheet";
+import { tabFor } from "../gary/pages";
+import { normalizeSheet, DEFAULT_SHEET } from "../gary/rules/sheet";
 import {
   COINS,
   normalizeInventory,
   EFFECT_TARGETS,
   type Inventory,
-} from "../tools/gary-grapplesauce-combat/rules/inventoryData";
-import { inventoryHistory } from "../tools/gary-grapplesauce-combat/rules/inventoryHistory";
-import { DAMAGE_TYPES } from "../tools/gary-grapplesauce-combat/rules/damage";
-import { ACTION_PARTS } from "../tools/gary-grapplesauce-combat/rules/ability";
-import { DEFAULT_BIO } from "../tools/gary-grapplesauce-combat/rules/bio";
+} from "../gary/rules/inventoryData";
+import { inventoryHistory } from "../gary/rules/inventoryHistory";
+import { DAMAGE_TYPES } from "../gary/rules/damage";
+import { ACTION_PARTS } from "../gary/rules/ability";
+import { DEFAULT_BIO } from "../gary/rules/bio";
 
 const RECOVERY = "meta:before-restore";
 const titles = {
@@ -206,6 +203,7 @@ function upgradeLegacy(data: FileData) {
   }
 }
 function validEntry(key: string, raw: string) {
+  // Backups from the old tool picker can include both launch preferences.
   if (key === "table-tools:last-tool") return raw === "gary-grapplesauce-combat";
   if (key === "table-tools:resume-last-tool") return raw === "true" || raw === "false";
   if (!key.startsWith(prefix)) return false;
@@ -309,7 +307,7 @@ export function parseBackup(text: string): BackupFile {
     typeof file.exportedAt !== "string" ||
     !Number.isFinite(Date.parse(file.exportedAt))
   )
-    throw new Error("That isn’t a supported Table Tools backup.");
+    throw new Error("That isn’t a supported Gary Grapplesauce backup.");
   if (record(file.data)) {
     try {
       upgradeLegacy(file.data);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createBackup, savedKeys } from "./backup";
+import { backupFileName, createBackup, savedKeys } from "./backup";
 
 import {
   parseBackup,
@@ -49,9 +49,23 @@ describe("backups", () => {
     expect(savedKeys()).toEqual(["table-tools:gary-grapplesauce-combat:sheet"]);
   });
 
+  it("names new files for Gary and reads backups with the original launch settings", () => {
+    expect(backupFileName()).toMatch(
+      /^\d{4}-\d{2}-\d{2} Gary Grapplesauce Backup\.json$/,
+    );
+    const data = {
+      "table-tools:last-tool": "gary-grapplesauce-combat",
+      "table-tools:resume-last-tool": "true",
+      [prefix + "tab"]: JSON.stringify("roll/skills"),
+    };
+    expect(parseBackup(file(data)).data).toEqual(data);
+  });
+
   it("rejects a file that is not a backup", () => {
     expect(() => parseBackup("not json")).toThrow(/valid backup text/);
-    expect(() => parseBackup('{"app":"other","data":{}}')).toThrow(/Table Tools backup/);
+    expect(() => parseBackup('{"app":"other","data":{}}')).toThrow(
+      /Gary Grapplesauce backup/,
+    );
     expect(() => parseBackup(file({ other: "x" }))).toThrow(/Unexpected entry/);
   });
 });

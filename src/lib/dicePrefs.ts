@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { storeGet, storeSet } from "./kv";
+import { prefix } from "./sync/sections";
 
 /** Shortest time the dice linger after they land. Stay waits for dismissal or the next throw. */
 export const DICE_HOLD_MIN = 1;
@@ -18,9 +19,9 @@ export type DicePrefs = {
   hold: DiceHold;
 };
 
-const MOTION_KEY = "table-tools:gary-grapplesauce-combat:dice-motion";
-const SOUND_KEY = "table-tools:gary-grapplesauce-combat:dice-sound";
-const HOLD_KEY = "table-tools:gary-grapplesauce-combat:dice-hold";
+const MOTION_KEY = prefix + "dice-motion";
+const SOUND_KEY = prefix + "dice-sound";
+const HOLD_KEY = prefix + "dice-hold";
 
 const listeners = new Set<() => void>();
 

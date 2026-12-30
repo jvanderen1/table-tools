@@ -5,4 +5,4 @@ playwright-report
 test-results
 package-lock.json
 .jj
-src/tools/gary-grapplesauce-combat/art/Gary-hand.json
+src/gary/art/Gary-hand.json

@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "table-tools",
+      "name": "gary-grapplesauce",
       "dependencies": {
         "@3d-dice/dice-box-threejs": "github:3d-dice/dice-box-threejs#6945e0068eae27f22acd26debdb70f6ef2fd6063",
         "@fontsource-variable/cinzel": "^5.3.0",

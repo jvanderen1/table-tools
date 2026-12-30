@@ -1,20 +1,12 @@
-# table-tools
+# Gary Grapplesauce
 
-Phone-friendly D&D (and other) **table play aids** — combat decision trees, trackers, cheat sheets — hosted on GitHub Pages so you can open them mid-session.
-
-|                   |                                                                                          |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| Table             | [jvanderen1.github.io/table-tools](https://jvanderen1.github.io/table-tools/)            |
-| Gary Grapplesauce | [combat tool](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat) |
-| Source            | [github.com/jvanderen1/table-tools](https://github.com/jvanderen1/table-tools)           |
-
-Character and UI context for that tool: [`src/tools/gary-grapplesauce-combat/README.md`](./src/tools/gary-grapplesauce-combat/README.md).
+[Open Gary’s sheet](https://jvanderen1.github.io/table-tools/) to run a turn, track HP and Moxie, roll dice or check gear. Gary is a level 9 Squared Circle pugilist. His [character notes and rules](./src/gary/README.md) explain his moves, equipment and reactions.
 
 ## Use at the table
 
-Open [Table Tools](https://jvanderen1.github.io/table-tools/) on your phone. [Gary’s sheet](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat) resumes the last tab you used. Bookmark [Play](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/play) or [Skill checks](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/roll/skills) to start there every time. Back and Forward keep your current turn in place.
+The first visit opens **Play**. After that, opening the site or launching the installed app brings you back to the last tab you used on that device. Back and Forward keep your current turn in place.
 
-Each tab has a hash route that works on GitHub Pages. Append `/play`, `/hp`, `/hp/heal`, `/roll`, `/roll/checks`, `/roll/skills`, `/status`, `/rest`, `/gear` or `/bio` to the sheet link. HP opens Damage and Roll opens Saves.
+To start on a specific page every time, bookmark [Play](https://jvanderen1.github.io/table-tools/#/play), [HP](https://jvanderen1.github.io/table-tools/#/hp), [Skill checks](https://jvanderen1.github.io/table-tools/#/roll/skills) or any other tab. Older links under `#/tools/gary-grapplesauce-combat` still work.
 
 ### Sync Gary between devices
 
@@ -34,7 +26,7 @@ When both devices change the same section, tap **Review** on a phone or **Confli
 
 Open **Device sync** to check when the cloud last confirmed your sheet in this session. History saves sync separately. You can keep playing offline. Sync resumes when you reconnect. Restoring a backup pauses sync until you sign in again.
 
-For a second screen, open [Table display](https://jvanderen1.github.io/table-tools/#/tools/gary-grapplesauce-combat/display) on the laptop after signing in. Use your phone to play. The display shows combat stats, turn availability, conditions, buffs and the latest roll. Exit returns to the last tab on that device.
+For a second screen, open [Table display](https://jvanderen1.github.io/table-tools/#/display) on the laptop after signing in. Use your phone to play. The display shows combat stats, turn availability, conditions, buffs and the latest roll. Exit returns to the last tab on that device.
 
 Open **History → Sessions** to start tracking a game. End the session to save the totals. **History → Saves** lets you name a checkpoint, compare it with the current sheet and restore selected sections. Each account keeps up to ten checkpoints and ten finished recaps.
 
@@ -42,7 +34,7 @@ Open **History → Sessions** to start tracking a game. End the session to save 
 
 - A service worker (`vite-plugin-pwa`, `vite.config.ts`) precaches the app, icons, and fonts, so once opened it loads with no connection. `src/UpdatePrompt.tsx` checks for a new version on launch, whenever the app comes back to the foreground, and every five minutes while it stays open. The timer stops in the background so a long session does not keep the radio awake. If you haven’t tapped anything yet it reloads straight into the new version; otherwise a “New version ready · Reload” banner waits for you, so a reload never lands mid-fight. Saved data survives either way.
 - Fonts are self-hosted (`@fontsource-variable/*`), no Google Fonts call.
-- Tool state lives in IndexedDB under `table-tools:*`. The first open copies anything still in `localStorage` and leaves those old keys in place. The app asks the browser to keep the origin (`navigator.storage.persist()`). If a write fails, a banner stays up until you reload. Open **Backup** to save a JSON file or copy the backup as text. Add the site to the Home Screen on iOS so Safari doesn’t clear it after a week unused.
+- Gary’s saves still use the original `table-tools:*` keys in IndexedDB. Older backup files still work. The first open copies anything still in `localStorage` and leaves those old keys in place. The app asks the browser to keep the origin (`navigator.storage.persist()`). If a write fails, a banner stays up until you reload. Open **Backup** to save a JSON file or copy the backup as text. Add the site to the Home Screen on iOS so Safari doesn’t clear it after a week unused.
 
 **Restoring a backup**
 
@@ -57,7 +49,7 @@ bun install
 bun run dev
 ```
 
-Checks run on every push and pull request (`.github/workflows/ci.yml`):
+[Check](./.github/workflows/ci.yml) runs on pull requests and pushes to `main`.
 
 ```bash
 bun run lint          # oxlint
@@ -74,7 +66,7 @@ The first end-to-end run needs `bun --bun playwright install chromium`. To run t
 
 The layout tests check tap targets, alignment and horizontal overflow from 320 to 1280 pixels wide. On Linux, a production build with `VITE_FIREBASE_CONFIG` also compares the sheet with the screenshots in `e2e/visuals`. If a comparison fails, download the `layout-review` artifact from the Check run. Compare the expected image, the new screenshot and the highlighted differences. For an intentional change, replace only the affected reference images with the reviewed screenshots and rerun the checks.
 
-This repo uses colocated Jujutsu and Git. Use `jj describe` and `jj new` for day-to-day changes. [Publish](#publish) explains how to send a change for review.
+If you use Jujutsu alongside Git, use `jj describe` and `jj new` for day-to-day changes. [Publish](#publish) explains how to send a change for review.
 
 ```bash
 # first clone only — if you already have the git repo:
@@ -83,21 +75,13 @@ jj git init --colocate
 
 ### Page loading
 
-Home loads the catalog. Opening a tool loads its shared controls and the requested page. Gary’s sheet prepares Play, HP, Roll and Status during idle time. Hover, keyboard focus and touch-down start loading the corresponding page. Rest, Gear and Bio wait for one of those signals or a direct visit. The service worker still caches every page for offline use.
+`src/App.tsx` starts loading Gary’s sheet while IndexedDB opens. A direct link to Table display loads only the read-only view. The sheet prepares Play, HP, Roll and Status during idle time. Hover, keyboard focus and touch-down start loading the corresponding page. Rest, Gear and Bio wait for one of those signals or a direct visit. The service worker still caches every page for offline use.
 
-Keep screen imports in `src/tools/gary-grapplesauce-combat/pages.ts` dynamic. The HP and Roll subpages share their parent’s code. Vite’s experimental [chunk import map](https://vite.dev/guide/features#chunk-import-map-optimization) lets a page change its filename without forcing new filenames for every file that imports it.
-
-## Add another Cursor-generated tool
-
-```bash
-bun run new-tool -- <kebab-case-id>
-```
-
-Then edit `src/tools/<id>/Tool.tsx` and `meta.ts`. Full notes in [AGENTS.md](./AGENTS.md).
+Keep screen imports in `src/gary/pages.ts` dynamic. The HP and Roll subpages share their parent’s code. Vite’s experimental [chunk import map](https://vite.dev/guide/features#chunk-import-map-optimization) lets a page change its filename without forcing new filenames for every file that imports it.
 
 ## Publish
 
-`main` is protected. Push a feature bookmark and open a pull request against `main`. For example, to publish a change on `my-feature` for the first time, run
+`main` is protected. Push a feature branch and open a pull request against `main`. With Jujutsu, publish a new bookmark like this.
 
 ```bash
 jj bookmark create my-feature -r @

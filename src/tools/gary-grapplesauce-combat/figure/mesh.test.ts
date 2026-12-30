@@ -5,6 +5,7 @@ import { DEFAULT_SHEET } from "../rules/sheet";
 import { conditionFor } from "../rules/reactions";
 import type { Reaction } from "../rules/reactions";
 import { Mesh, skeleton, stride } from "./mesh";
+import { swingTrack } from "./swing";
 import { rasterize } from "./raster";
 
 function distance(a: number[], b: number[]) {
@@ -225,6 +226,7 @@ describe("Gary's 3D motion", () => {
       const feet = () =>
         boots.map((i) => [mesh.vertices[i], mesh.vertices[i + 1], mesh.vertices[i + 2]]);
       const start = feet();
+      const track = swingTrack((t) => poseAt("ready", action, t), timing[action].ms);
       const indices = mesh.indices.slice(0, mesh.count);
       for (let step = 0; step <= 20; step++) {
         const pose = poseAt("ready", action, step / 20);
@@ -238,7 +240,7 @@ describe("Gary's 3D motion", () => {
           expect(distance(hip, knee)).toBeCloseTo(184);
           expect(distance(knee, ankle)).toBeCloseTo(184);
         }
-        mesh.update(pose);
+        mesh.update(pose, false, false, track(step / 20));
         expect(mesh.count).toBeLessThanOrEqual(mesh.indices.length);
         expect(mesh.used * stride).toBeLessThanOrEqual(mesh.vertices.length);
         expect(mesh.vertices.subarray(0, mesh.used * stride).every(Number.isFinite)).toBe(
@@ -272,6 +274,47 @@ describe("Gary's 3D motion", () => {
         expect(
           small.vertices.subarray(0, small.used * stride).every(Number.isFinite),
         ).toBe(true);
+      }
+    }
+  });
+
+  it("preserves each hand’s silhouette when simplifying the full-body thumbnail", () => {
+    // Paint the hands different colours to measure the visible area of each
+    // through the depth buffer, even when they cross in front of the towel.
+    const paint = new Uint8ClampedArray(896 * 1200 * 4);
+    for (let y = 702; y < 795; y++) {
+      for (let x = 90; x < 209; x++) {
+        paint[4 * (896 * y + x)] = 255;
+        paint[4 * (896 * y + 910 - x) + 1] = 255;
+      }
+    }
+    const width = 112,
+      height = 150;
+    const depth = new Float32Array(width * height);
+    const render = (mesh: Mesh) => {
+      const pixels = new Uint8ClampedArray(4 * depth.length);
+      rasterize(mesh, paint, width, height, pixels, depth);
+      return pixels;
+    };
+    const full = new Mesh(),
+      small = new Mesh(true);
+    for (const pose of [
+      poseAt("ready", "grapple", timing.grapple.peak),
+      poseAt("ready", "grapple", 0.61),
+      poseAt("ready", "punch", timing.punch.peak),
+      poseAt("sick", null, 1),
+    ]) {
+      const a = render(full.update(pose));
+      const b = render(small.update(pose));
+      for (const channel of [0, 1]) {
+        let both = 0,
+          either = 0;
+        for (let i = channel; i < a.length; i += 4) {
+          if (a[i] || b[i]) either++;
+          if (a[i] && b[i]) both++;
+        }
+        expect(both).toBeGreaterThan(150);
+        expect(both / either).toBeGreaterThan(0.9);
       }
     }
   });

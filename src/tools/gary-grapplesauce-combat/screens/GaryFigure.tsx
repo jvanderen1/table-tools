@@ -3,6 +3,7 @@ import { canBreathe, poseAt, timing, type Pose } from "../rules/poses";
 import type { GaryCondition, Reaction } from "../rules/reactions";
 import type { Cue } from "../useReaction";
 import { breathe } from "../figure/idle";
+import { swingTrack, type Swing } from "../figure/swing";
 import { stage } from "../figure/stage";
 
 const colours: Record<Reaction, string> = {
@@ -114,7 +115,13 @@ export function GaryFigure({
   const painter = useRef<ReturnType<typeof stage>>(undefined);
   const { stance, bloodied, exhaustion } = health;
   const otherHand = cue?.otherHand;
-  const motion = useRef<{ cue: Cue | null; pose?: Pose; from?: Pose }>({ cue: null });
+  const motion = useRef<{
+    cue: Cue | null;
+    pose?: Pose;
+    from?: Pose;
+    swing?: Swing;
+    track?: ReturnType<typeof swingTrack>;
+  }>({ cue: null });
   useLayoutEffect(() => {
     if (!texture || !host.current) return;
     const instance = stage(host.current, texture, portrait, large, still);
@@ -134,23 +141,22 @@ export function GaryFigure({
     if (state.cue !== cue) {
       state.from = state.pose ?? cue?.from;
       state.cue = cue;
+      state.track = undefined;
     }
     const condition = { stance, bloodied, exhaustion };
+    const from = still ? undefined : state.from;
+    const at = (time: number) =>
+      poseAt(stance, action, time, from, otherHand, condition, large);
+    if (!action || portrait) state.track = undefined;
+    else if (!state.track) {
+      state.track = swingTrack(at, timing[action].ms, still ? undefined : state.swing);
+    }
     const draw = (pose: Pose) => {
       state.pose = pose;
-      render(pose, bloodied);
+      state.swing = action ? state.track?.(progress) : undefined;
+      render(pose, bloodied, state.swing);
     };
-    draw(
-      poseAt(
-        stance,
-        action,
-        progress,
-        still ? undefined : state.from,
-        otherHand,
-        condition,
-        large,
-      ),
-    );
+    draw(at(progress));
     if (
       !action &&
       !still &&

@@ -32,7 +32,7 @@ describe("useUndoableState", () => {
   it("preserves usable Undo steps if another saved step is damaged", () => {
     const step = { id: "1", label: "Roll", at: 23, key: "turn", state: 0 };
     localStorage.setItem(
-      "table-tools:damaged-history",
+      "table-tools:gary-grapplesauce-combat:damaged-history",
       JSON.stringify({ past: [step, null, 5, {}], future: false }),
     );
     const { result } = renderHook(() =>
@@ -45,7 +45,7 @@ describe("useUndoableState", () => {
   });
 
   it("does not re-encode unchanged history on mount and keeps immediate Undo", () => {
-    const key = "table-tools:restored-history";
+    const key = "table-tools:gary-grapplesauce-combat:restored-history";
     const step = { id: "a", label: "Previous", at: 1, key: "qty", state: 3 };
     const raw = JSON.stringify({ past: [step], future: [] }, null, 2);
     localStorage.setItem(key, raw);

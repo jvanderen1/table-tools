@@ -1,15 +1,9 @@
 /** @vitest-environment happy-dom */
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  DEFAULT_SHEET,
-  normalizeSheet,
-} from "../../tools/gary-grapplesauce-combat/rules/sheet";
-import {
-  DEFAULT_INVENTORY,
-  normalizeInventory,
-} from "../../tools/gary-grapplesauce-combat/rules/inventoryData";
-import { DEFAULT_BIO } from "../../tools/gary-grapplesauce-combat/rules/bio";
+import { DEFAULT_SHEET, normalizeSheet } from "../../gary/rules/sheet";
+import { DEFAULT_INVENTORY, normalizeInventory } from "../../gary/rules/inventoryData";
+import { DEFAULT_BIO } from "../../gary/rules/bio";
 import { createBackup } from "../backup";
 import {
   restoreAtomically,
@@ -21,7 +15,7 @@ import {
 } from "../kv";
 import { usePersistentState } from "../usePersistentState";
 import { useUndoableState } from "../useUndoableState";
-import { useFavoritePins } from "../../tools/gary-grapplesauce-combat/rules/useFavoritePins";
+import { useFavoritePins } from "../../gary/rules/useFavoritePins";
 import { cloudData, defaults, prefix, readRevision, reconcile } from "./data";
 import { BASE_KEY } from "./sections";
 import { compare } from "./compare";
@@ -98,15 +92,15 @@ it("hydrates mounted controls, clears affected undo entries and never sends an e
   const describe = () => ({ label: "Edit" });
   const client = localDevice("player");
   const { result } = renderHook(() => ({
-    sheet: useUndoableState("gary-grapplesauce-combat:sheet", DEFAULT_SHEET, {
+    sheet: useUndoableState("sheet", DEFAULT_SHEET, {
       normalize: normalizeSheet,
       describe,
     }),
-    gear: useUndoableState("gary-grapplesauce-combat:inventory", DEFAULT_INVENTORY, {
+    gear: useUndoableState("inventory", DEFAULT_INVENTORY, {
       normalize: normalizeInventory,
       describe,
     }),
-    bio: usePersistentState("gary-grapplesauce-combat:bio", DEFAULT_BIO),
+    bio: usePersistentState("bio", DEFAULT_BIO),
   }));
   expect(client.read()).toEqual(defaults);
   act(() => {

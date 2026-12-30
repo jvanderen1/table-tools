@@ -1,9 +1,10 @@
 import { useLayoutEffect, useState, useRef } from "react";
 import { onReplacement, storeGet, storeSet } from "./kv";
+import { prefix } from "./sync/sections";
 
 /** Saved state that survives refresh. `loadStore()` fills it before the app renders. */
 export function usePersistentState<T>(key: string, defaultValue: T) {
-  const storageKey = `table-tools:${key}`;
+  const storageKey = prefix + key;
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = storeGet(storageKey);

@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { storeGet, storeSet, subscribeWrites } from "../kv";
-import {
-  validStats,
-  type SessionStats,
-} from "../../tools/gary-grapplesauce-combat/rules/sessionStats";
+import { validStats, type SessionStats } from "../../gary/rules/sessionStats";
 import {
   applyLocal,
   readLocal,

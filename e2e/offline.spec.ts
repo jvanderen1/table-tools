@@ -2,16 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.skip(process.env.PLAYWRIGHT_PRODUCTION !== "1", "Requires the built service worker");
 
-test("a first visit to Home caches unopened pages for offline play", async ({
+test("opening Gary at the site root caches unopened pages for offline play", async ({
   page,
   context,
 }) => {
   await page.goto("./");
-  await expect(page.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Attack \+9/ })).toBeVisible();
   const offline = page.getByRole("status", { name: "Offline play" });
   await expect(offline).toHaveText("Ready offline");
   await context.setOffline(true);
-  await page.goto("./#/tools/gary-grapplesauce-combat/bio");
+  await page.goto("./#/bio");
   await page.reload();
   await expect(page.getByText("Personality & biography")).toBeVisible();
   await expect(offline).toHaveText("Ready offline");
@@ -90,7 +90,7 @@ test("offline play keeps the base fonts and caches additional characters on dema
     .toBe(true);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Attack \+9/ })).toBeVisible();
   expect(await loadExtended()).toContain("loaded");
 });
 
@@ -125,7 +125,7 @@ test("losing an unopened module invalidates offline readiness even with a contro
   await expect(status).toHaveText("Offline play unavailable");
 });
 
-const sheet = "./#/tools/gary-grapplesauce-combat/play";
+const sheet = "./#/play";
 
 test("returning after repeated visits checks the worker and saved sheet once", async ({
   page,
@@ -135,8 +135,8 @@ test("returning after repeated visits checks the worker and saved sheet once", a
     "Ready offline",
   );
   for (let i = 0; i < 3; i++) {
-    await page.getByRole("link", { name: "All tools" }).click();
-    await page.getByRole("link", { name: /Gary Grapplesauce/ }).click();
+    await page.getByRole("link", { name: "Table display" }).click();
+    await page.getByRole("link", { name: "Exit display" }).click();
     await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
   }
   const calls = await page.evaluate(async () => {

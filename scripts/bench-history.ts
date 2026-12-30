@@ -1,9 +1,9 @@
 // bun scripts/bench-history.ts
 // Time serialization only. The saved bytes and database transaction are unchanged.
 import { encodeHistory, type HistoryEntry } from "../src/lib/useUndoableState";
-import { DEFAULT_INVENTORY } from "../src/tools/gary-grapplesauce-combat/rules/inventoryData";
-import { DEFAULT_SHEET } from "../src/tools/gary-grapplesauce-combat/rules/sheet";
-import { beginSession } from "../src/tools/gary-grapplesauce-combat/rules/sessionStats";
+import { DEFAULT_INVENTORY } from "../src/gary/rules/inventoryData";
+import { DEFAULT_SHEET } from "../src/gary/rules/sheet";
+import { beginSession } from "../src/gary/rules/sessionStats";
 
 function bench<T>(name: string, snapshot: (n: number) => T) {
   const entries: HistoryEntry<T>[] = Array.from({ length: 240 }, (_, i) => ({

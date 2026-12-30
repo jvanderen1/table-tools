@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { redoNext, toggleFavorites } from "./history";
 
-const gary = "./#/tools/gary-grapplesauce-combat";
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const avatar = (page: Page) =>
   page.getByRole("button", { name: /^View Gary’s full body/ });
@@ -11,7 +10,7 @@ test("tab lists have one stop and arrows explore without changing the page", asy
   page,
   isMobile,
 }) => {
-  await page.goto(gary + "/play");
+  await page.goto("./#/play");
   const main = page.getByRole("tablist", { name: "Main mode" });
   const play = tab(page, "Play");
   const last = tab(page, isMobile ? "More" : "Bio");
@@ -49,7 +48,7 @@ test("tab lists have one stop and arrows explore without changing the page", asy
 
 test("damage and healing steps preview the result before a rest", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 667 });
-  await page.goto(gary + "/hp");
+  await page.goto("./#/hp");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const result = page.getByRole("status", { name: "Resulting hit points" });
   const hp = page.getByRole("meter", { name: "Hit points" });
@@ -104,7 +103,7 @@ test("damage and healing steps preview the result before a rest", async ({ page 
 test("initiative, toolbar and form controls show the appropriate cursor", async ({
   page,
 }) => {
-  await page.goto(gary + "/play");
+  await page.goto("./#/play");
   const initiative = page.getByRole("button", { name: /^Roll initiative/ });
   await expect(initiative).toHaveCSS("cursor", "pointer");
   await expect(initiative.locator("svg").first()).toHaveCSS("cursor", "pointer");
@@ -131,7 +130,7 @@ test("initiative, toolbar and form controls show the appropriate cursor", async 
     "cursor",
     "pointer",
   );
-  await page.goto(gary + "/rest");
+  await page.goto("./#/rest");
   await expect(page.getByRole("checkbox", { name: /Bloodied But Unbowed/i })).toHaveCSS(
     "cursor",
     "pointer",
@@ -141,8 +140,8 @@ test("initiative, toolbar and form controls show the appropriate cursor", async 
 test("the old link opens Play and browser history keeps a strike in progress", async ({
   page,
 }) => {
-  await page.goto(gary);
-  await expect(page).toHaveURL(/\/play$/);
+  await page.goto("./#/tools/gary-grapplesauce-combat");
+  await expect(page).toHaveURL("./#/play");
   await page.getByRole("button", { name: /^Attack \+9/ }).click();
   await page.getByRole("button", { name: "Use my dice" }).click();
   await page.getByRole("button", { name: "Hit", exact: true }).click();
@@ -162,14 +161,14 @@ test("the old link opens Play and browser history keeps a strike in progress", a
 });
 
 test("bookmarks and refresh restore the requested subpage", async ({ page }) => {
-  await page.goto(gary + "/roll/skills");
+  await page.goto("./#/roll/skills");
   const skills = page.getByRole("region", { name: "Skill checks" });
   await expect(skills).toBeVisible();
   await page.reload();
   await expect(skills).toBeVisible();
   await tab(page, "Checks").click();
   await expect(page).toHaveURL(/\/roll\/checks$/);
-  await page.goto(gary + "/hp/heal");
+  await page.goto("./#/hp/heal");
   await expect(page.getByLabel("Healing amount")).toBeVisible();
   await tab(page, "Damage").click();
   await expect(page).toHaveURL(/\/hp$/);
@@ -184,7 +183,7 @@ test("bookmarks and refresh restore the requested subpage", async ({ page }) => 
 test("Gear browses official items, preserves nicknames and saves quantities", async ({
   page,
 }) => {
-  await page.goto(gary + "/gear");
+  await page.goto("./#/gear");
   await page.getByRole("button", { name: "Add item" }).click();
   const catalog = page.getByRole("dialog", { name: "Item catalog" });
   const search = catalog.getByRole("searchbox", { name: "Search items" });
@@ -265,10 +264,10 @@ test.describe("production routes", () => {
         await gate;
         await route.continue();
       });
-      await page.goto(gary + "/display", { waitUntil: "domcontentloaded" });
+      await page.goto("./#/display", { waitUntil: "domcontentloaded" });
       try {
         await expect(
-          page.getByRole("status", { name: "Loading Table Tools" }),
+          page.getByRole("status", { name: "Loading Gary Grapplesauce" }),
         ).toBeVisible();
       } finally {
         release();
@@ -320,7 +319,7 @@ test.describe("production routes", () => {
         )?.[1];
         if (name) requested.add(name);
       });
-      await page.goto(gary + "/play");
+      await page.goto("./#/play");
       const button = (name: string) => page.getByRole("button", { name, exact: true });
       await expect(button("Guided plans")).toBeEnabled();
       const prepare = async (name: string, chunk: string) => {
@@ -366,7 +365,7 @@ test.describe("production routes", () => {
       context,
     }) => {
       const display = await context.newPage();
-      await display.goto(gary + "/display");
+      await display.goto("./#/display");
       const latest = display.getByRole("region", { name: "Latest roll" });
       await expect(latest).toContainText("Waiting for a roll");
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -383,7 +382,7 @@ test.describe("production routes", () => {
         await route.continue();
       });
       try {
-        await page.goto(gary + "/play");
+        await page.goto("./#/play");
         const initiative = page.getByRole("button", { name: /^Roll initiative/ });
         await expect(initiative).toBeEnabled();
         await initiative.click();
@@ -413,7 +412,7 @@ test.describe("production routes", () => {
         if (/\/assets\/DiceBox-[^/]+\.js$/.test(request.url()))
           requests.push(request.url());
       });
-      await page.goto(gary + "/hp");
+      await page.goto("./#/hp");
       const trigger = page.getByRole("button", { name: "Dice", exact: true });
       await expect(trigger).toBeVisible();
       expect(requests).toHaveLength(0);
@@ -444,8 +443,6 @@ test.describe("production routes", () => {
       });
       const signIn = page.getByRole("button", { name: "Sign in", exact: true });
       await page.goto("./");
-      await expect(signIn).toBeVisible();
-      await page.goto(gary + "/play");
       await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
       expect([...requested]).toEqual([]);
       await expect(signIn).toBeVisible();
@@ -463,7 +460,7 @@ test.describe("production routes", () => {
     }) => {
       test.skip(!process.env.VITE_FIREBASE_CONFIG, "Requires a Firebase-enabled build");
       await page.setViewportSize({ width: 320, height: 667 });
-      await page.goto(gary + "/play");
+      await page.goto("./#/play");
       const signIn = page.getByRole("button", { name: "Sign in", exact: true });
       await expect(signIn).toBeInViewport();
       await expect(
@@ -491,7 +488,7 @@ test.describe("production routes", () => {
         await blocked;
         await route.continue();
       });
-      await page.goto(gary + "/play");
+      await page.goto("./#/play");
       await page.getByRole("button", { name: /^Attack \+9/ }).click();
       await page.getByRole("button", { name: "Use my dice" }).click();
       if (isMobile) await tab(page, "More").click();
@@ -522,11 +519,6 @@ test.describe("production routes", () => {
         if (match) requested.add(match[1]!);
       });
       await page.goto("./");
-      const card = page.getByRole("link", { name: /Gary Grapplesauce/ });
-      await expect(card).toBeVisible();
-      expect(requested.has("Tool")).toBe(false);
-      expect(requested.has("Play")).toBe(false);
-      await card.click();
       await expect(page.getByRole("button", { name: "Guided plans" })).toBeVisible();
       await expect
         .poll(() => [...requested], { timeout: 12000 })
@@ -603,7 +595,7 @@ test.describe("production routes", () => {
 test("the catalog supports keyboard entry, custom items and linking a nickname", async ({
   page,
 }) => {
-  await page.goto(gary + "/gear");
+  await page.goto("./#/gear");
   const trigger = page.getByRole("button", { name: "Add item" });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Item catalog" });
@@ -636,7 +628,7 @@ test("the catalog supports keyboard entry, custom items and linking a nickname",
 });
 
 test("previewing an official item doesn’t add it until confirmed", async ({ page }) => {
-  await page.goto(gary + "/gear");
+  await page.goto("./#/gear");
   await page.getByRole("button", { name: "Add item" }).click();
   const dialog = page.getByRole("dialog", { name: "Item catalog" });
   await dialog.getByRole("searchbox").fill("amulet of health");
@@ -654,7 +646,7 @@ test("favorites persist, a pinned skill uses the live roll, and the table has no
   page,
   isMobile,
 }) => {
-  await page.goto(gary + "/play");
+  await page.goto("./#/play");
   await toggleFavorites(page);
   const favorites = page.getByRole("button", { name: "Favorites", exact: true });
   await favorites.click();
@@ -688,7 +680,7 @@ test("favorites persist, a pinned skill uses the live roll, and the table has no
 test("a session survives reload and a long rest can be reversed by section", async ({
   page,
 }) => {
-  await page.goto(gary + "/hp");
+  await page.goto("./#/hp");
   const open = page.getByRole("button", { name: "History", exact: true });
   const panel = page.getByRole("dialog", { name: "History", exact: true });
   const close = panel.getByRole("button", { name: "Close", exact: true });
@@ -706,7 +698,7 @@ test("a session survives reload and a long rest can be reversed by section", asy
   await expect(amount).toHaveValue("12");
   await page.getByRole("button", { name: "Take 12 damage" }).click();
   await expect(hp).toHaveAttribute("aria-valuenow", "91");
-  await page.goto(gary + "/rest");
+  await page.goto("./#/rest");
   await page.getByRole("button", { name: "Long rest" }).click();
   await expect(hp).toHaveAttribute("aria-valuenow", "103");
   // A force reload bypasses the installed app's save-before-reload behavior.
@@ -752,7 +744,7 @@ test("a session survives reload and a long rest can be reversed by section", asy
   await expect(panel.getByRole("button", { name: /Before restoring/ })).toBeVisible();
   await close.click();
   await expect(hp).toHaveAttribute("aria-valuenow", "91");
-  await page.goto(gary + "/display");
+  await page.goto("./#/display");
   await expect(
     page.getByRole("region", { name: "Vitals" }).getByText("91", { exact: true }),
   ).toBeVisible();
@@ -763,7 +755,7 @@ test("Table display shows the full figure in Portrait mode and switches locally 
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 320, height: 667 });
-  await page.goto(gary + "/play");
+  await page.goto("./#/play");
   await page.getByRole("button", { name: "Settings and backup" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await tab(page, "Portrait").click();
@@ -804,11 +796,11 @@ test("two open sheets and a read-only display share saved changes without a relo
   const other = await context.newPage();
   const display = await context.newPage();
   await display.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto(gary + "/hp");
+  await page.goto("./#/hp");
   await expect(hp(page)).toHaveAttribute("aria-valuenow", "103");
-  await other.goto(gary + "/hp");
+  await other.goto("./#/hp");
   await expect(hp(other)).toHaveAttribute("aria-valuenow", "103");
-  await display.goto(gary + "/display");
+  await display.goto("./#/display");
   const vitals = display.getByRole("region", { name: "Vitals" });
   await expect(vitals.getByText("103", { exact: true })).toBeVisible();
   await animate(display).click();
@@ -831,46 +823,96 @@ test("two open sheets and a read-only display share saved changes without a relo
   await expect(page.getByRole("button", { name: "Set Moxie, 4 of 5" })).toBeVisible();
 });
 
-test("only an opted-in installed launch resumes the tool and never traps Home", async ({
+test("the install manifest and browser identify Gary at the same start URL", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const manifest = await page.evaluate(async () => {
+    const url = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href;
+    const response = await fetch(url);
+    const data = await response.json();
+    return { ...data, start: new URL(data.start_url, url).href };
+  });
+  expect(manifest.name).toBe("Gary Grapplesauce");
+  expect(manifest.short_name).toBe("Gary");
+  expect(manifest.start).toBe(new URL("./", page.url()).href);
+  await expect(page).toHaveTitle(manifest.name);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    manifest.description,
+  );
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
+    "content",
+    manifest.short_name,
+  );
+});
+
+test("the site root opens Gary directly and installed launches resume the saved tab", async ({
   page,
   context,
   isMobile,
 }) => {
-  const installed = async () => {
-    const launch = await context.newPage();
-    await launch.addInitScript(() => {
-      Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
-    });
-    return launch;
-  };
-  await page.goto(gary + "/roll/skills");
-  await expect(page.getByRole("region", { name: "Skill checks" })).toBeVisible();
-  const first = await installed();
-  await first.goto("./");
-  await expect(first.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
+  await page.goto("./");
+  await expect(page.getByRole("heading", { name: "Gary Grapplesauce" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Attack \+9/ })).toBeEnabled();
+  await expect(page).toHaveURL("./#/play");
+  await expect(page.getByRole("link", { name: "All tools" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Gary Grapplesauce/ })).toHaveCount(0);
   if (isMobile) await page.getByRole("button", { name: "Settings and backup" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const toggle = page.getByRole("button", { name: "Resume last tool on launch" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  const launch = await installed();
-  await launch.goto("./");
-  await expect(launch.getByRole("region", { name: "Skill checks" })).toBeVisible();
-  await launch.getByRole("link", { name: "All tools" }).click();
-  await expect(launch.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
-  const browser = await context.newPage();
-  await browser.goto("./");
-  await expect(browser.getByRole("link", { name: /Gary Grapplesauce/ })).toBeVisible();
-  const direct = await installed();
-  await direct.goto(gary + "/hp");
-  await expect(direct.getByLabel("Damage amount")).toBeVisible();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings.getByRole("button", { name: "Show Favorites" })).toBeVisible();
+  await expect(settings.getByText("Resume last tool on launch")).toHaveCount(0);
+  await settings.getByRole("button", { name: "Close" }).click();
+  await tab(page, "Roll").click();
+  await tab(page, "Skills").click();
+  await expect(page.getByRole("region", { name: "Skill checks" })).toBeVisible();
+
+  for (const installed of [false, true]) {
+    const launch = await context.newPage();
+    if (installed)
+      await launch.addInitScript(() => {
+        Object.defineProperty(navigator, "standalone", {
+          value: true,
+          configurable: true,
+        });
+      });
+    await launch.goto("./");
+    await expect(launch.getByRole("region", { name: "Skill checks" })).toBeVisible();
+    await expect(launch).toHaveURL("./#/roll/skills");
+    if (installed) {
+      await launch.goto("./#/hp");
+      await expect(launch.getByLabel("Damage amount")).toBeVisible();
+    }
+    await launch.close();
+  }
 });
+
+test("legacy links open the requested page and display exits to the saved sheet", async ({
+  page,
+}) => {
+  const old = "./#/tools/gary-grapplesauce-combat";
+  await page.goto("./#/roll/skills");
+  await expect(page.getByRole("region", { name: "Skill checks" })).toBeVisible();
+  await page.goto(old);
+  await expect(page).toHaveURL("./#/roll/skills");
+  await page.goto(old + "/hp/heal");
+  await expect(page.getByLabel("Healing amount")).toBeVisible();
+  await expect(page).toHaveURL("./#/hp/heal");
+  await page.goto(old + "/display");
+  await expect(page.getByRole("main", { name: "Table display" })).toBeVisible();
+  await expect(page).toHaveURL("./#/display");
+  await expect(page.locator("[data-combat-toolbar]")).toHaveCount(0);
+  await page.getByRole("link", { name: "Exit display" }).click();
+  await expect(page.getByLabel("Healing amount")).toBeVisible();
+  await expect(page).toHaveURL("./#/hp/heal");
+});
+
 test("inventory search, filters and quantity controls fit a short phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 667 });
-  await page.goto(gary + "/gear");
+  await page.goto("./#/gear");
   const search = page.getByRole("searchbox", { name: "Search inventory" });
   const quantity = page.getByRole("button", { name: "Quantity of Lifting Belt, 1" });
   await search.fill("hill giant");
@@ -901,7 +943,7 @@ test("a short phone can review a target and remove an effect from the status sum
   await page.setViewportSize({ width: 320, height: 667 });
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true });
-  await page.goto(gary + "/status");
+  await page.goto("./#/status");
   await button("Add a grapple").click();
   await button("Grappled").click();
   await tab(page, "Play").click();
@@ -942,7 +984,7 @@ test("a short phone can review a target and remove an effect from the status sum
 test("Roll resumes the last group locally and an explicit saves link wins", async ({
   page,
 }) => {
-  await page.goto(gary + "/roll/skills");
+  await page.goto("./#/roll/skills");
   await expect(tab(page, "Skills")).toHaveAttribute("aria-selected", "true");
   await tab(page, "Status").click();
   await page.reload();
@@ -952,7 +994,7 @@ test("Roll resumes the last group locally and an explicit saves link wins", asyn
   await tab(page, "Play").click();
   await tab(page, "Roll").click();
   await expect(page).toHaveURL(/\/roll\/checks$/);
-  await page.goto(gary + "/roll");
+  await page.goto("./#/roll");
   await expect(tab(page, "Saves")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -961,7 +1003,7 @@ test("the roll log shows each die and reloads a pool without rolling it", async 
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 667 });
-  await page.goto(gary + "/play");
+  await page.goto("./#/play");
   const trigger = page.getByRole("button", { name: /^Dice(, latest|$)/ });
   await trigger.click();
   const tray = page.getByRole("dialog", { name: "Dice", exact: true });
@@ -995,7 +1037,7 @@ test("quick HP keeps the pending hit, route, and damage draft separate", async (
 }) => {
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true });
-  await page.goto(gary + "/hp");
+  await page.goto("./#/hp");
   await page.getByLabel("Damage amount").fill("33");
   await tab(page, "Play").click();
   await button(/^Attack \+9/).click();
@@ -1027,7 +1069,7 @@ test("Quick dice reveal one result without downloading the 3D engine", async ({
     if (/DiceBox|\/three[-.]/i.test(req.url())) renderer.push(req.url());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(gary + "/play");
+  await page.goto("./#/play");
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true });
   if (isMobile) await button("Settings and backup").click();
@@ -1061,7 +1103,7 @@ test("a file restore is atomic, selective and recoverable after reload", async (
   isMobile,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(gary + "/gear");
+  await page.goto("./#/gear");
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true });
   const drawer = page.getByRole("dialog", { name: "Backup & restore" });
@@ -1158,7 +1200,7 @@ test("a file restore is atomic, selective and recoverable after reload", async (
   await review();
   await button("Restore selected").click();
   await expect(hp).toHaveAttribute("aria-valuenow", "72");
-  await page.goto(gary + "/gear");
+  await page.goto("./#/gear");
   await expect(coins).toHaveValue("41");
   await backup();
   await button("Review recovery copy").click();

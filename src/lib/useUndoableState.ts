@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useReducer } from "react";
 import { onReplacement, storeGet, storeSet } from "./kv";
+import { prefix } from "./sync/sections";
 
 /** One step in the timeline. `state` is what undo (past) or redo (future) restores. */
 export type HistoryEntry<T> = {
@@ -90,14 +91,11 @@ export function encodeHistory<T>(past: HistoryEntry<T>[], future: HistoryEntry<T
   return `{"past":[${past.map(encodeEntry).join(",")}],"future":[${future.map(encodeEntry).join(",")}]}`;
 }
 
-/**
- * `usePersistentState` with an undo/redo timeline. The value keeps its usual
- * `table-tools:<key>` slot; the timeline lives in `table-tools:<key>-history`.
- */
 function identity<T>(value: T) {
   return value;
 }
 
+/** Save the timeline alongside the field under the same key with a -history suffix. */
 export function useUndoableState<T>(
   key: string,
   defaultValue: T,
@@ -109,7 +107,7 @@ export function useUndoableState<T>(
     history: codec,
   }: Options<T>,
 ): Undoable<T> {
-  const valueKey = `table-tools:${key}`;
+  const valueKey = prefix + key;
   const historyKey = `${valueKey}-history`;
 
   const reducer = useCallback(

@@ -10,7 +10,7 @@ async function cinematic(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("./#/tools/gary-grapplesauce-combat");
+  await page.goto("./");
   await expect(page.getByRole("heading", { name: "Gary Grapplesauce" })).toBeVisible();
 });
 

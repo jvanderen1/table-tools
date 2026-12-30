@@ -2,6 +2,7 @@ import { storeGet, storeKeys } from "./kv";
 
 const LAST_BACKUP_KEY = "table-tools-meta:last-backup";
 
+// Keep the file format readable by earlier installations.
 export type BackupFile = {
   app: "table-tools";
   version: 1;
@@ -49,7 +50,7 @@ export function createBackup(): string {
 }
 
 export function backupFileName() {
-  return `table-tools-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  return `${new Date().toISOString().slice(0, 10)} Gary Grapplesauce Backup.json`;
 }
 
 export function markBackedUp() {

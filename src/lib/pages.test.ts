@@ -32,7 +32,7 @@ it("retries a failed prefetch when the page is opened", async () => {
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it("schedules one screen at a time and cancels pending work when leaving the tool", () => {
+it("schedules one screen at a time and cancels pending work when leaving the sheet", () => {
   vi.useFakeTimers();
   vi.stubGlobal("requestIdleCallback", undefined);
   const first = { preload: vi.fn() };

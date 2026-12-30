@@ -1,7 +1,7 @@
 {
-  "name": "Table Tools",
-  "short_name": "Table Tools",
-  "description": "Phone-friendly D&D play aids for the table.",
+  "name": "Gary Grapplesauce",
+  "short_name": "Gary",
+  "description": "Gary Grapplesauce’s D&D character sheet. Track HP and Moxie, roll dice and plan each turn, even offline.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0b0c10",

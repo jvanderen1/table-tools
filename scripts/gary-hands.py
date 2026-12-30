@@ -11,7 +11,7 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-out = Path(__file__).resolve().parents[1] / "src/tools/gary-grapplesauce-combat/art"
+out = Path(__file__).resolve().parents[1] / "src/gary/art"
 vertices, triangles, cages = [], [], []
 scene = bpy.context.scene
 scene.render.threads_mode = 'FIXED'

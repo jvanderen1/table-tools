@@ -10,7 +10,7 @@ import {
   type JournalEntry,
 } from "./journal";
 import { syncJournal, type JournalCloud } from "./journalSync";
-import { beginSession } from "../../tools/gary-grapplesauce-combat/rules/sessionStats";
+import { beginSession } from "../../gary/rules/sessionStats";
 import { localDevice } from "./device";
 
 beforeEach(async () => {

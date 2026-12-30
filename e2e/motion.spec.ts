@@ -1,13 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-const gary = "./#/tools/gary-grapplesauce-combat";
-
 for (const preference of ["no-preference", "reduce"] as const) {
   test(`drawer keeps the page still through open and close (${preference})`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: preference });
-    await page.goto(gary + "/gear");
+    await page.goto("./#/gear");
     const browse = page.getByRole("button", { name: "Add item" });
     await browse.scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -90,7 +88,7 @@ test("the phone menu hands off a single backdrop and restores keyboard focus", a
   const opener = page.getByRole("button", { name: "Settings and backup" });
   await opener.press("Enter");
   const settings = page
-    .getByRole("dialog", { name: "Table Tools" })
+    .getByRole("dialog", { name: "Settings and backup" })
     .getByRole("button", { name: "Settings" });
   await settings.press("Enter");
   const panel = page.getByRole("dialog", { name: "Settings", exact: true });
@@ -102,7 +100,7 @@ test("the phone menu hands off a single backdrop and restores keyboard focus", a
 });
 
 test("mode and subpage indicators settle over their selected tabs", async ({ page }) => {
-  await page.goto(gary + "/play");
+  await page.goto("./#/play");
   await page.getByRole("tab", { name: "Roll", exact: true }).click();
   await page.getByRole("tab", { name: "Skills", exact: true }).click();
   for (const name of ["Main mode", "Roll type"]) {

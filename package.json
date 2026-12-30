@@ -1,5 +1,6 @@
 {
-  "name": "table-tools",
+  "name": "gary-grapplesauce",
+  "description": "Gary Grapplesauce’s D&D character sheet, combat tracker and dice roller.",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -15,8 +16,7 @@
     "check": "bun run lint && bun run format:check && bun --bun tsc -b && bun run test",
     "prepare": "bun scripts/install-git-hooks.mjs",
     "push": "bun scripts/pre-push-check.mjs --fix && jj git push",
-    "preview": "bun --bun vite preview",
-    "new-tool": "bun scripts/new-tool.mjs"
+    "preview": "bun --bun vite preview"
   },
   "dependencies": {
     "@3d-dice/dice-box-threejs": "github:3d-dice/dice-box-threejs#6945e0068eae27f22acd26debdb70f6ef2fd6063",

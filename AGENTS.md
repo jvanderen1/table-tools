@@ -1,53 +1,20 @@
-# Agent guide — adding a table tool
+# Agent guide for Gary Grapplesauce
 
-This repo hosts **multiple phone-friendly play aids** (combat trees, trackers, cheat sheets) on GitHub Pages.
+This app is Gary’s phone-friendly D&D character sheet. Open it directly on Play or the last tab used on this device. Keep the read-only Table display available at `#/display`.
 
-Cursor canvases do **not** deploy here. Port interactive tools into React under `src/tools/<id>/`.
+## Working on Gary
 
-## Version control (Jujutsu)
+- Read [Gary’s character and rules notes](./src/gary/README.md). Update them when the rules change.
+- `src/App.tsx` opens the sheet or Table display. Keep route handling and dynamic page imports in `src/gary/pages.ts`. Explicit links take priority over the saved tab. Preserve old `#/tools/gary-grapplesauce-combat` bookmarks.
+- `src/gary/Tool.tsx` owns the active sheet. Keep it mounted across tabs. Put screens in `src/gary/screens/` and rules with their tests in `src/gary/rules/`.
+- Use the [shared UI](./src/ui/README.md), short labels and large tap targets. Play must work without a login.
+- Use `usePersistentState` for preferences and `useUndoableState` with `UndoBar` for changes the player might undo. Preserve `table-tools:gary-grapplesauce-combat:*` keys and the existing backup format so old saves still work.
 
-This checkout is **colocated** `jj` + `git` (`.jj` next to `.git`). Prefer **`jj`** for feature work and fixes.
+## Version control
 
-| Task                    | Command                         |
-| ----------------------- | ------------------------------- |
-| See state               | `jj status` / `jj log`          |
-| Describe current change | `jj describe -m "..."`          |
-| Start new work on top   | `jj new`                        |
-| Fetch / push            | `jj git fetch` / `bun run push` |
-| Bookmark (branch)       | `main` tracks `main@origin`     |
+Prefer Jujutsu in colocated checkouts. Use `jj status`, `jj log`, `jj describe -m "..."` and `jj new`. Avoid Git commands that detach HEAD in a colocated checkout. Use the current feature branch in Git-only worktrees.
 
-After finishing a meaningful change, **describe, move `main` to `@`, and `bun run push -- --bookmark main`** without waiting to be asked. That command formats, then runs the same lint, format, typecheck, and unit tests as GitHub Check, and pushes only if they pass. A Cursor hook blocks a raw `jj git push` or `git push` when that check fails. `jj git push` does not run Git hooks. Avoid mutating `git` commands that detach HEAD (`git commit`, `git checkout`, `git rebase`) — they fight colocated jj. Read-only `git` / `gh` is fine.
-
-On this Mac, `jj` is `/opt/homebrew/bin/jj`.
-
-## Add a new tool (fast path)
-
-```bash
-bun run new-tool -- my-character-combat
-bun run dev
-```
-
-That scaffolds:
-
-- `src/tools/<id>/meta.ts` — title, summary, tags
-- `src/tools/<id>/Tool.tsx` — UI
-- a registry entry in `src/tools/registry.ts`
-
-Then implement `Tool.tsx`. Prefer:
-
-- shared UI from `src/ui` (the design system is `src/ui/README.md`)
-- `usePersistentState` for trackers (Moxie, spell slots, etc.); `useUndoableState` + `UndoBar` (`src/ui/History.tsx`) when mistakes should be one tap to undo
-- short labels, big tap targets, no login
-- a tool-local `README.md` with character/rules context so later agents can pick up cold (see `gary-grapplesauce-combat/README.md`)
-
-## Conventions
-
-| Piece            | Rule                                     |
-| ---------------- | ---------------------------------------- |
-| `id`             | kebab-case, stable URL slug              |
-| Home card        | filled from `meta` only                  |
-| Routing          | automatic via registry + `/#/tools/<id>` |
-| Persistence keys | `table-tools:<tool-id>:<name>`           |
+After a meaningful change, describe it and publish it without waiting to be asked. `main` requires an up-to-date pull request and a passing GitHub Actions `check` job. Push the feature bookmark with `bun run push -- --bookmark <name>`. In a Git-only worktree, run `bun scripts/pre-push-check.mjs --fix` before committing and pushing the feature branch. Both paths format, lint, typecheck and run unit tests. Follow the [publish instructions](./README.md#publish).
 
 ## No layout jumps
 
@@ -61,13 +28,8 @@ Tapping something must never move the thing being tapped, or the content around 
 
 Opening a disclosure (accordion, tab switch, drawer) is fine; that’s navigation.
 
-## Do not
-
-- Put tools only in Cursor `.canvas.tsx` files — those stay local to Cursor
-- Add npm packages unless needed for the tool
-- Hardcode GitHub usernames in tool code
-
 ## Deploy
 
-Push to `main`. GitHub Actions builds and publishes Pages.
-Local check: `bun run build && bun run preview`
+The hosted app uses React source in `src/`. Cursor `.canvas.tsx` copies stay local. Avoid unnecessary packages and hardcoded GitHub usernames in the app.
+
+Merging into `main` publishes GitHub Pages under the repository path. The Cloudflare Worker builds separately at `/`. Check both bases when changing routes or assets. For a local production check, run `bun run build` followed by `bun run preview`.

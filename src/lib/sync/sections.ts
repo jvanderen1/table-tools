@@ -11,6 +11,8 @@ export const labels = {
 export type Section = keyof typeof labels;
 export type Save = Record<Section, string>;
 export const sections = Object.keys(labels) as Section[];
+
+// Preserve Gary’s original keys across upgrades, backups and device sync.
 export const prefix = "table-tools:gary-grapplesauce-combat:";
 export const defaultPins = ["roll:athletics", "move:haymaker", "move:compression-lock"];
 export function validPins(value: unknown): value is string[] {

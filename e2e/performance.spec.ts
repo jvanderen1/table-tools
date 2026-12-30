@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
 
-const play = "./#/tools/gary-grapplesauce-combat/play";
+const play = "./#/play";
 
 // Measure the built UI in isolation from Workbox's first-install downloads.
 // These ceilings catch multi-second stalls on shared CI runners. The measured
@@ -225,7 +225,6 @@ test.describe("offline restart", () => {
           const db = open.result;
           const tx = db.transaction("kv", "readwrite");
           const store = tx.objectStore("kv");
-          store.put("true", "table-tools:resume-last-tool");
           store.put(data.sheet, prefix + "sheet");
           store.put(journal, prefix + "journal");
           store.put(

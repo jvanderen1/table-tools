@@ -60,22 +60,15 @@
     width: 5rem;
     margin-block: 0.5rem;
   }
-  header:has(.gary-full) h1 {
-    white-space: normal;
-    overflow-wrap: normal;
-    font-size: 1rem;
+  @container (width >= 14rem) {
+    header:has(.gary-full) h1 {
+      font-size: 1rem;
+    }
   }
-  @container (width < 225px) {
+  @container (width < 14rem) {
     .gary-full {
       /* Keep room for Grapplesauce and the gap, even with a classic scrollbar. */
       width: clamp(2.75rem, 100cqw - 6.5rem, 3.5rem);
-    }
-    header:has(.gary-still, .gary-face, .gary-full) h1 {
-      white-space: normal;
-      font-size: clamp(0.75rem, 7.5cqw, 0.875rem);
-    }
-    header:has(.gary-still, .gary-face, .gary-full) h1 + div {
-      display: none;
     }
   }
 }

@@ -197,11 +197,11 @@ export default function App() {
               className="size-9 shrink-0 rounded-full border border-gold/80 object-cover ring-1 ring-gold/30 ring-offset-2 ring-offset-void @min-[252px]:size-10"
             />
           </span>
-          <div className="min-w-0">
-            <h1 className="truncate text-[clamp(0.875rem,7cqw,1.25rem)] leading-tight font-semibold tracking-tight text-gold-soft">
+          <div className="min-w-0 flex-1">
+            <h1 className="wrap-anywhere text-[clamp(0.875rem,7cqw,1.25rem)] leading-tight font-semibold tracking-tight text-gold-soft @max-[14rem]:text-[clamp(0.75rem,7.5cqw,0.875rem)]">
               {character.name}
             </h1>
-            <div className="mt-0.5 truncate text-xs leading-tight text-muted">
+            <div className="mt-0.5 truncate text-xs leading-tight text-muted @max-[14rem]:hidden">
               {character.subtitle}
             </div>
           </div>
@@ -216,7 +216,7 @@ export default function App() {
             type="button"
             aria-haspopup="dialog"
             aria-label="Settings and backup"
-            className="grid size-11 place-items-center rounded-lg text-ink hover:bg-raised"
+            className="grid h-11 w-[44px] place-items-center rounded-lg text-ink hover:bg-raised"
             onClick={() => setMenuOpen(true)}
           >
             <SlidersHorizontal className="size-5" aria-hidden />

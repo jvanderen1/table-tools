@@ -460,15 +460,43 @@ test.describe("production routes", () => {
     }) => {
       test.skip(!process.env.VITE_FIREBASE_CONFIG, "Requires a Firebase-enabled build");
       await page.setViewportSize({ width: 320, height: 667 });
-      await page.goto("./#/play");
       const signIn = page.getByRole("button", { name: "Sign in", exact: true });
-      await expect(signIn).toBeInViewport();
-      await expect(
-        page.getByRole("button", { name: "Settings and backup" }),
-      ).toBeInViewport();
+      const settings = page.getByRole("button", { name: "Settings and backup" });
       const name = page.getByRole("heading", { name: "Gary Grapplesauce", exact: true });
-      await expect(name).toBeVisible();
-      expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      async function checkHeader() {
+        await expect(signIn).toBeInViewport({ ratio: 1 });
+        await expect(settings).toBeInViewport({ ratio: 1 });
+        await expect(name).toBeVisible();
+        expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        const lines = await name.evaluate((el) =>
+          Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
+        );
+        expect(lines).toBeLessThanOrEqual(2);
+      }
+      // The header must fit even while the sheet and its portrait are loading.
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(/\/assets\/Tool-[^/]+\.js$/, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      try {
+        await page.goto("./#/play", { waitUntil: "domcontentloaded" });
+        await checkHeader();
+        // Model 125% text and a classic scrollbar even on overlay-scrollbar devices.
+        await page.addStyleTag({
+          content: `:root { font-size: 20px; scrollbar-width: none; }
+            #root { scrollbar-width: none; border-inline-end: 15px solid transparent; }`,
+        });
+        await checkHeader();
+      } finally {
+        release();
+      }
+      await expect(avatar(page)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await checkHeader();
       await signIn.click();
       await expect(page.getByRole("dialog", { name: "Device sync" })).toBeVisible();
       await expect(

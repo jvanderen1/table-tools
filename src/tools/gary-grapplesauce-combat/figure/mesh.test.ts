@@ -278,6 +278,47 @@ describe("Gary's 3D motion", () => {
     }
   });
 
+  it("preserves each hand’s silhouette when simplifying the full-body thumbnail", () => {
+    // Paint the hands different colours to measure the visible area of each
+    // through the depth buffer, even when they cross in front of the towel.
+    const paint = new Uint8ClampedArray(896 * 1200 * 4);
+    for (let y = 702; y < 795; y++) {
+      for (let x = 90; x < 209; x++) {
+        paint[4 * (896 * y + x)] = 255;
+        paint[4 * (896 * y + 910 - x) + 1] = 255;
+      }
+    }
+    const width = 112,
+      height = 150;
+    const depth = new Float32Array(width * height);
+    const render = (mesh: Mesh) => {
+      const pixels = new Uint8ClampedArray(4 * depth.length);
+      rasterize(mesh, paint, width, height, pixels, depth);
+      return pixels;
+    };
+    const full = new Mesh(),
+      small = new Mesh(true);
+    for (const pose of [
+      poseAt("ready", "grapple", timing.grapple.peak),
+      poseAt("ready", "grapple", 0.61),
+      poseAt("ready", "punch", timing.punch.peak),
+      poseAt("sick", null, 1),
+    ]) {
+      const a = render(full.update(pose));
+      const b = render(small.update(pose));
+      for (const channel of [0, 1]) {
+        let both = 0,
+          either = 0;
+        for (let i = channel; i < a.length; i += 4) {
+          if (a[i] || b[i]) either++;
+          if (a[i] && b[i]) both++;
+        }
+        expect(both).toBeGreaterThan(150);
+        expect(both / either).toBeGreaterThan(0.9);
+      }
+    }
+  });
+
   it("uses depth to hide rear surfaces, and clears the previous frame", () => {
     const mesh = new Mesh();
     // Two overlapping triangles sample red at u=0 and green at u=1.

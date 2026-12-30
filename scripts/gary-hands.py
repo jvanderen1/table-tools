@@ -12,7 +12,7 @@ import bpy
 from mathutils import Vector
 
 out = Path(__file__).resolve().parents[1] / "src/tools/gary-grapplesauce-combat/art"
-vertices, triangles = [], []
+vertices, triangles, cages = [], [], []
 scene = bpy.context.scene
 scene.render.threads_mode = 'FIXED'
 scene.render.threads = 2
@@ -59,6 +59,14 @@ def part(name, closed, opened, paint):
     reach, bent, _ = evaluate(1)
     key.value = 0
     base = len(vertices)
+    # Subdivision keeps the original cage vertices first. At sheet size
+    # we can connect those smoothed rings directly, with the same normals,
+    # UVs and shape keys. Check the ordering before recording each range.
+    for positions, sections in [(rest, closed), (reach, opened)]:
+        for actual, expected in zip(positions[:len(points)], cage(sections), strict=True):
+            if (actual - Vector(expected)).length > 20:
+                raise ValueError(f"{name}: unexpected subdivision vertex order")
+    cages.append([base, len(closed)])
     for p, n, q, m in zip(rest, normals, reach, bent, strict=True):
         uv = paint(p, q)
         vertices.append([round(a) for a in (*p, *(n*100), *q, *(m*100), *uv)])
@@ -115,6 +123,6 @@ part("Thumb", [
 
 target = out / "Gary-hand.json"
 with target.open("w") as f:
-    json.dump(dict(vertices=vertices, triangles=triangles), f, separators=(',', ':'))
+    json.dump(dict(vertices=vertices, triangles=triangles, cages=cages), f, separators=(',', ':'))
     f.write('\n')
 print(target.name, len(vertices), "vertices", len(triangles), "triangles")

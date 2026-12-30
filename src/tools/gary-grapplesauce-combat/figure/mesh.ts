@@ -162,6 +162,31 @@ const wraps=[
   [173,46,1.04],[184,44,.92],[194,40,.87],[200,33,.73],
 ] as const;
 const smallWraps = wraps.filter((_, i) => i < 3 || i % 2 === 1);
+// At sheet size each finger is only a few pixels wide. Connect the
+// original eight-point rings of the Blender cage, keeping both poses and
+// the painted knuckles. The portrait and viewer retain every subdivision.
+function handCage() {
+  const vertices: number[][] = [],
+    triangles: number[][] = [];
+  for (const [first, rings] of hand.cages) {
+    const start = vertices.length;
+    vertices.push(...hand.vertices.slice(first!, first! + 8 * rings!));
+    const end = vertices.length - 8;
+    for (let i = start; i < end; i += 8) {
+      for (let j = 0; j < 8; j++) {
+        const a = i + j,
+          b = i + ((j + 1) % 8);
+        triangles.push([a, b, b + 8], [b + 8, a + 8, a]);
+      }
+    }
+    // The palm and each finger have a cap at either end.
+    for (let j = 1; j < 7; j++) {
+      triangles.push([start, start + j + 1, start + j], [end, end + j, end + j + 1]);
+    }
+  }
+  return { vertices, triangles };
+}
+const smallHand = handCage();
 const upperLength = 185;
 const forearmLength = 219;
 // The second basis vector follows the bone. The other two span its cross
@@ -320,7 +345,7 @@ export class Mesh extends Surface {
   private readonly torso: typeof body;
 
   // At sheet size adjacent rings still describe every joint and fold.
-  // Sample fewer points around them, keeping full detail on face and hands.
+  // Use fewer samples around each limb and keep full detail on the face.
   constructor(thumbnail = false) {
     super();
     this.thumbnail = thumbnail;
@@ -625,7 +650,8 @@ export class Mesh extends Surface {
         keyZ = lightAt(orient(0, 0, 1));
       const co = Math.cos(twist * 0.66),
         si = Math.sin(twist * 0.66);
-      for (const row of hand.vertices) {
+      const handMesh = this.thumbnail && !portrait ? smallHand : hand;
+      for (const row of handMesh.vertices) {
         const mix = (i: number) =>
           p.open ? row[i]! + (row[i + 6]! - row[i]!) * p.open : row[i]!;
         const [x, y, z] = roll(mix(0), mix(1), mix(2));
@@ -657,7 +683,7 @@ export class Mesh extends Surface {
           this.point(pt, u, v, light, fist[2]);
         }
       }
-      for (const face of hand.triangles) {
+      for (const face of handMesh.triangles) {
         this.indices[this.count++] = base + face[0]!;
         this.indices[this.count++] = base + face[side < 0 ? 2 : 1]!;
         this.indices[this.count++] = base + face[side < 0 ? 1 : 2]!;

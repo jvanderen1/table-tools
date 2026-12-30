@@ -16,7 +16,9 @@ Conditions change his stance. A bruised eye and split lip show when he’s blood
 
 The app saves both still portraits for offline play. The first time you open the viewer or turn on animation, it downloads and saves the viewer and front painting too. The other three views in `art/` are references. The viewer and wide Table displays use WebGPU when available. Small views, still poses and the fallback renderer draw the same mesh on the CPU.
 
-Edit `rules/poses.ts` for timing and poses, `figure/mesh.ts` for the rig and `rules/reactions.ts` for sheet events. The hand mesh includes a fist and an open grip. To rebuild it from the repository root with Blender 4.5 LTS, run `blender -b -t 2 -P scripts/gary-hands.py`. The script also runs with Python 3.11 and `bpy==4.5.18`. Commit the updated `art/Gary-hand.json` with the script. The app build reads the export directly.
+Edit `rules/poses.ts` for timing and poses, `figure/mesh.ts` for the rig and `rules/reactions.ts` for sheet events. The hand mesh includes a fist and an open grip. The full-body thumbnail uses the original eight-point rings of each finger. The portrait and viewer use the subdivided mesh.
+
+To rebuild the hands from the repository root with Blender 4.5 LTS, run `blender -b -t 2 -P scripts/gary-hands.py`. The script also runs with Python 3.11 and `bpy==4.5.18`. Commit the updated `art/Gary-hand.json` with the script. The app build reads the export directly.
 
 `figure/towel.ts` shapes the shoulder folds, knot and two loose ends. `figure/swing.ts` tracks the knot so the shorter end settles first. It uses the reaction clock, so a dropped frame or a still preview lands on the same pose. `figure/materials.ts` copies the fabric into unused parts of the front painting and fills in the skin underneath. `figure/belt.ts` keeps the buckle on the hips. The wrist wraps turn with the hands in `figure/mesh.ts`.
 

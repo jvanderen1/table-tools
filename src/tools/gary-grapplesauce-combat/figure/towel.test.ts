@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { poseAt, timing, type Pose } from "../rules/poses";
 import { knotUV, separateTowel, shoulderUV } from "./materials";
-import { Mesh, stride } from "./mesh";
+import { Mesh, skeleton, stride } from "./mesh";
 import { swingTrack, type Swing } from "./swing";
 
 const punch = (t: number) => poseAt("ready", "punch", t);
@@ -52,6 +52,21 @@ describe("Gary’s towel", () => {
       expect(frame(1)).toEqual(frame(0));
     },
   );
+
+  it("keeps both palms in front of the knot through the clinch", () => {
+    const mesh = new Mesh();
+    const grapple = (t: number) => poseAt("ready", "grapple", t);
+    const pull = swingTrack(grapple, timing.grapple.ms);
+    for (let step = 37; step <= 77; step += 2) {
+      const t = step / 100;
+      const p = grapple(t);
+      const { left, right } = skeleton(p);
+      const { knot } = landmarks(mesh, p, pull(t));
+      // Fist origins are inside the hands. Leave a palm's half-depth
+      // between each origin and the front surface of the knot.
+      expect(Math.min(left.fist[2], right.fist[2]) - knot[2]).toBeGreaterThan(40);
+    }
+  });
 
   it("moves the shadow across stationary skin when the cloth swings", () => {
     const mesh = new Mesh();

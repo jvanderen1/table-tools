@@ -151,12 +151,12 @@ const stances: Record<Stance, Partial<Pose>> = {
     turn: -16,
     gaze: -18,
     head: 4,
-    lift: 22,
-    curl: 102,
-    cross: -51,
-    farLift: 19,
-    farCross: -44,
-    farCurl: 136,
+    lift: 34,
+    curl: 96,
+    cross: -53,
+    farLift: 52,
+    farCross: -37,
+    farCurl: 109,
     jaw: 0.32,
     tension: 0.82,
   },
@@ -209,9 +209,9 @@ const stances: Record<Stance, Partial<Pose>> = {
     lean: 7,
     eyes: 0.56,
     right: 13,
-    farLift: 6,
-    farCross: -64,
-    farCurl: 72,
+    farLift: 32,
+    farCross: -50,
+    farCurl: 81,
     open: 0.67,
   },
   dazed: {
@@ -283,10 +283,10 @@ const load = {
   gaze: -11,
   head: 7,
   nod: 9,
-  lift: 21,
-  left: 14,
+  lift: 35,
+  left: 18,
   cross: -21,
-  curl: 143,
+  curl: 134,
   right: 5,
   farLift: 47,
   farCross: -13,
@@ -314,29 +314,29 @@ const extend = {
   lift: 97,
   cross: -8,
   curl: 107,
-  right: 4,
-  farLift: 51,
-  farCross: -17,
-  farCurl: 158,
+  right: 16,
+  farLift: 61,
+  farCross: -15,
+  farCurl: 139,
 };
 // prettier-ignore
 const beats:Record<Reaction,Beat[]>={
   settle:[],
   punch:[
-    [.155,{...guard,turn:11,shift:-13,drop:21,lift:25,curl:119,farCurl:121,nod:8}],
+    [.155,{...guard,turn:11,shift:-13,drop:21,lift:31,left:11,curl:119,farCurl:121,nod:8}],
     [.285,load],
     [.365,{...load,towel:5,hips:-13,turn:2,bank:-2,shift:-8,drop:44,lift:45,curl:139,left:17,farLift:48,farCross:-18,nod:10}],
     [.416,{...extend,towel:-18,shift:29,turn:-29,bank:3,left:12,lift:72,cross:-15,curl:121,eyes:.18}],
     [.458,extend],
     [.494,{...extend,towel:-38,shift:47,turn:-37,lift:94,curl:109,lean:16,drop:28,head:-6,eyes:.17}],
-    [.60,{...guard,towel:12,shift:33,turn:-17,hips:-10,drop:44,lean:12,bank:4,lift:47,curl:143,farLift:48,nod:12,gaze:6,head:-3,eyes:.36}],
+    [.60,{...guard,towel:12,shift:33,turn:-17,hips:-10,drop:44,lean:12,bank:4,lift:47,curl:143,farLift:51,right:9,farCurl:147,nod:12,gaze:6,head:-3,eyes:.36}],
     [.707,{...guard,towel:19,shift:3,drop:26,bank:1,head:2,turn:3,eyes:.04}]
   ],
   miss:[
     [.29,load],
     [.43,{...extend,cross:-14,curl:103,shift:44}],
-    [.54,{...extend,look:1,brow:1,smile:-.72,jaw:.76,towel:-42,shift:64,turn:-46,bank:10,left:3,lift:69,cross:-32,curl:91,lean:19,nod:17,drop:60,head:-9}],
-    [.74,{...guard,turn:-7,head:6,shift:21,drop:29,lean:6,eyes:.51}]
+    [.54,{...extend,look:1,brow:1,smile:-.72,jaw:.76,towel:-42,shift:64,turn:-46,bank:10,left:3,farLift:66,farCross:-11,farCurl:135,lift:69,cross:-32,curl:91,lean:19,nod:17,drop:60,head:-9}],
+    [.74,{...guard,farLift:46,farCurl:148,right:8,turn:-7,head:6,shift:21,drop:29,lean:6,eyes:.51}]
   ],
   brace:[
     [.23,{...guard,turn:12,drop:24,nod:14,head:6}],
@@ -346,9 +346,9 @@ const beats:Record<Reaction,Beat[]>={
   grapple:[
     [.2,{open:.73,left:35,right:32,lift:32,farLift:26,cross:-8,farCross:-12,curl:85,farCurl:94,lean:6,shift:-18,hips:9,drop:34,turn:13,nod:7}],
     [.37,{open:1,brow:.93,smile:.58,look:.47,towel:-13,left:17,right:19,lift:74,farLift:68,cross:-22,farCross:-17,curl:111,farCurl:122,shift:9,drop:67,lean:14,turn:-7,nod:5,head:-6,tension:.6}],
-    [.48,{open:.52,brow:.78,squint:-.47,smile:.32,towel:-19,jaw:.48,left:12,right:13,lift:63,farLift:48,cross:-38,farCross:-47,curl:98,farCurl:132,shift:32,drop:59,lean:12,turn:-13,nod:9,tension:1}],
-    [.61,{towel:11,brow:-.77,smile:-.74,jaw:.31,left:5,right:5,lift:22,farLift:29,cross:-66,farCross:-58,curl:105,farCurl:141,turn:-17,hips:-10,shift:28,nod:12,head:-8,lean:6,eyes:.45,drop:22,tension:1}],
-    [.77,{...guard,towel:-6,turn:-6,shift:16,drop:11,cross:-41,curl:112,farCross:-45,farCurl:131,gaze:9,nod:2}]
+    [.48,{open:.52,brow:.78,squint:-.47,smile:.32,towel:-19,jaw:.48,left:12,right:13,lift:63,farLift:58,cross:-38,farCross:-44,curl:98,farCurl:124,shift:32,drop:59,lean:12,turn:-13,nod:9,tension:1}],
+    [.61,{towel:11,brow:-.77,smile:-.74,jaw:.31,left:3,right:2,lift:41,farLift:55,cross:-56,farCross:-37,curl:96,farCurl:109,turn:-17,hips:-10,shift:28,nod:12,head:-8,lean:6,eyes:.45,drop:22,tension:1}],
+    [.77,{...guard,towel:-6,turn:-6,shift:16,drop:11,cross:-41,curl:112,farLift:47,farCross:-39,farCurl:124,gaze:9,nod:2}]
   ],
   hurt:[
     [.095,{jaw:.42,bank:4,turn:9,head:6,gaze:11,nod:-8,eyes:.95,shift:6,drop:5,left:16,cross:-17,curl:106,lift:13,right:13,farLift:20,farCurl:127,farCross:-13,tension:.91}],

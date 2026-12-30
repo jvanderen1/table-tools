@@ -1,3 +1,5 @@
+import type { Swing } from "./swing";
+import { separateTowel } from "./materials";
 import { Mesh } from "./mesh";
 import type { Pose } from "../rules/poses";
 import { rasterize } from "./raster";
@@ -30,7 +32,9 @@ export function readPainting(image: HTMLImageElement) {
   );
   ctx.fillStyle = "#c45138";
   ctx.fill(new Path2D("M409 123l2 -2 -2 16Z M469 196l2 3 -1 5Z"));
-  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const paint = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  separateTowel(paint.data);
+  return paint;
 }
 
 function surface(width: number, portrait = false) {
@@ -92,8 +96,8 @@ export function stage(
       .catch(fallback);
   }
   return {
-    render(pose: Pose, bloodied: boolean) {
-      mesh.update(pose, portrait, bloodied);
+    render(pose: Pose, bloodied: boolean, flight?: Swing) {
+      mesh.update(pose, portrait, bloodied, flight);
       if (draw === software) software();
       else
         try {

@@ -18,6 +18,8 @@ The app saves both still portraits for offline play. The first time you open the
 
 Edit `rules/poses.ts` for timing and poses, `figure/mesh.ts` for the rig and `rules/reactions.ts` for sheet events. The hand mesh includes a fist and an open grip. To rebuild it from the repository root with Blender 4.5 LTS, run `blender -b -t 2 -P scripts/gary-hands.py`. The script also runs with Python 3.11 and `bpy==4.5.18`. Commit the updated `art/Gary-hand.json` with the script. The app build reads the export directly.
 
+`figure/towel.ts` shapes the shoulder folds, knot and two loose ends. `figure/swing.ts` tracks the knot so the shorter end settles first. It uses the reaction clock, so a dropped frame or a still preview lands on the same pose. `figure/materials.ts` copies the fabric into unused parts of the front painting and fills in the skin underneath. `figure/belt.ts` keeps the buckle on the hips. The wrist wraps turn with the hands in `figure/mesh.ts`.
+
 ## Who is Gary?
 
 - **Player:** ClericOfWisdom (this tool’s owner)

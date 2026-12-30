@@ -1,52 +1,38 @@
+import type { Swing } from "./swing";
+import { belt } from "./belt";
+import { towel } from "./towel";
 import hand from "../art/Gary-hand.json";
 import type { Pose } from "../rules/poses";
 
-type V = [number, number, number];
+import {
+  Surface,
+  stride,
+  add,
+  rad,
+  section,
+  smooth,
+  rotate,
+  ridge,
+  type V,
+} from "./surface";
+export { stride } from "./surface";
 type Section = [y: number, left: number, right: number, depth: number];
-const rad = Math.PI / 180;
-const section = (sides: number) =>
-  Array.from(
-    { length: sides },
-    (_, i) =>
-      [Math.sin((i * 2 * Math.PI) / sides), Math.cos((i * 2 * Math.PI) / sides)] as const,
-  );
 const circle = section(32);
 const smallCircle = section(16);
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
-const smooth = (v: number) => {
-  const x = clamp(v);
-  return x * x * (3 - 2 * x);
-};
-const ridge = (offset: number, radius: number) => smooth(1 - Math.abs(offset) / radius);
-const add = ([x, y, z]: V, [a, b, c]: V): V => [x + a, y + b, z + c];
-function rotate(yaw: number, pitch: number, roll: number) {
-  const a = Math.cos(yaw * rad),
-    b = Math.sin(yaw * rad);
-  const c = Math.cos(pitch * rad),
-    d = Math.sin(pitch * rad);
-  const e = Math.cos(roll * rad),
-    f = Math.sin(roll * rad);
-  return (x: number, y: number, z: number): V => {
-    const across = a * x - b * z,
-      depth = b * x + a * z,
-      down = c * y + d * depth;
-    return [e * across - f * down, f * across + e * down, c * depth - d * y];
-  };
-}
 
 // Cross sections from the supplied front and profile views. Positive Z is
 // toward the viewer. The painted front projection is the shared UV map.
 // prettier-ignore
 const torso:Section[]=[
-  [184,402,505,42],[201,380,527,63],[218,355,547,85],[235,322,576,98],
-  [252,293,616,111],[268,258,648,124],[281,240,661,133],
-  [308,284,619,142],[322,288,612,144],[336,292,607,146],[354,289,613,149],
+  [184,402,505,42],[201,391,517,54],[218,383,528,64],[235,361,550,76],
+  [252,332,578,90],[268,299,614,103],[281,278,633,114],
+  [308,270,642,135],[322,288,612,144],[336,292,607,146],[354,289,613,149],
   [371,287,619,151],[389,285,622,153],[407,284,623,153],[425,284,624,150],
   [440,286,625,146],[452,282,628,140],[466,278,630,135],[480,283,626,131],
   [497,291,620,128],[512,285,625,134],[526,280,629,140],[541,278,631,146],
   [555,278,632,151],[568,280,631,152],[579,283,628,151],[590,274,633,147],
   [601,273,634,146],[613,272,635,148],[627,273,635,151],
-  [648,274,635,149],[674,327,594,137],[694,392,540,125],[702,440,486,102]
+  [648,285,624,134],[675,324,584,123],[700,395,532,110]
 ];
 // Broad clavicular attachment, rounded outer edge and a tighter fold
 // above the ribs. The two muscles meet under the knot of Gary's towel.
@@ -90,33 +76,24 @@ const body = torso.map(([y, a, b, depth]) =>
       (0.17 * ridge(y - 601, 27) +
         ridge(y - 537, 74) *
           (0.17 * ridge(across - 85 + (y - 526) * 0.26, 29) + 0.09 * ridge(across, 19)));
-    // The loose cloth bridges the gap instead of following the valley
-    // between the pecs when Gary turns sharply into a punch.
-    const scarf =
-      smooth((102 - Math.abs(x - 460)) / 90) *
-      smooth((y - 278) / 65) *
-      smooth((516 - y) / 64) *
-      Math.max(0, c);
-    // The towel is pinned at the knot. Its longer tip trails further.
-    const drape =
-      smooth((y - 347) / 144) *
-      smooth((531 - y) / (x > 476 ? 78 : 32)) *
-      smooth((116 - Math.abs(x - 467)) / 73) *
-      Math.max(0, c);
+    // The waist tucks inside the leather. The band covers the original
+    // painted belt all the way around the flanks during a hip turn.
+    const tuck = smooth((y - 570 - 38 * Math.max(0, c)) / 25);
     return {
-      x,
-      u,
+      x: x - 17 * s * tuck,
+      // The top of the neck disappears under the head in the front
+      // painting. Use the exposed neck for the side revealed by a turn.
+      u: u + (453 - u) * 0.48 * smooth((264 - y) / 38),
+      v: Math.max(y, 244 + (y - 184) * 0.19),
       y,
       s,
       c,
-      z: c * depth,
+      z: c * (depth - 12 * tuck),
       relief: relief(x, y),
       dx,
       dy,
       right,
       waistShadow,
-      drape,
-      scarf,
     };
   }),
 );
@@ -130,6 +107,35 @@ const skull:Section[]=[
   [187,389,519,91],[192,390,518,91],[194,390,518,91],[195,390,518,91],[197,390,518,91],[202,391,517,90],[213,396,514,84],
   [225,404,505,78],[236,415,495,68],[245,432,483,54],[251,445,468,26]
 ];
+// The skin weights live in the painting's coordinates. Compute them once
+// so blinking and breathing leave room for the cloth on smaller devices.
+const faceRows = skull.map(([y, a, b, depth]) =>
+  circle.map(([s, c]) => {
+    const x = (a + b + s * (b - a)) / 2;
+    const eye =
+      smooth((22 - Math.min(Math.abs(x - 426), Math.abs(x - 484))) / 11) * Math.max(0, c);
+    const nose =
+      smooth((23 - Math.abs(x - 455)) / 21) * smooth((38 - Math.abs(y - 157)) / 26);
+    const mouth = smooth((29 - Math.abs(x - 455)) / 17) * Math.max(0, c);
+    return {
+      x,
+      y,
+      s,
+      c,
+      z: c * depth + nose * 13,
+      side: x < 455 ? -1 : 1,
+      jaw: smooth((y - 192) / 5) * (mouth * 9 + smooth((y - 196) / 17) * 5),
+      lid: eye * smooth((17 - Math.abs(y - 138)) / 10),
+      brow: eye * smooth((14 - Math.abs(y - 123)) / 9),
+      iris: eye * smooth((10 - Math.abs(y - 137)) / 7),
+      corner:
+        smooth((17 - Math.abs(Math.abs(x - 455) - 24)) / 13) *
+        smooth((26 - Math.abs(y - 196)) / 16) *
+        Math.max(0, c),
+      lip: mouth * smooth((4 - Math.abs(y - 194.5)) / 2),
+    };
+  }),
+);
 // Each trouser leg bends into a fixed boot. The waistband stays under the belt.
 // prettier-ignore
 const leg:Section[]=[
@@ -145,7 +151,17 @@ const leg:Section[]=[
 // prettier-ignore
 const upper=[[-72,11],[-66,32],[-52,48],[-34,61],[-11,66],[12,66],[36,59],[48,56],[61,56],[79,58],[97,60],[121,59],[145,53]] as const;
 // prettier-ignore
-const lower=[[33,56],[47,56],[62,54],[83,49],[97,52],[118,50],[140,47],[163,45],[180,43],[196,38],[207,22]] as const;
+const lower=[[33,56],[47,56],[62,54],[77,50],[90,48],[105,43]] as const;
+// A separate winding over each wrist. Low rings tuck under the next
+// layer, leaving a lip that catches light as the hand turns over.
+// prettier-ignore
+const wraps=[
+  [82,42,.55],[82,51,.76],[85,54,1.09],[92,54,1],[103,52,.83],
+  [107,54,1.06],[114,53,1],[127,49,.87],[130,51,1.09],[136,50,1],
+  [149,46,.83],[152,48,1.08],[158,47,1],[170,44,.85],
+  [173,46,1.04],[184,44,.92],[194,40,.87],[200,33,.73],
+] as const;
+const smallWraps = wraps.filter((_, i) => i < 3 || i % 2 === 1);
 const upperLength = 185;
 const forearmLength = 219;
 // The second basis vector follows the bone. The other two span its cross
@@ -209,6 +225,7 @@ function arm(p: Pose, side: number, shoulder: V) {
     forearmAt,
     orient,
     roll,
+    twist,
     shoulder,
     elbow,
     fist,
@@ -270,68 +287,45 @@ export function skeleton(p: Pose) {
   const pivot = chest(453, 213, 49);
   const face = rotate(p.gaze, p.nod, p.head);
   const head = (x: number, y: number, z: number) => add(pivot, face(x - 453, y - 213, z));
+  const left = arm(p, -1, chest(261, 354, 0));
+  const right = arm(p, 1, chest(641, 354, 0));
+  function occlusion(pt: V, [x, y, z]: V) {
+    const d2 = (pt[0] - x - 23) ** 2 + (pt[1] - y - 40) ** 2;
+    return smooth((z - pt[2] + 55) / 95) * smooth(1 - d2 / 24000);
+  }
   return {
     chest,
+    ribs,
     head,
     hips,
     waist,
     leg: (side: number) => legRig(side, add(hips, waist(side * 100, 18, 0)), p.kneel),
     pivot,
-    left: arm(p, -1, chest(261, 354, 0)),
-    right: arm(p, 1, chest(641, 354, 0)),
+    left,
+    right,
+    // Both cloth and skin fall into shade under a raised fist or elbow.
+    shadow: (pt: V) =>
+      Math.max(
+        occlusion(pt, left.fist),
+        occlusion(pt, right.fist),
+        occlusion(pt, left.elbow),
+        occlusion(pt, right.elbow),
+      ),
   };
 }
 
-export const stride = 6;
-export class Mesh {
-  // Screen position, camera depth, painted texture coordinates and light.
-  vertices = new Float32Array(10240 * stride);
-  indices = new Uint16Array(61440);
-  count = 0;
-  used = 0;
-  private focusX = 0;
-  private focusY = 0;
-  private width = 896;
-  private height = 1200;
+export class Mesh extends Surface {
+  private readonly thumbnail: boolean;
   private readonly limbCircle: typeof circle;
   private readonly torso: typeof body;
 
   // At sheet size adjacent rings still describe every joint and fold.
   // Sample fewer points around them, keeping full detail on face and hands.
   constructor(thumbnail = false) {
+    super();
+    this.thumbnail = thumbnail;
     this.limbCircle = thumbnail ? smallCircle : circle;
     this.torso = thumbnail ? smallBody : body;
-  }
-
-  private ring<T>(first: boolean, samples: readonly T[], build: (sample: T) => void) {
-    const base = this.used;
-    const sides = samples.length;
-    for (let i = 0; i < sides; i++) {
-      build(samples[i]!);
-      if (!first) {
-        const a = base + i,
-          b = base + ((i + 1) % sides);
-        const idx = this.indices;
-        idx[this.count++] = a - sides;
-        idx[this.count++] = a;
-        idx[this.count++] = b;
-        idx[this.count++] = b;
-        idx[this.count++] = b - sides;
-        idx[this.count++] = a - sides;
-      }
-    }
-  }
-
-  private point([x, y, z]: V, u: number, v: number, light: number, depth = 0) {
-    const i = this.used++ * stride,
-      data = this.vertices;
-    const factor = 1750 / (1750 - depth);
-    data[i] = ((x - 451) * factor + 451 - this.focusX) / this.width;
-    data[i + 1] = ((y - 420) * factor + 420 - this.focusY) / this.height;
-    data[i + 2] = z;
-    data[i + 3] = u;
-    data[i + 4] = v;
-    data[i + 5] = light;
   }
 
   // A soft key above camera left follows the surface as each joint bends.
@@ -360,7 +354,7 @@ export class Mesh {
     }
   }
 
-  update(p: Pose, portrait = false, bloodied = false) {
+  update(p: Pose, portrait = false, bloodied = false, flight?: Swing) {
     this.used = this.count = 0;
     const rig = skeleton(p);
     const chin = rig.pivot;
@@ -416,7 +410,7 @@ export class Mesh {
                   fold * turn * (back - c * depth + neutral[2]),
               ],
               u,
-              y,
+              y === 700 && Math.abs(u - 461) < 42 ? 711 : y,
               1 -
                 (0.07 * flex * p.drop) / 60 -
                 0.21 * smooth(-outer) * weight -
@@ -427,37 +421,29 @@ export class Mesh {
         }
         this.lightLimb(start, 0.44);
       }
+      belt(this, rig, this.thumbnail, p.hips);
     }
+    const cloth = towel(this, rig, p, this.thumbnail, portrait, flight);
     // Rotate the overhead key into chest space as the shoulders turn.
     const lightX = 0.31 * Math.cos(p.turn * rad) - 0.62 * Math.sin(p.turn * rad);
     for (const row of this.torso) {
       this.ring(
         row === this.torso[0],
         row,
-        ({ x, u, y, z, s, c, relief, dx, dy, right, drape, scarf, waistShadow }) => {
+        ({ x, u, v, y, z, s, c, relief, dx, dy, right, waistShadow }) => {
           const lift =
             y < 466 ? rig.left.shrug + (rig.right.shrug - rig.left.shrug) * right : 0;
           const brace = y >= 466 ? 0.24 * p.tension + 0.008 * p.turn * s : 0;
           const flex = 1 + 0.1 * p.breath + 0.16 * lift + brace;
-          const pt = rig.chest(
-            x,
-            y - relief * lift * 0.22,
-            z + relief * flex + scarf * (4 + Math.abs(p.turn)),
-          );
-          pt[0] += drape * p.towel;
-          pt[1] -= drape * Math.abs(p.towel) * 0.27;
-          pt[2] += drape * (9 + 0.4 * Math.abs(p.towel));
-          // Shade the tunic and skin where a gloved hand or elbow passes
-          // between the key light and the body.
-          const shade = ([ax, ay, az]: V) => {
-            const d2 = (pt[0] - ax - 23) ** 2 + (pt[1] - ay - 40) ** 2;
-            return smooth((az - pt[2] + 55) / 95) * smooth(1 - d2 / 24000);
-          };
+          const pt = rig.chest(x, y - relief * lift * 0.22, z + relief * flex);
+          const shoulder =
+            smooth((Math.abs(x - 452) - 65) / 93) * smooth((389 - y) / 100);
+          pt[0] -= Math.sign(x - 451) * 19 * shoulder * lift;
+          pt[1] -= 24 * lift * shoulder;
+          pt[2] += 22 * lift * shoulder;
           const shadow = Math.max(
-            shade(rig.left.fist),
-            shade(rig.right.fist),
-            shade(rig.left.elbow),
-            shade(rig.right.elbow),
+            y < 310 ? 0.6 * smooth((310 - y) / 63) * ridge(x - 453, 94) : 0,
+            rig.shadow(pt),
           );
           // The artwork already contains the base light. Only add the
           // change in light across the raised surface and under its edge.
@@ -465,54 +451,38 @@ export class Mesh {
           this.point(
             pt,
             u,
-            y,
-            1 +
+            y >= 675 ? 712 : v,
+            (1 +
               0.002 * p.turn * s -
               0.055 * (1 - c) -
               shadow * 0.38 +
               sculpt * (sculpt > 0 ? 0.18 : 0.29) -
-              waistShadow * (1 + brace),
+              waistShadow * (1 + brace)) *
+              (y < 595 && c > 0 ? cloth.shade(pt) : 1),
             pt[2] - z,
           );
         },
       );
     }
-    for (const [y, a, b, depth] of skull) {
-      this.ring(y === skull[0]![0], circle, ([s, c]) => {
-        const x = (a + b + s * (b - a)) / 2;
-        const eye =
-          smooth((22 - Math.min(Math.abs(x - 426), Math.abs(x - 484))) / 11) *
-          Math.max(0, c);
-        const nose =
-          smooth((23 - Math.abs(x - 455)) / 21) * smooth((38 - Math.abs(y - 157)) / 26);
+    for (const row of faceRows) {
+      this.ring(row === faceRows[0], row, (skin) => {
+        const { x, y, s, c, z, side, corner, lip } = skin;
         // The jaw drops below the lip line. Compress the painted iris
         // between the lids instead of sliding it over the cheek.
-        const mouth = smooth((29 - Math.abs(x - 455)) / 17) * Math.max(0, c);
-        const jaw =
-          p.jaw * smooth((y - 192) / 5) * (mouth * 9 + smooth((y - 196) / 17) * 5);
-        const side = x < 455 ? -1 : 1;
         const squint = Math.max(0, -side * p.squint);
         const blink = p.eyes + (1 - p.eyes) * squint;
-        const close = eye * blink * smooth((17 - Math.abs(y - 138)) / 10);
-        const brow =
-          eye *
-          (p.tension * 4 - side * p.brow * 6) *
-          smooth((14 - Math.abs(y - 123)) / 9);
-        const iris = eye * smooth((10 - Math.abs(y - 137)) / 7) * (1 - blink);
-        const corner =
-          smooth((17 - Math.abs(Math.abs(x - 455) - 24)) / 13) *
-          smooth((26 - Math.abs(y - 196)) / 16) *
-          Math.max(0, c);
-        const lip = smooth((4 - Math.abs(y - 194.5)) / 2);
+        const close = skin.lid * blink;
+        const iris = skin.iris * (1 - blink);
+        const brow = skin.brow * (p.tension * 4 - side * p.brow * 6);
         const face = rig.head(
           x + 3.8 * p.look * iris + side * p.smile * corner * 2,
           y +
             brow +
             (138 - y) * close * 0.96 +
-            jaw +
-            mouth * lip * p.tension * 2 -
+            skin.jaw * p.jaw +
+            lip * p.tension * 2 -
             corner * (8 * p.smile + 2 * p.brow * side),
-          c * depth + nose * 13 - lip * mouth * p.jaw * 5,
+          z - lip * p.jaw * 5,
         );
         this.point(
           face,
@@ -522,7 +492,7 @@ export class Mesh {
             0.015 * (1 - c) +
             0.002 * p.gaze * s -
             (y === 139 ? 0.33 * close : 0) -
-            0.78 * mouth * lip * p.jaw,
+            0.78 * lip * p.jaw,
           chin[2] - 49,
         );
       });
@@ -540,8 +510,18 @@ export class Mesh {
           this.point(rig.head(u, y, 18 * c), u, y, 1, chin[2] - 49);
         });
       }
-      const { upperAt, elbowAt, forearmAt, orient, roll, fist, bend, angle, elbow } =
-        side < 0 ? rig.left : rig.right;
+      const {
+        upperAt,
+        elbowAt,
+        forearmAt,
+        orient,
+        roll,
+        twist,
+        fist,
+        bend,
+        angle,
+        elbow,
+      } = side < 0 ? rig.left : rig.right;
       if (portrait && fist[1] > 495) continue;
       const shoulder: V = [451 + side * 190, 354, 0];
       const bind = limb(shoulder, side * 24, 0);
@@ -564,7 +544,8 @@ export class Mesh {
             pt,
             u,
             v,
-            ringLight(s, c) - 0.29 * crease - 0.33 * underarm,
+            (ringLight(s, c) - 0.29 * crease - 0.33 * underarm) *
+              (t < 16 ? cloth.shade(pt) : 1),
             pt[2] - c * r * smooth((155 - t) / 90),
           );
         });
@@ -594,29 +575,64 @@ export class Mesh {
         this.ring(false, this.limbCircle, ([s, c]) => {
           const radius = r + ridgeHeight * smooth(0.58 + side * s);
           const pt = forearmAt(s * radius, t, c * radius);
-          const [u, v] = bindLower(s * r * 0.74, t, 0);
+          const [u, v] = bindLower(s * r * 0.74, t * 0.81 + 2, 0);
           this.point(
             pt,
             u + side * 10 * smooth((t - 10) / 105),
             v,
             ringLight(s, c) *
-              (0.79 + 0.21 * smooth((t + 10) / 65) - 0.14 * smooth((t - 130) / 40)),
+              (0.79 + 0.21 * smooth((t + 10) / 65) - 0.37 * smooth((t - 67) / 20)),
             pt[2] - c * r * smooth((t - 30) / 92),
           );
         });
       }
       this.lightLimb(armStart, 0.32);
+      const cuff = this.used;
+      const windings = this.thumbnail ? smallWraps : wraps;
+      for (const layer of windings) {
+        const [t, r, shade] = layer;
+        const phase = smooth((t - 78) / 110);
+        const turn = twist * (0.18 + 0.48 * phase);
+        const co = Math.cos(turn),
+          si = Math.sin(turn);
+        this.ring(layer === windings[0], this.limbCircle, ([s, c]) => {
+          const x = (s * co + c * si) * r;
+          const z = (c * co - s * si) * r;
+          const overlap = side * s * 9 * Math.cos((t - 87) * 0.043) + 3 * c;
+          const pt = forearmAt(x, t + overlap, z);
+          const [u, v] = bindLower(s * r * 0.74, t, 0);
+          const tex = u + side * 10;
+          const edge =
+            side < 0 ? 600 + 0.008 * (tex - 141) ** 2 : 594 + 0.007 * (tex - 772) ** 2;
+          this.point(
+            pt,
+            tex,
+            Math.max(v, edge),
+            ringLight(x / r, z / r) * shade * (1.07 + 0.09 * phase),
+            pt[2] - z * smooth((t - 30) / 92),
+          );
+        });
+      }
+      this.lightLimb(cuff, 0.29);
       // The two Blender shape keys use identical indices. Reflect the local
       // X axis and winding together for the opposite hand.
       const base = this.used;
+      // Move the light into wrist space once. Every finger uses the same
+      // orientation and the closed-fist normals stay fixed between poses.
+      const lightAt = ([x, y, z]: V) => -0.004 * x - 0.0065 * y + 0.0064 * z;
+      const keyX = lightAt(orient(1, 0, 0)),
+        keyY = lightAt(orient(0, 1, 0)),
+        keyZ = lightAt(orient(0, 0, 1));
+      const co = Math.cos(twist * 0.66),
+        si = Math.sin(twist * 0.66);
       for (const row of hand.vertices) {
-        const mix = (i: number) => row[i]! + (row[i + 6]! - row[i]!) * p.open;
+        const mix = (i: number) =>
+          p.open ? row[i]! + (row[i + 6]! - row[i]!) * p.open : row[i]!;
         const [x, y, z] = roll(mix(0), mix(1), mix(2));
         const pt = forearmAt(x, forearmLength + y, z);
-        const [nx, ny, nz] = orient(mix(3), mix(4), mix(5));
         // Light the curved knuckles from above and keep a soft bounce
         // on the underside of the thumb when the wrist turns over.
-        const lambert = -0.004 * nx - 0.0065 * ny + 0.0064 * nz;
+        const lambert = keyX * mix(3) + keyY * mix(4) + keyZ * mix(5);
         const light =
           0.64 +
           0.63 * smooth((lambert + 0.47) / 1.44) +
@@ -627,8 +643,9 @@ export class Mesh {
         // so the raised hand doesn't end in a hard seam at the wrist.
         if (y < -10) {
           const wrap = smooth((-y - 10) / 25);
-          const [a, b] = bindLower(x * 0.74, y + forearmLength, 0);
-          const shade = ringLight(x / 44, z / 44) * 0.86;
+          const under = x * co - z * si;
+          const [a, b] = bindLower(under * 0.74, y + forearmLength, 0);
+          const shade = ringLight(x / 44, z / 44) * 1.03;
           this.point(
             pt,
             u + (a + side * 10 - u) * wrap,

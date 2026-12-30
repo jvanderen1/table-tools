@@ -5,6 +5,7 @@ import { DEFAULT_SHEET } from "../rules/sheet";
 import { conditionFor } from "../rules/reactions";
 import type { Reaction } from "../rules/reactions";
 import { Mesh, skeleton, stride } from "./mesh";
+import { swingTrack } from "./swing";
 import { rasterize } from "./raster";
 
 function distance(a: number[], b: number[]) {
@@ -225,6 +226,7 @@ describe("Gary's 3D motion", () => {
       const feet = () =>
         boots.map((i) => [mesh.vertices[i], mesh.vertices[i + 1], mesh.vertices[i + 2]]);
       const start = feet();
+      const track = swingTrack((t) => poseAt("ready", action, t), timing[action].ms);
       const indices = mesh.indices.slice(0, mesh.count);
       for (let step = 0; step <= 20; step++) {
         const pose = poseAt("ready", action, step / 20);
@@ -238,7 +240,7 @@ describe("Gary's 3D motion", () => {
           expect(distance(hip, knee)).toBeCloseTo(184);
           expect(distance(knee, ankle)).toBeCloseTo(184);
         }
-        mesh.update(pose);
+        mesh.update(pose, false, false, track(step / 20));
         expect(mesh.count).toBeLessThanOrEqual(mesh.indices.length);
         expect(mesh.used * stride).toBeLessThanOrEqual(mesh.vertices.length);
         expect(mesh.vertices.subarray(0, mesh.used * stride).every(Number.isFinite)).toBe(
